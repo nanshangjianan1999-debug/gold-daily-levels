@@ -1,0 +1,41 @@
+workflows:
+  ios-unsigned:
+    name: Build unsigned IPA
+    instance_type: mac_mini_m2
+    max_build_duration: 30
+    environment:
+      xcode: latest
+      cocoapods: default
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: main
+          include: true
+          source: true
+    scripts:
+      - name: Install XcodeGen
+        script: brew install xcodegen
+      - name: Generate project
+        script: xcodegen generate
+      - name: Archive unsigned
+        script: |
+          xcodebuild archive \
+            -project GoldDailyLevels.xcodeproj \
+            -scheme GoldDailyLevels \
+            -configuration Release \
+            -sdk iphoneos \
+            -archivePath build/GoldDailyLevels.xcarchive \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO
+      - name: Package unsigned IPA
+        script: |
+          rm -rf Payload GoldDailyLevels-unsigned.ipa
+          mkdir -p Payload
+          cp -R build/GoldDailyLevels.xcarchive/Products/Applications/GoldDailyLevels.app Payload/
+          test -f Payload/GoldDailyLevels.app/Info.plist
+          zip -qry GoldDailyLevels-unsigned.ipa Payload
+          unzip -l GoldDailyLevels-unsigned.ipa | grep -q 'Payload/GoldDailyLevels.app/Info.plist'
+          ls -lh GoldDailyLevels-unsigned.ipa
+    artifacts:
+      - GoldDailyLevels-unsigned.ipa
