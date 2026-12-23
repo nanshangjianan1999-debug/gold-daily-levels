@@ -468,6 +468,23 @@ struct ContentView: View {
         return Array(store.candles[start..<realEnd])
     }
 
+    // 图表价格范围：含选中点位，计算移出 ViewBuilder（闭包内不能用 for 循环改变量）
+    func chartPriceRange(bars: [Candle]) -> (lo: Double, hi: Double) {
+        var lo = bars.map { $0.l }.min() ?? 0
+        var hi = bars.map { $0.h }.max() ?? 1
+        if let issue = store.selectedIssue {
+            for lv in issue.levels {
+                lo = min(lo, lv.low)
+                hi = max(hi, lv.high)
+            }
+        }
+        if hi <= lo { hi = lo + 1 }
+        let pad = (hi - lo) * 0.06
+        lo -= pad
+        hi += pad
+        return (lo: lo, hi: hi)
+    }
+
     var chartView: some View {
         GeometryReader { geo in
             let width = geo.size.width
@@ -478,23 +495,14 @@ struct ContentView: View {
             let count = max(15, min(800, Int(visibleBars)))
             let slotW = plotW / CGFloat(count)
             let blankSlots = max(0, count - bars.count)
-            var lo = bars.map { $0.l }.min() ?? 0
-            var hi = bars.map { $0.h }.max() ?? 1
-            if let issue = store.selectedIssue {
-                for lv in issue.levels {
-                    lo = min(lo, lv.low)
-                    hi = max(hi, lv.high)
-                }
-            }
-            if hi <= lo { hi = lo + 1 }
-            let pad = (hi - lo) * 0.06
-            lo -= pad
-            hi += pad
+            let range = chartPriceRange(bars: bars)
+            let lo = range.lo
+            let hi = range.hi
             let midP = (lo + hi) / 2
             let half = (hi - lo) / 2 / max(0.3, min(4, yScale))
             let pLo = midP - half
             let pHi = midP + half
-            func yFor(_ price: Double) -> CGFloat {
+            let yFor: (Double) -> CGFloat = { price in
                 CGFloat((pHi - price) / (pHi - pLo)) * height
             }
             ZStack(alignment: .topLeading) {
