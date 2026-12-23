@@ -2,9 +2,9 @@ import SwiftUI
 import Foundation
 
 // 黄金每日点位：法布现货黄金K线 + 每日点位画线，点「更新点位」联网拉最新点位。
-// 点位源为本仓库 levels.json 的公开 raw 地址（无登录可拉，不含账号信息）。
+// 点位源为 GitHub Pages 公开地址（无登录可拉，不含账号信息）。一天更新4次：08:10亚盘/14:30欧盘/20:00美盘/次日05:20复盘（北京时间）。
 
-let levelsURLString = "https://raw.githubusercontent.com/nanshangjianan1999-debug/gold-daily-levels/main/levels.json"
+let levelsURLString = "https://nanshangjianan1999-debug.github.io/gold-daily-levels/levels.json"
 let levelsCacheKey = "gold_levels_cache_v1"
 
 struct Candle: Identifiable {
@@ -26,6 +26,15 @@ struct LevelItem: Codable, Identifiable {
     let note: String?
 }
 
+struct SessionAnalysis: Codable, Identifiable {
+    var id: String { name + (time ?? "") }
+    let name: String
+    let time: String?
+    let direction: String?
+    let scenario: String?
+    let event: String?
+}
+
 struct LevelIssue: Codable, Identifiable {
     var id: String { date }
     let date: String
@@ -34,6 +43,32 @@ struct LevelIssue: Codable, Identifiable {
     let event: String
     let updatedAt: String
     let levels: [LevelItem]
+    // 新规格字段全部可选，旧 levels.json 缺失不崩
+    let title: String?
+    let sessions: [SessionAnalysis]?
+    let reviewText: String?
+    let mondayText: String?
+    let reportType: String?
+
+    enum CodingKeys: String, CodingKey {
+        case date, direction, scenario, event, updatedAt, levels, title, sessions, reportType
+        case reviewText = "review"
+        case mondayText = "monday"
+    }
+
+    init(date: String, direction: String, scenario: String, event: String, updatedAt: String, levels: [LevelItem], title: String? = nil, sessions: [SessionAnalysis]? = nil, reviewText: String? = nil, mondayText: String? = nil, reportType: String? = nil) {
+        self.date = date
+        self.direction = direction
+        self.scenario = scenario
+        self.event = event
+        self.updatedAt = updatedAt
+        self.levels = levels
+        self.title = title
+        self.sessions = sessions
+        self.reviewText = reviewText
+        self.mondayText = mondayText
+        self.reportType = reportType
+    }
 }
 
 struct LevelsPayload: Codable {
@@ -264,6 +299,28 @@ func fmtTime(_ sec: Int64) -> String {
     return f.string(from: Date(timeIntervalSince1970: TimeInterval(sec)))
 }
 
+func parseDate(_ text: String) -> Date? {
+    let f = DateFormatter()
+    f.dateFormat = "yyyy-MM-dd"
+    f.timeZone = TimeZone(identifier: "Asia/Shanghai")
+    return f.date(from: text)
+}
+
+func dateText(_ date: Date) -> String {
+    let f = DateFormatter()
+    f.dateFormat = "yyyy-MM-dd"
+    f.timeZone = TimeZone(identifier: "Asia/Shanghai")
+    return f.string(from: date)
+}
+
+func isWeekendDate(_ text: String) -> Bool {
+    guard let d = parseDate(text) else { return false }
+    var cal = Calendar(identifier: .gregorian)
+    cal.timeZone = TimeZone(identifier: "Asia/Shanghai") ?? TimeZone.current
+    let wd = cal.component(.weekday, from: d)
+    return wd == 1 || wd == 7
+}
+
 struct ContentView: View {
     @StateObject var store = LevelsStore()
     @State var visibleBars: Double = 120
@@ -274,6 +331,7 @@ struct ContentView: View {
     @State var dragStartBars: Double = 120
     @State var dragStartYScale: Double = 1
     @State var pinchStartBars: Double = 120
+    @State var calendarMonth: Date = Date()
 
     var body: some View {
         ScrollView {
@@ -282,8 +340,10 @@ struct ContentView: View {
                 updateButton
                 periodBar
                 chartView
+                sessionSection
+                calendarSection
                 issueList
-                Text("K线只用法布 FastBull 现货黄金，延迟约10-20分钟，最新价实时续接。点位每天早上更新，打开App点「更新点位」即可。")
+                Text("K线只用法布 FastBull 现货黄金，延迟约10-20分钟，最新价实时续接。一天更新4次（北京时间）：08:10亚盘、14:30欧盘、20:00美盘、次日05:20复盘。周六周日为复盘报告+周一分析。打开App点「更新点位」即可。")
                     .font(.footnote)
                     .foregroundColor(.gray)
             }
@@ -303,8 +363,13 @@ struct ContentView: View {
                     .font(.title3).bold()
                     .foregroundColor(.yellow)
             }
+            Text("更新：08:10亚盘 · 14:30欧盘 · 20:00美盘 · 次日05:20复盘")
+                .font(.caption).foregroundColor(.yellow)
             if let issue = store.selectedIssue {
-                Text("\(issue.date) · \(issue.direction)")
+                if isWeekendDate(issue.date) || issue.reportType == "weekend" {
+                    Text("复盘报告").font(.headline).foregroundColor(.yellow)
+                }
+                Text("\(issue.date) · \(issue.title ?? issue.direction)")
                     .font(.subheadline).bold()
                 Text(issue.scenario).font(.footnote)
                 Text(issue.event).font(.footnote).foregroundColor(.orange)
@@ -587,6 +652,121 @@ struct ContentView: View {
             .clipped()
         }
         .frame(height: 420)
+    }
+
+    var sessionSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(isWeekendDate(store.selectedDate) ? "复盘报告 · 周一分析" : "亚盘 / 欧盘 / 美盘分别分析").font(.headline)
+            if let issue = store.selectedIssue {
+                if isWeekendDate(issue.date) || issue.reportType == "weekend" {
+                    Text(issue.reviewText ?? issue.scenario).font(.footnote)
+                    Text("周一分析").font(.subheadline).bold().foregroundColor(.yellow)
+                    Text(issue.mondayText ?? "周一分析待周末复盘更新后显示，点「更新点位」拉最新。").font(.footnote)
+                }
+                let defaults: [(String, String)] = [("亚盘", "08:10"), ("欧盘", "14:30"), ("美盘", "20:00"), ("复盘", "次日05:20")]
+                ForEach(defaults, id: \.0) { pair in
+                    let found = issue.sessions?.first(where: { $0.name.contains(pair.0) })
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack {
+                            Text(pair.0).bold().foregroundColor(.yellow)
+                            Text(found?.time ?? pair.1).font(.caption).foregroundColor(.gray)
+                            Spacer()
+                            Text(found?.direction ?? "待更新").font(.footnote).bold()
+                        }
+                        Text(found?.scenario ?? "该时段分析到点更新后显示，点「更新点位」拉最新。").font(.footnote)
+                        if let ev = found?.event, !ev.isEmpty {
+                            Text(ev).font(.caption).foregroundColor(.orange)
+                        }
+                    }
+                    .padding(10)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color.gray.opacity(0.15))
+                    .cornerRadius(10)
+                }
+                if let review = issue.reviewText, !isWeekendDate(issue.date) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("当日复盘").bold().foregroundColor(.yellow)
+                        Text(review).font(.footnote)
+                    }
+                    .padding(10)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color.yellow.opacity(0.12))
+                    .cornerRadius(10)
+                }
+            }
+        }
+    }
+
+    var calendarSection: some View {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: "Asia/Shanghai") ?? TimeZone.current
+        let comps = cal.dateComponents([.year, .month], from: calendarMonth)
+        let firstDay = cal.date(from: comps) ?? calendarMonth
+        let dayCount = cal.range(of: .day, in: .month, for: firstDay)?.count ?? 30
+        let firstWeekday = cal.component(.weekday, from: firstDay)
+        let blanks = firstWeekday - 1
+        let issueDates = Set(store.issues.map { $0.date })
+        let monthTitle: String = {
+            let f = DateFormatter()
+            f.dateFormat = "yyyy年M月"
+            f.timeZone = TimeZone(identifier: "Asia/Shanghai")
+            return f.string(from: firstDay)
+        }()
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("日历（点日期看当日分析）").font(.headline)
+                Spacer()
+                Button("上月") {
+                    calendarMonth = cal.date(byAdding: .month, value: -1, to: firstDay) ?? firstDay
+                }
+                Text(monthTitle).font(.subheadline).bold()
+                Button("下月") {
+                    calendarMonth = cal.date(byAdding: .month, value: 1, to: firstDay) ?? firstDay
+                }
+            }
+            .font(.footnote)
+            HStack(spacing: 4) {
+                ForEach(["日", "一", "二", "三", "四", "五", "六"], id: \.self) { w in
+                    Text(w).font(.caption).foregroundColor(.gray)
+                        .frame(maxWidth: .infinity)
+                }
+            }
+            let totalCells = blanks + dayCount
+            let rows = (totalCells + 6) / 7
+            ForEach(0..<rows, id: \.self) { row in
+                HStack(spacing: 4) {
+                    ForEach(0..<7, id: \.self) { col in
+                        let idx = row * 7 + col
+                        let dayNum = idx - blanks + 1
+                        if dayNum >= 1 && dayNum <= dayCount {
+                            let cellDate = cal.date(byAdding: .day, value: dayNum - 1, to: firstDay) ?? firstDay
+                            let cellText = dateText(cellDate)
+                            let hasIssue = issueDates.contains(cellText)
+                            Button(action: {
+                                if hasIssue {
+                                    store.selectedDate = cellText
+                                }
+                            }) {
+                                VStack(spacing: 1) {
+                                    Text("\(dayNum)").font(.footnote).bold()
+                                    Circle()
+                                        .fill(hasIssue ? Color.yellow : Color.clear)
+                                        .frame(width: 5, height: 5)
+                                }
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 6)
+                                .background(cellText == store.selectedDate ? Color.yellow : Color.gray.opacity(hasIssue ? 0.3 : 0.12))
+                                .foregroundColor(cellText == store.selectedDate ? Color.black : Color.white)
+                                .cornerRadius(8)
+                            }
+                        } else {
+                            Color.clear.frame(maxWidth: .infinity).padding(.vertical, 6)
+                        }
+                    }
+                }
+            }
+            Text("黄点=有分析，点日期直接跳转当日点位/三盘分析/复盘。").font(.caption).foregroundColor(.gray)
+        }
     }
 
     var issueList: some View {
