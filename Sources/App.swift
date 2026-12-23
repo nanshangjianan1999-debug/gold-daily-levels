@@ -120,6 +120,7 @@ final class LevelsStore: ObservableObject {
     @Published var status: String = "加载中…"
     @Published var levelsStatus: String = "内置点位，点更新拉最新"
     @Published var updating: Bool = false
+    @Published var quoteUpdatedAt: Date? = nil
 
     var midPrice: Double {
         if bid > 0 && ask > 0 { return (bid + ask) / 2 }
@@ -140,7 +141,7 @@ final class LevelsStore: ObservableObject {
             await self.updateLevels()
             await self.loadCandles()
             while !Task.isCancelled {
-                try? await Task.sleep(nanoseconds: 5_000_000_000)
+                try? await Task.sleep(nanoseconds: 2_500_000_000)
                 await self.refreshQuote()
             }
         }
@@ -248,6 +249,7 @@ final class LevelsStore: ObservableObject {
             candles = r.candles
             if r.bid > 0 { bid = r.bid }
             if r.ask > 0 { ask = r.ask }
+            if bid > 0 && ask > 0 { quoteUpdatedAt = Date() }
             status = "法布K线 \(r.candles.count) 根（延迟约10-20分钟）"
             extendWithLivePrice()
         } else {
@@ -261,6 +263,7 @@ final class LevelsStore: ObservableObject {
         if let r = await fetchFabu(beginMs: beginMs, size: 5) {
             if r.bid > 0 { bid = r.bid }
             if r.ask > 0 { ask = r.ask }
+            if bid > 0 && ask > 0 { quoteUpdatedAt = Date() }
             extendWithLivePrice()
         }
     }
@@ -290,6 +293,21 @@ func levelColor(_ kind: String) -> Color {
 
 func fmtPrice(_ v: Double) -> String {
     String(format: "%.2f", v)
+}
+
+func quoteTimeText(_ date: Date) -> String {
+    let f = DateFormatter()
+    f.dateFormat = "HH:mm:ss"
+    f.timeZone = TimeZone(identifier: "Asia/Shanghai")
+    return f.string(from: date)
+}
+
+func distanceText(level: LevelItem, mid: Double) -> String {
+    guard mid > 0 else { return "" }
+    if mid >= level.low && mid <= level.high { return "现价在此区" }
+    let target = mid < level.low ? level.low : level.high
+    let diff = target - mid
+    return "离现价\(diff > 0 ? "+" : "")\(String(format: "%.2f", diff))点"
 }
 
 func fmtTime(_ sec: Int64) -> String {
@@ -343,7 +361,7 @@ struct ContentView: View {
                 sessionSection
                 calendarSection
                 issueList
-                Text("K线只用法布 FastBull 现货黄金，延迟约10-20分钟，最新价实时续接。一天更新4次（北京时间）：08:10亚盘、14:30欧盘、20:00美盘、次日05:20复盘。周六周日为复盘报告+周一分析。打开App点「更新点位」即可。")
+                Text("K线只用法布 FastBull 现货黄金，延迟约10-20分钟，现价为法布实时买卖中间价每2-3秒刷新、最后一根K线实时续接。一天更新4次（北京时间）：08:10亚盘、14:30欧盘、20:00美盘、次日05:20复盘。周六周日为复盘报告+周一分析。打开App点「更新点位」即可。")
                     .font(.footnote)
                     .foregroundColor(.gray)
             }
@@ -359,9 +377,15 @@ struct ContentView: View {
             HStack {
                 Text("黄金每日点位").font(.title2).bold()
                 Spacer()
-                Text(store.midPrice > 0 ? fmtPrice(store.midPrice) : "--")
-                    .font(.title3).bold()
-                    .foregroundColor(.yellow)
+                VStack(alignment: .trailing, spacing: 1) {
+                    Text(store.midPrice > 0 ? fmtPrice(store.midPrice) : "--")
+                        .font(.system(size: 30, weight: .bold))
+                        .foregroundColor(.yellow)
+                    Text(store.bid > 0 && store.ask > 0 ? "现货实时 买\(fmtPrice(store.bid)) 卖\(fmtPrice(store.ask))" : "现货实时价加载中")
+                        .font(.caption2).foregroundColor(.gray)
+                    Text(store.quoteUpdatedAt.map { "更新 \(quoteTimeText($0)) · 每2-3秒" } ?? "等待实时价")
+                        .font(.caption2).foregroundColor(.gray)
+                }
             }
             Text("更新：08:10亚盘 · 14:30欧盘 · 20:00美盘 · 次日05:20复盘")
                 .font(.caption).foregroundColor(.yellow)
@@ -789,6 +813,10 @@ struct ContentView: View {
                             Circle().fill(levelColor(lv.kind)).frame(width: 8, height: 8)
                             Text("\(lv.name) \(fmtPrice(lv.low))\(lv.high != lv.low ? "-\(fmtPrice(lv.high))" : "")")
                                 .font(.footnote)
+                            if issue.date == store.selectedDate && store.midPrice > 0 {
+                                Text(distanceText(level: lv, mid: store.midPrice))
+                                    .font(.caption).bold().foregroundColor(.yellow)
+                            }
                             if let note = lv.note {
                                 Text(note).font(.caption).foregroundColor(.gray)
                             }
