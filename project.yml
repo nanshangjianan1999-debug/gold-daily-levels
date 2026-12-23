@@ -1,0 +1,34 @@
+name: GoldDailyLevels
+options:
+  bundleIdPrefix: com.li
+targets:
+  GoldDailyLevels:
+    type: application
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources: [Sources]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.li.goldlevels
+        PRODUCT_NAME: GoldDailyLevels
+        INFOPLIST_KEY_CFBundleDisplayName: "黄金每日点位"
+        GENERATE_INFOPLIST_FILE: true
+        TARGETED_DEVICE_FAMILY: "1"
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
+    preBuildScripts:
+      - name: MakeIcon
+        script: |
+          base64 -D -i "$SRCROOT/Resources/icon.b64" -o /tmp/gold-icon-1024.png
+          mkdir -p "$BUILT_PRODUCTS_DIR/$PRODUCT_NAME.app"
+          cp /tmp/gold-icon-1024.png "$BUILT_PRODUCTS_DIR/$PRODUCT_NAME.app/icon-1024.png"
+          sips -z 180 180 /tmp/gold-icon-1024.png --out "$BUILT_PRODUCTS_DIR/$PRODUCT_NAME.app/icon-180.png" >/dev/null
+          sips -z 120 120 /tmp/gold-icon-1024.png --out "$BUILT_PRODUCTS_DIR/$PRODUCT_NAME.app/icon-120.png" >/dev/null
+    info:
+      path: Sources/Info.plist
+      properties:
+        UILaunchScreen: {}
+        CFBundleIcons:
+          CFBundlePrimaryIcon:
+            CFBundleIconFiles: [icon-120, icon-180, icon-1024]
+            UIPrerenderedIcon: true
