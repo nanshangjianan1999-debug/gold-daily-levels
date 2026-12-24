@@ -5,7 +5,8 @@ import Foundation
 // 点位源为 GitHub Pages 公开地址（无登录可拉，不含账号信息）。一天更新4次：08:10亚盘/14:30欧盘/20:00美盘/次日05:20复盘（北京时间）。
 
 let levelsURLString = "https://nanshangjianan1999-debug.github.io/gold-daily-levels/levels.json"
-let levelsCacheKey = "gold_levels_cache_v1"
+let levelsCacheKey = "gold_levels_cache_v2"
+let levelsFallbackURLString = "https://raw.githubusercontent.com/nanshangjianan1999-debug/gold-daily-levels/main/levels.json"
 
 struct Candle: Identifiable {
     var id: Int64 { t }
@@ -24,6 +25,18 @@ struct LevelItem: Codable, Identifiable {
     let low: Double
     let high: Double
     let note: String?
+    enum CodingKeys: String, CodingKey { case name, kind, low, high, note }
+    init(name: String, kind: String, low: Double, high: Double, note: String? = nil) {
+        self.name = name; self.kind = kind; self.low = low; self.high = high; self.note = note
+    }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        name = try c.decodeIfPresent(String.self, forKey: .name) ?? "点位"
+        kind = try c.decodeIfPresent(String.self, forKey: .kind) ?? ""
+        low = try c.decodeIfPresent(Double.self, forKey: .low) ?? 0
+        high = try c.decodeIfPresent(Double.self, forKey: .high) ?? low
+        note = try c.decodeIfPresent(String.self, forKey: .note)
+    }
 }
 
 struct SessionAnalysis: Codable, Identifiable {
@@ -33,41 +46,99 @@ struct SessionAnalysis: Codable, Identifiable {
     let direction: String?
     let scenario: String?
     let event: String?
+    let keyLevel: String?
+    enum CodingKeys: String, CodingKey { case name, session, time, direction, scenario, event, keyLevel }
+    init(name: String, time: String? = nil, direction: String? = nil, scenario: String? = nil, event: String? = nil, keyLevel: String? = nil) {
+        self.name = name; self.time = time; self.direction = direction; self.scenario = scenario; self.event = event; self.keyLevel = keyLevel
+    }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        // 服务端真实字段是 session=asia/europe/us，不是 name；旧版必填 name 导致整包解码失败
+        let raw = try c.decodeIfPresent(String.self, forKey: .name) ?? c.decodeIfPresent(String.self, forKey: .session) ?? ""
+        switch raw {
+        case "asia": name = "亚盘"
+        case "europe": name = "欧盘"
+        case "us": name = "美盘"
+        case "review": name = "复盘"
+        default: name = raw
+        }
+        time = try c.decodeIfPresent(String.self, forKey: .time)
+        direction = try c.decodeIfPresent(String.self, forKey: .direction)
+        scenario = try c.decodeIfPresent(String.self, forKey: .scenario)
+        event = try c.decodeIfPresent(String.self, forKey: .event)
+        keyLevel = try c.decodeIfPresent(String.self, forKey: .keyLevel)
+    }
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(name, forKey: .name)
+        try c.encodeIfPresent(time, forKey: .time)
+        try c.encodeIfPresent(direction, forKey: .direction)
+        try c.encodeIfPresent(scenario, forKey: .scenario)
+        try c.encodeIfPresent(event, forKey: .event)
+        try c.encodeIfPresent(keyLevel, forKey: .keyLevel)
+    }
 }
 
 struct LevelIssue: Codable, Identifiable {
-    var id: String { date }
+    var id: String { date + "|" + (slot ?? "") + "|" + updatedAt }
     let date: String
     let direction: String
     let scenario: String
     let event: String
     let updatedAt: String
     let levels: [LevelItem]
-    // 新规格字段全部可选，旧 levels.json 缺失不崩
     let title: String?
     let sessions: [SessionAnalysis]?
     let reviewText: String?
     let mondayText: String?
     let reportType: String?
+    let slot: String?
+    let kind: String?
+    let targetDate: String?
 
     enum CodingKeys: String, CodingKey {
-        case date, direction, scenario, event, updatedAt, levels, title, sessions, reportType
+        case date, direction, scenario, event, updatedAt, levels, title, sessions, reportType, slot, kind, targetDate, report
         case reviewText = "review"
         case mondayText = "monday"
     }
 
-    init(date: String, direction: String, scenario: String, event: String, updatedAt: String, levels: [LevelItem], title: String? = nil, sessions: [SessionAnalysis]? = nil, reviewText: String? = nil, mondayText: String? = nil, reportType: String? = nil) {
-        self.date = date
-        self.direction = direction
-        self.scenario = scenario
-        self.event = event
-        self.updatedAt = updatedAt
-        self.levels = levels
-        self.title = title
-        self.sessions = sessions
-        self.reviewText = reviewText
-        self.mondayText = mondayText
-        self.reportType = reportType
+    init(date: String, direction: String, scenario: String, event: String, updatedAt: String, levels: [LevelItem], title: String? = nil, sessions: [SessionAnalysis]? = nil, reviewText: String? = nil, mondayText: String? = nil, reportType: String? = nil, slot: String? = nil, kind: String? = nil, targetDate: String? = nil) {
+        self.date = date; self.direction = direction; self.scenario = scenario; self.event = event
+        self.updatedAt = updatedAt; self.levels = levels; self.title = title; self.sessions = sessions
+        self.reviewText = reviewText; self.mondayText = mondayText; self.reportType = reportType
+        self.slot = slot; self.kind = kind; self.targetDate = targetDate
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        date = try c.decodeIfPresent(String.self, forKey: .date) ?? ""
+        direction = try c.decodeIfPresent(String.self, forKey: .direction) ?? ""
+        scenario = try c.decodeIfPresent(String.self, forKey: .scenario) ?? ""
+        event = try c.decodeIfPresent(String.self, forKey: .event) ?? ""
+        updatedAt = try c.decodeIfPresent(String.self, forKey: .updatedAt) ?? ""
+        levels = try c.decodeIfPresent([LevelItem].self, forKey: .levels) ?? []
+        title = try c.decodeIfPresent(String.self, forKey: .title)
+        sessions = try c.decodeIfPresent([SessionAnalysis].self, forKey: .sessions)
+        // 服务端复盘字段是 report，旧版只认 review
+        let reportVal = try c.decodeIfPresent(String.self, forKey: .report)
+        let reviewVal = try c.decodeIfPresent(String.self, forKey: .reviewText)
+        reviewText = (reviewVal?.isEmpty == false) ? reviewVal : ((reportVal?.isEmpty == false) ? reportVal : nil)
+        mondayText = try c.decodeIfPresent(String.self, forKey: .mondayText)
+        reportType = try c.decodeIfPresent(String.self, forKey: .reportType)
+        slot = try c.decodeIfPresent(String.self, forKey: .slot)
+        kind = try c.decodeIfPresent(String.self, forKey: .kind)
+        targetDate = try c.decodeIfPresent(String.self, forKey: .targetDate)
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(date, forKey: .date); try c.encode(direction, forKey: .direction)
+        try c.encode(scenario, forKey: .scenario); try c.encode(event, forKey: .event)
+        try c.encode(updatedAt, forKey: .updatedAt); try c.encode(levels, forKey: .levels)
+        try c.encodeIfPresent(title, forKey: .title); try c.encodeIfPresent(sessions, forKey: .sessions)
+        try c.encodeIfPresent(reviewText, forKey: .reviewText); try c.encodeIfPresent(mondayText, forKey: .mondayText)
+        try c.encodeIfPresent(reportType, forKey: .reportType); try c.encodeIfPresent(slot, forKey: .slot)
+        try c.encodeIfPresent(kind, forKey: .kind); try c.encodeIfPresent(targetDate, forKey: .targetDate)
     }
 }
 
@@ -128,7 +199,7 @@ final class LevelsStore: ObservableObject {
     }
 
     var selectedIssue: LevelIssue? {
-        issues.first(where: { $0.date == selectedDate }) ?? issues.first
+        issues.filter { $0.date == selectedDate }.sorted { $0.updatedAt > $1.updatedAt }.first ?? issues.first
     }
 
     private var quoteTask: Task<Void, Never>?
@@ -165,7 +236,7 @@ final class LevelsStore: ObservableObject {
     }
 
     func applyIssues(_ list: [LevelIssue]) {
-        let sorted = list.sorted { $0.date > $1.date }
+        let sorted = list.sorted { $0.updatedAt > $1.updatedAt }
         issues = sorted
         if let first = sorted.first {
             selectedDate = first.date
@@ -175,31 +246,32 @@ final class LevelsStore: ObservableObject {
     func updateLevels() async {
         updating = true
         defer { updating = false }
-        guard let base = URL(string: levelsURLString) else { return }
-        var comps = URLComponents(url: base, resolvingAgainstBaseURL: false)
-        comps?.queryItems = [URLQueryItem(name: "t", value: String(Int(Date().timeIntervalSince1970)))]
-        guard let url = comps?.url else { return }
-        var req = URLRequest(url: url, timeoutInterval: 15)
-        req.cachePolicy = .reloadIgnoringLocalCacheData
-        do {
-            let (data, resp) = try await URLSession.shared.data(for: req)
-            let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
-            guard code == 200 else {
-                levelsStatus = "点位更新失败（\(code)），显示缓存"
+        var lastError = ""
+        for baseString in [levelsURLString, levelsFallbackURLString] {
+            guard let base = URL(string: baseString) else { continue }
+            var comps = URLComponents(url: base, resolvingAgainstBaseURL: false)
+            comps?.queryItems = [URLQueryItem(name: "t", value: String(Int(Date().timeIntervalSince1970)))]
+            guard let url = comps?.url else { continue }
+            var req = URLRequest(url: url, timeoutInterval: 15)
+            req.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
+            req.setValue("no-cache", forHTTPHeaderField: "Cache-Control")
+            do {
+                let (data, resp) = try await URLSession.shared.data(for: req)
+                let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
+                guard code == 200 else { lastError = "HTTP\(code)"; continue }
+                let payload = try JSONDecoder().decode(LevelsPayload.self, from: data)
+                guard !payload.issues.isEmpty else { lastError = "点位为空"; continue }
+                UserDefaults.standard.set(data, forKey: levelsCacheKey)
+                applyIssues(payload.issues)
+                let latest = payload.issues.sorted { $0.updatedAt > $1.updatedAt }.first
+                levelsStatus = "点位已更新，最新 \(latest?.date ?? "")"
                 return
+            } catch {
+                lastError = String(describing: error)
+                continue
             }
-            let payload = try JSONDecoder().decode(LevelsPayload.self, from: data)
-            guard !payload.issues.isEmpty else {
-                levelsStatus = "点位为空，显示缓存"
-                return
-            }
-            UserDefaults.standard.set(data, forKey: levelsCacheKey)
-            applyIssues(payload.issues)
-            let latest = payload.issues.map { $0.date }.max() ?? ""
-            levelsStatus = "点位已更新，最新 \(latest)"
-        } catch {
-            levelsStatus = "点位更新失败，显示缓存"
         }
+        levelsStatus = "点位更新失败（\(lastError.prefix(80))），显示缓存"
     }
 
     // MARK: 法布K线（只用法布）
@@ -704,6 +776,9 @@ struct ContentView: View {
                             Text(found?.time ?? pair.1).font(.caption).foregroundColor(.gray)
                             Spacer()
                             Text(found?.direction ?? "待更新").font(.footnote).bold()
+                        }
+                        if let kl = found?.keyLevel, !kl.isEmpty {
+                            Text(kl).font(.caption).foregroundColor(.yellow)
                         }
                         Text(found?.scenario ?? "该时段分析到点更新后显示，点「更新点位」拉最新。").font(.footnote)
                         if let ev = found?.event, !ev.isEmpty {
