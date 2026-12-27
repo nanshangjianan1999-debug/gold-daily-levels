@@ -1,23 +1,23 @@
 {
-  "version": 160,
-  "versionCode": 160,
-  "versionName": "1.160",
-  "marketingVersion": "1.160",
-  "apkVersionName": "1.160",
-  "exeVersion": "1.160",
-  "build": 160,
-  "buildNumber": 160,
-  "notes": "真160测试：版本号1.160构建160，全部客户端更新自动弹出不用手动检测，装完不再重复推送",
-  "releaseNotes": "真160测试：版本号1.160构建160，全部客户端更新自动弹出不用手动检测，装完不再重复推送",
+  "version": 161,
+  "versionCode": 161,
+  "versionName": "1.161",
+  "marketingVersion": "1.161",
+  "apkVersionName": "1.161",
+  "exeVersion": "1.161",
+  "build": 161,
+  "buildNumber": 161,
+  "notes": "真161：版本号1.161构建161，国内镜像不用VPN，更新自动弹出不用手动检测，装完不再重复推送",
+  "releaseNotes": "真161：版本号1.161构建161，国内镜像不用VPN，更新自动弹出不用手动检测，装完不再重复推送",
   "downloads": {
-    "ipa": "https://muse.ai/files/1526880180507078/1701513225106681/4xcsgbhw6w0kfajv2htgj9fc/FabuOrderFlow-unsigned.ipa",
-    "apk": "https://muse.ai/files/1526880180507078/1511690306991061/6l3vtlfyzeo6t3xxyyh7k2yo/fabu-orderflow.apk",
-    "exe": "https://muse.ai/files/1526880180507078/1183948761297712/vgm58u6o40e8r6l0u8yrocjh/_____.exe"
+    "ipa": "https://muse.ai/files/1526880180507078/1537789364933344/uiw2sdctpwcinxf4a5sc1uwy/FabuOrderFlow-unsigned.ipa",
+    "apk": "https://muse.ai/files/1526880180507078/1167746852899919/qphbb97mulkykze7m1oebmn9/fabu-orderflow.apk",
+    "exe": "https://muse.ai/files/1526880180507078/1168391089424079/nz6eqzewywz3nrz3xximmqqu/_____.exe"
   },
-  "ipaUrl": "https://muse.ai/files/1526880180507078/1701513225106681/4xcsgbhw6w0kfajv2htgj9fc/FabuOrderFlow-unsigned.ipa",
-  "apkUrl": "https://muse.ai/files/1526880180507078/1511690306991061/6l3vtlfyzeo6t3xxyyh7k2yo/fabu-orderflow.apk",
-  "exeUrl": "https://muse.ai/files/1526880180507078/1183948761297712/vgm58u6o40e8r6l0u8yrocjh/_____.exe",
+  "ipaUrl": "https://muse.ai/files/1526880180507078/1537789364933344/uiw2sdctpwcinxf4a5sc1uwy/FabuOrderFlow-unsigned.ipa",
+  "apkUrl": "https://muse.ai/files/1526880180507078/1167746852899919/qphbb97mulkykze7m1oebmn9/fabu-orderflow.apk",
+  "exeUrl": "https://muse.ai/files/1526880180507078/1168391089424079/nz6eqzewywz3nrz3xximmqqu/_____.exe",
   "downloadPending": false,
-  "updatedAt": "2026-12-27T08:12:08Z",
-  "generatedAt": "2026-12-27T08:12:08Z"
+  "updatedAt": "2026-12-27T08:20:38Z",
+  "generatedAt": "2026-12-27T08:20:38Z"
 }
