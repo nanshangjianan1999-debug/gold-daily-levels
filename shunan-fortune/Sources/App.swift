@@ -4720,7 +4720,6 @@ struct FuluView: View {
     }
 
     @ViewBuilder
-    @ViewBuilder
     func searchSection(proxy: ScrollViewProxy) -> some View {
         if !searchQuery.isEmpty {
             if searchResults.isEmpty && searchComboResults.isEmpty {
@@ -4907,7 +4906,6 @@ struct FuluView: View {
         }
     }
 
-    @ViewBuilder
     @ViewBuilder
     func tagGroupButtons(title: String, tags: [String], proxy: ScrollViewProxy) -> some View {
         Text(title).font(.subheadline).foregroundColor(.gray)
