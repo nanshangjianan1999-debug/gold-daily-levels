@@ -1294,6 +1294,57 @@ func elementRelationWord(_ a: Int, _ b: Int) -> String {
     return "它克我（受阻，宜谨慎）"
 }
 
+// MARK: - 分解卦白话（六爻梅花共用）
+let baguaPlain = ["乾是天，刚健有力、像领导父亲", "兑是泽，喜悦开口、像少女朋友", "离是火，光明依附、像中女文书",
+                  "震是雷，行动惊动、像长男出头", "巽是风，顺从渗透、像长女消息", "坎是水，险阻流动、像中男暗处",
+                  "艮是山，停止阻隔、像少男守门", "坤是地，包容承载、像母亲大众"]
+let gua64Meaning: [[String]] = [
+    ["刚健进取，自强不息", "小心走路，守礼谨慎", "团结合作，和同于人", "不妄为，顺其自然", "不期而遇，防小人亲近", "争讼口舌，宜和解勿争", "退避保身，见好就收", "闭塞不通，守待时机"],
+    ["果断决断，清除小人", "喜悦沟通，口才得利", "变革更新，去旧迎新", "随顺跟随，随机应变", "负担过重，量力而行", "困境之中，守正待援", "感应相通，恋爱婚姻", "聚集汇合，人多势众"],
+    ["丰收富有，大有收获", "意见不合，求同存异", "光明依附，依正道行", "咬合解决，清除障碍", "鼎新稳定，革故鼎新", "事未成，待时机成熟", "旅行漂泊，客居谨慎", "晋升进步，前途光明"],
+    ["声势壮大，勿逞强好胜", "婚嫁归宿，名分要正", "丰盛盛大，居安思危", "震动行动，先惊后定", "长久坚持，恒心成事", "解除困难，脱困在望", "小事可过，大事勿过", "安乐预备，防乐极生悲"],
+    ["小有积蓄，蓄势待发", "诚信感化，以诚待人", "家庭和睦，齐家为先", "增益得助，见善则迁", "顺从渗透，柔顺行事", "涣散化解，散而后聚", "循序渐进，步步为营", "观察等待，看清再动"],
+    ["等待时机，守正待时", "节制有度，过犹不及", "事已成，守成防乱", "初创艰难，耐心打基础", "井水养人，源源不断", "险阻重重，谨慎前行", "行路艰难，宜求助停步", "亲近团结，择善而从"],
+    ["大有积蓄，厚积薄发", "减损取舍，有舍有得", "文饰外表，重内在", "养身养德，慎言节食", "整顿腐败，拨乱反正", "蒙昧启蒙，虚心学习", "停止，适可而止", "剥落衰退，守待转机"],
+    ["通泰顺利，上下交泰", "好运临门，亲临做事", "光明受伤，低调自保", "复苏回头，重新开始", "上升进取，积小成大", "出师动众，纪律严明", "谦虚受益，低调得福", "包容承载，顺势而为"]
+]
+func guaMeaning(upper: Int, lower: Int) -> String { gua64Meaning[upper][lower] }
+func guaFenjieText(lines: [Int], moving: [Int]) -> String {
+    let ben = linesToGua(lines)
+    var bianLines = lines
+    for i in moving { bianLines[i] = 1 - bianLines[i] }
+    let bian = linesToGua(bianLines)
+    let hu = linesToGua([lines[1], lines[2], lines[3], lines[2], lines[3], lines[4]])
+    let cuo = linesToGua(lines.map { 1 - $0 })
+    let zong = linesToGua(Array(lines.reversed()))
+    // 体用：动爻在下卦则下卦为用上卦为体，动爻在上卦反之，无动爻下体上用
+    let movingInLower = moving.contains { $0 < 3 }
+    let ti = (moving.isEmpty || !movingInLower) ? ben.1 : ben.0
+    let yong = ti == ben.1 ? ben.0 : ben.1
+    let rel = elementRelationWord(baguaElement[ti], baguaElement[yong])
+    let relPlain: String
+    if rel.contains("它生我") { relPlain = "用生体，就是事情帮着你、有人相助，顺" }
+    else if rel.contains("我克它") { relPlain = "体克用，就是你能拿捏这事，但要费力气，费力能成" }
+    else if rel.contains("它克我") { relPlain = "用克体，就是事情压着你、阻力大，先缓一缓想办法" }
+    else if rel.contains("我生它") { relPlain = "体生用，就是你付出多、耗精力，量力而行" }
+    else { relPlain = "体用比和，就是同气相求、平稳顺当" }
+    let trend = (rel.contains("它生我") || rel.contains("比和")) ? "偏吉顺，顺势推进" :
+        (rel.contains("它克我") ? "偏阻滞，先守后动、别硬冲" : "中平，费力或付出较多，量力推进")
+    var out = "【分解卦】一卦拆开看，听楠弟慢慢讲：\n"
+    out += "一、本卦（现在的情况）：\(guaName(upper: ben.0, lower: ben.1))。上卦\(baguaNames[ben.0])\(baguaNature[ben.0])属\(elements[baguaElement[ben.0]])（\(baguaPlain[ben.0])），下卦\(baguaNames[ben.1])\(baguaNature[ben.1])属\(elements[baguaElement[ben.1]])（\(baguaPlain[ben.1])）。卦义白话：\(guaMeaning(upper: ben.0, lower: ben.1))。\n"
+    if moving.isEmpty {
+        out += "二、变卦（事情往哪变）：六爻安静没有动爻，就是没有变化点，事情按本卦样子稳定走，不用瞎折腾。\n"
+    } else {
+        out += "二、变卦（事情往哪变）：动爻在第\(moving.map { String($0 + 1) }.joined(separator: "、"))爻，动爻就是会变的那条线，它一变卦就变成\(guaName(upper: bian.0, lower: bian.1))。变卦卦义白话：\(guaMeaning(upper: bian.0, lower: bian.1))。白话说，事情从现在这样，往变卦那个样子走。\n"
+    }
+    out += "三、互卦（中间过程）：把中间四条线抽出来组成的卦叫互卦，是\(guaName(upper: hu.0, lower: hu.1))，卦义：\(guaMeaning(upper: hu.0, lower: hu.1))。白话说，事情中间过程多半是这个味道，过程顺不顺看它。\n"
+    out += "四、错卦（反面情况）：六条线阴阳全反过来叫错卦，是\(guaName(upper: cuo.0, lower: cuo.1))，卦义：\(guaMeaning(upper: cuo.0, lower: cuo.1))。白话说，这是事情的反面样子，提醒你防着点，别走到那一步。\n"
+    out += "五、综卦（换角度看）：把卦倒过来看叫综卦，是\(guaName(upper: zong.0, lower: zong.1))，卦义：\(guaMeaning(upper: zong.0, lower: zong.1))。白话说，站在对方角度看这事，大概是这个感觉，谈判吵架时想想对方立场。\n"
+    out += "六、体用（你和事情谁强）：体卦\(baguaNames[ti])\(baguaNature[ti])属\(elements[baguaElement[ti]])代表你自己，用卦\(baguaNames[yong])\(baguaNature[yong])属\(elements[baguaElement[yong]])代表所问之事。关系是\(rel)，白话就是\(relPlain)。\n"
+    out += "一句话总结：这卦\(trend)；注意\(moving.isEmpty ? "事情稳定，别自找变化" : "变化点在第\(moving.map { String($0 + 1) }.joined(separator: "、"))爻，那块多留意")，建议\(trend.contains("偏吉") ? "顺势推进，准备做足" : (trend.contains("阻滞") ? "先缓一缓、想办法化解再动" : "量力推进，别透支自己"))。卦是参考，行动靠自己。"
+    return out
+}
+
 // MARK: - 奇门遁甲简版排盘（按当前时辰起局）
 
 struct QimenTool: View {
@@ -1349,7 +1400,7 @@ struct QimenTool: View {
         grid = [Array(cells[0..<3]), Array(cells[3..<6]), Array(cells[6..<9])]
         let goodDirs = (0..<9).filter { ["生门", "开门", "休门"].contains(doors[mod($0 + shift, 9)]) }
             .map { palaces[$0] }.joined(separator: "、")
-        result = "结论：\(yang ? "阳遁" : "阴遁")\(ju)局，时柱\(bazi.hourP?.text ?? "")。办事求财往\(goodDirs)方向顺气，死门伤门惊门方向避开大事。\n逐宫解析：\n"
+        result = "结论：\(yang ? "阳遁" : "阴遁")\(ju)局，时柱\(bazi.hourP?.text ?? "")。办事求财往\(goodDirs)方向顺气，死门伤门惊门方向避开大事。\n分解解析（逐宫白话，九宫就是九个方位格子，每格看门星神）：\n"
             + lines.joined(separator: "\n")
             + "\n总结建议：奇门简版挑方位时机讨顺气，重大决定别只靠一局。"
     }
@@ -1417,7 +1468,7 @@ struct ZiweiTool: View {
             lines.append("\(palaceNames[i])在\(branches[branch])宫\(branch == shen ? "（身宫在此，后天着力处）" : "")：\(starText)。")
         }
         let mingStars = starPos.filter { $0.1 == ming }.map { $0.0 }.joined(separator: "、")
-        result = "结论：农历\(lunarDateText(lunar))、\(hourBranchNames[hourBranch])，\(juNames[nayinElement])，命宫在\(branches[ming])，主星\(mingStars.isEmpty ? "无主星借对宫" : mingStars)。\n逐宫解析：\n"
+        result = "结论：农历\(lunarDateText(lunar))、\(hourBranchNames[hourBranch])，\(juNames[nayinElement])，命宫在\(branches[ming])，主星\(mingStars.isEmpty ? "无主星借对宫" : mingStars)。\n分解解析（逐宫白话，十二宫就是人生十二个方面，每宫看主星）：\n"
             + lines.joined(separator: "\n")
             + "\n总结建议：简版只排十四主星，完整紫微还有辅星四化大限；先看命宫财帛官禄夫妻四宫定大方向，别只看一宫定终身。"
     }
@@ -1470,6 +1521,7 @@ struct MeihuaTool: View {
         结论：本卦\(ben)，动爻第\(moving + 1)爻，互卦\(guaName(upper: hu.0, lower: hu.1))，变卦\(guaName(upper: bian.0, lower: bian.1))。
         逐项解析：上卦\(baguaNames[upper])为\(baguaNature[upper])、下卦\(baguaNames[lower])为\(baguaNature[lower])；体卦\(baguaNames[ti])（\(elements[baguaElement[ti]])）代表自己，用卦\(baguaNames[yong])（\(elements[baguaElement[yong]])）代表所问之事，体用关系是\(rel)。
         本卦看现状，互卦看过程，变卦看结果走向；动爻位置是事情变化点，第\(moving + 1)爻动，\(moving < 2 ? "事情还在初期" : (moving < 4 ? "事情在中段关键处" : "事情接近尾声"))。
+        \(guaFenjieText(lines: table[lower] + table[upper], moving: [moving]))
         总结建议：\(rel.contains("它生我") || rel.contains("比和") ? "体用相生比和，顺势推进。" : (rel.contains("它克我") ? "用克体阻力大，先缓一缓想办法化解。" : "费力能成或付出较多，量力推进。"))梅花是参考，行动靠自己。
         """
     }
@@ -1529,12 +1581,16 @@ struct LiuyaoTool: View {
         }
         let shi = 2
         let ying = 5
+        let relativePlain = ["妻财": "妻财就是钱财和老婆，问钱问感情看它", "官鬼": "官鬼就是工作官司和压力，问工作问官司看它",
+                             "父母": "父母就是文书长辈和房子，问考试合同房子看它", "子孙": "子孙就是福气孩子和医药，问健康孩子解困看它",
+                             "兄弟": "兄弟就是朋友竞争和破财，问竞争借钱看它"]
         let lineTexts = (0..<6).map { i in
-            "第\(i + 1)爻\(lines[i] == 1 ? "阳" : "阴")\(moving.contains(i) ? "（动）" : "")，\(branches[yaoBranches[i]])\(elements[branchElement[yaoBranches[i]]])，六亲\(relatives[i])\(i == shi ? "，世爻代表自己" : "")\(i == ying ? "，应爻代表对方或所问之事" : "")"
+            "第\(i + 1)爻\(lines[i] == 1 ? "阳（实线）" : "阴（断线）")\(moving.contains(i) ? "（动爻，就是会变的那条，变化出在这里）" : "")，\(branches[yaoBranches[i]])\(elements[branchElement[yaoBranches[i]]])，六亲\(relatives[i])（\(relativePlain[relatives[i]] ?? "")）\(i == shi ? "，世爻代表你自己" : "")\(i == ying ? "，应爻代表对方或所问之事" : "")"
         }
         result = "结论：本卦\(guaName(upper: ben.0, lower: ben.1))，\(moving.isEmpty ? "六爻安静无动爻，事情稳定不变" : "动爻在第\(moving.map { String($0 + 1) }.joined(separator: "、"))爻，变卦\(guaName(upper: bian.0, lower: bian.1))，事情有变化")。\n逐爻解析：\n"
             + lineTexts.joined(separator: "\n")
-            + "\n怎么断：问求财看妻财爻、问工作官司看官鬼爻、问考试文书看父母爻、问子女医药看子孙爻、问竞争看兄弟爻；用神旺动得生事成，休囚被克事难。\n总结建议：简版省六神细断，一事一卦作参考，重大决定别只靠一卦。"
+            + "\n" + guaFenjieText(lines: lines, moving: moving)
+            + "\n怎么断白话：问钱看妻财那条线、问工作官司看官鬼、问考试文书看父母、问孩子医药看子孙、问竞争看兄弟；那条线旺、动、有人生它，事容易成；那条线弱、被克，事难办。\n总结建议：简版省六神细断，一事一卦作参考，重大决定别只靠一卦。"
     }
 }
 
@@ -1588,8 +1644,8 @@ struct LiurenTool: View {
         }
         result = """
         结论：\(bazi.dayP.text)日\(branches[hourBranch])时，月将\(generalNames[monthGeneral])（\(branches[monthGeneral])）加时起课。初传\(branches[chu])、中传\(branches[zhong])、末传\(branches[mo])。
-        逐项解析：四课为干上\(branches[ke1])、干上之上\(branches[ke2])、支上\(branches[ke3])、支上之上\(branches[ke4])，看自己与事情的生克。
-        初传\(branches[chu])临\(generalText(chu))，主事情发端；中传\(branches[zhong])临\(generalText(zhong))，主过程变化；末传\(branches[mo])临\(generalText(mo))，主最终结果。
+        分解解析（四课三传白话）：四课就是四组自己与事情的关系，分别为干上\(branches[ke1])、干上之上\(branches[ke2])、支上\(branches[ke3])、支上之上\(branches[ke4])，看自己与事情的生克。
+        初传\(branches[chu])临\(generalText(chu))，主事情开头怎么样；中传\(branches[zhong])临\(generalText(zhong))，主中间过程怎么变；末传\(branches[mo])临\(generalText(mo))，主最后结果落在哪。
         总结建议：三传吉将多、末传生扶日干为顺；凶将临初传先防麻烦。简版取传简化，作参考别当定论。
         """
     }
@@ -1615,7 +1671,7 @@ struct TaiyiTool: View {
         let shiji = mod(idx + 6, 9)
         result = """
         结论：\(y)年太乙临\(palaces[idx])，文昌在\(palaces[wenchang])，始击在\(palaces[shiji])（简版积算）。
-        逐项解析：太乙是主星，临宫方位为大势所向；文昌主文教谋略，所在方位利文事；始击主变动冲击，所在方位多变化宜谨慎。
+        分解解析（落宫白话）：太乙是主星，就是大势的头，临宫方位为大势所向；文昌主文教谋略，所在方位利文事；始击主变动冲击，所在方位多变化宜谨慎。
         总结建议：太乙古为推国运，简版只演示落宫，当文化了解，别断个人吉凶、别传灾异谣言。
         """
     }
@@ -1668,7 +1724,7 @@ struct ChengguTool: View {
         let song = songs.first(where: { total <= $0.0 })?.1 ?? songs.last!.1
         result = """
         结论：骨重\(liang)两\(qian)钱。
-        逐项解析：年柱\(stems[mod(lunar.year - 4, 10)])\(branches[mod(lunar.year - 4, 12)])骨重\(yw / 10)两\(yw % 10)钱，农历\(lunarMonthNames[lunar.month - 1])骨重\(mw / 10)两\(mw % 10)钱，\(lunarDayNames[lunar.day - 1])骨重\(dw / 10)两\(dw % 10)钱，\(hourBranchNames[hourBranch])骨重\(hw / 10)两\(hw % 10)钱，四项相加\(liang)两\(qian)钱。
+        分解解析（逐项白话，四项骨重怎么来的）：出生年\(stems[mod(lunar.year - 4, 10)])\(branches[mod(lunar.year - 4, 12)])骨重\(yw / 10)两\(yw % 10)钱，出生农历月\(lunarMonthNames[lunar.month - 1])骨重\(mw / 10)两\(mw % 10)钱，出生日\(lunarDayNames[lunar.day - 1])骨重\(dw / 10)两\(dw % 10)钱，出生时辰\(hourBranchNames[hourBranch])骨重\(hw / 10)两\(hw % 10)钱，四项相加\(liang)两\(qian)钱。
         歌诀：\(song)
         总结建议：称骨是民俗歌诀，骨轻骨重不当定数，努力和健康才是真福气。
         """
@@ -1706,7 +1762,7 @@ struct CeziTool: View {
         let hint = radicalHints.first(where: { String(c).contains($0.0) })?.1 ?? "字形结构看整体寓意，完整端正为顺"
         result = """
         结论：「\(c)」\(strokeText)，笔画\(grade)，五行归\(element)。
-        逐项解析：笔画数理\(n)为\(grade)，\(grade == "吉数" ? "传统说法顺遂" : "中平，靠后天努力")；\(hint)；五行\(element)与所问之事对照，相生为顺、相克提醒谨慎。
+        分解解析（拆字白话）：笔画数理就是笔画数对应的吉凶说法，\(n)为\(grade)，\(grade == "吉数" ? "传统说法顺遂" : "中平，靠后天努力")；\(hint)；五行\(element)与所问之事对照，相生为顺、相克提醒谨慎。
         总结建议：测字重在随手一字的心念感应，刻意挑吉利字就没意思了；结果作参考，行动靠自己。
         """
     }
@@ -1764,7 +1820,7 @@ struct MengzhanTool: View {
         let q = query.trimmingCharacters(in: .whitespaces)
         if q.isEmpty { result = "先输入梦里的东西再查。"; return }
         if let hit = dreamDict.first(where: { q.contains($0.0) || $0.0.contains(q) }) {
-            result = "结论：梦见\(hit.0)。\n解析：\(hit.1)\n总结建议：梦多是日有所思，传统寓意讨心安；长期噩梦失眠先调作息看医生。"
+            result = "结论：梦见\(hit.0)。\n分解解析（词条白话）：\(hit.1)白话说，梦象是传统寓意加心理联想，心情好多主顺，噩梦多是压力。\n总结建议：梦多是日有所思，传统寓意讨心安；长期噩梦失眠先调作息看医生。"
         } else {
             result = "词典里没收「\(q)」，换个关键词试试，如水、蛇、掉牙、飞、鱼。梦象寓意多靠联想，心情愉快的梦多主顺，噩梦多是压力释放。"
         }
@@ -1808,12 +1864,12 @@ struct ZhijiaoTool: View {
     func cupAdvice() -> String {
         guard let last = cups.last else { return "" }
         if cups.count == 3 && cups.allSatisfy({ $0 == "圣杯" }) {
-            return "解析：连得三次圣杯，传统说法神明应允，可以按计划办。总结建议：顺势而为，准备做足。"
+            return "分解解析（三杯白话）：三杯都是圣杯，一正一反就是神明点头。解析：连得三次圣杯，传统说法神明应允，可以按计划办。总结建议：顺势而为，准备做足。"
         }
         switch last {
-        case "圣杯": return "解析：圣杯一正一反，神明应允。总结建议：可行，大事再掷两次确认。"
-        case "笑杯": return "解析：笑杯两面朝上，神明在笑，问题没问清。总结建议：把问题说具体再问。"
-        default: return "解析：阴杯两面朝下，不应允。总结建议：暂缓或换方案，别掷到圣杯为止自欺。"
+        case "圣杯": return "分解解析（这一杯白话）：一正一反叫圣杯，就是神明点头应允。解析：圣杯一正一反，神明应允。总结建议：可行，大事再掷两次确认。"
+        case "笑杯": return "分解解析（这一杯白话）：两面朝上叫笑杯，就是神明在笑、没听懂你问啥。解析：笑杯两面朝上，神明在笑，问题没问清。总结建议：把问题说具体再问。"
+        default: return "分解解析（这一杯白话）：两面朝下叫阴杯，就是神明摇头不应允。解析：阴杯两面朝下，不应允。总结建议：暂缓或换方案，别掷到圣杯为止自欺。"
         }
     }
 }
@@ -1845,7 +1901,7 @@ struct LubanChiTool: View {
         let mengongGood = ["丁", "旺", "义", "官", "兴", "财"].contains(mengong[mi])
         result = """
         结论：\(cm)厘米，鲁班尺落「\(luban[li])」格（\(lubanGood ? "吉" : "凶")），门公尺落「\(mengong[mi])」格（\(mengongGood ? "吉" : "凶")）。
-        逐项解析：鲁班尺一尺四十二点九厘米八格，\(lubanMean[li])，阳宅门窗家具看这把；门公尺一尺三十八点八厘米十格，\(mengongMean[mi])，阴宅神龛牌位看这把。
+        分解解析（落格白话）：鲁班尺一尺四十二点九厘米八格，\(lubanMean[li])，阳宅门窗家具看这把；门公尺一尺三十八点八厘米十格，\(mengongMean[mi])，阴宅神龛牌位看这把。
         总结建议：\(lubanGood ? "鲁班尺吉格，尺寸讨吉利。" : "鲁班尺凶格，可微调几厘米换格，如加减三到六厘米再查。")尺寸先满足使用安全，吉格是彩头。
         """
     }
@@ -1899,7 +1955,7 @@ struct ZeriTool: View {
             }
             lines.append("\(mo)月\(d)日 \(lunarText) \(dayP.text)日 建除「\(jc)」 \(tag)，冲\(clash)")
         }
-        result = "结论：近三十天宜\(m)的日子有\(recommended.isEmpty ? "较少，看下面逐日表挑平日" : recommended.joined(separator: "、"))。避开冲主事人生肖的日子。\n逐日解析：\n"
+        result = "结论：近三十天宜\(m)的日子有\(recommended.isEmpty ? "较少，看下面逐日表挑平日" : recommended.joined(separator: "、"))。避开冲主事人生肖的日子。\n分解解析（逐日白话，每天宜忌冲煞都写清）：\n"
             + lines.joined(separator: "\n")
             + "\n总结建议：建除成开定满多主吉，破日忌大事；日子宜事又不冲生肖就是好日子，准备做足比日子重要。"
     }
@@ -1939,7 +1995,7 @@ struct TaisuiTool: View {
         }
         result = """
         结论：\(gy)年是\(zodiacs[yearBranch])年，你属\(zodiacs[zodiacIdx])，\(kind)。
-        解析：值太岁是本命年，冲太岁变动大，刑害破多主小摩擦；不犯太岁不必拜。犯太岁传统说法宜低调稳重、行善积德、重大决定多商量。
+        分解解析（犯太岁白话）：值太岁就是本命年，生肖和今年一样；冲太岁就是生肖正对冲，变动大；刑害破就是小摩擦小人。，冲太岁变动大，刑害破多主小摩擦；不犯太岁不必拜。犯太岁传统说法宜低调稳重、行善积德、重大决定多商量。
         拜太岁做法：年初到庙里拜当年太岁神，或在家贴太岁符随身带；年底谢太岁焚化敬送。穿红戴红是民间讨吉利习俗。
         总结建议：犯太岁不是灾难预告，稳重做事、心安即可，别花大钱买化解套餐。
         """
@@ -1965,7 +2021,7 @@ struct YinzaiTool: View {
         let debt = 10000 + idx * 1000
         result = """
         结论：年柱\(bazi.yearP.text)，民间受生经说法受生债约\(debt)贯（各派数字不一，图个说法）。
-        解析：还阴债是道教受生信仰，传说还清阴债诸事顺遂；实际是仪式感让人重新开始。
+        分解解析（白话）：还阴债是道教受生信仰，就是传说投胎前欠了阴间债、还清才顺，传说还清阴债诸事顺遂；实际是仪式感让人重新开始。
         做法：选吉日备金银纸钱、香烛，到庙里或指定焚烧点焚化敬送，心里默念还清受生债、祈求顺遂；注意防火环保，遵守当地规定。
         总结建议：量力而行讨心安，别被吓唬欠债花大钱；真顺遂靠踏实做事。
         """
@@ -1993,7 +2049,7 @@ struct CaikuTool: View {
         let dir = dirs[mod(zb, 8)]
         result = """
         结论：你属\(zodiacs[zb])，民间说法财库方位在\(dir)，进门斜对角也是通用财位。
-        解析：补财库是财库信仰，传说库破漏财、补库聚财；实际聚财靠开源节流。
+        分解解析（白话）：补财库是财库信仰，就是传说每个人有个财库，库破漏财、补库聚财，传说库破漏财、补库聚财；实际聚财靠开源节流。
         做法：财位保持干净明亮，放招财符或聚宝盆讨吉利；年初供财神、焚化金银纸钱注意防火；平时记账理财才是真补库。
         总结建议：仪式讨彩头，别花大钱买补库套餐，更别借钱补财库。
         """
@@ -2063,7 +2119,7 @@ struct XiangTool: View {
             if selected.isEmpty {
                 Text("还没选，点上面特征按钮看断语。").font(.body).foregroundColor(.gray)
             } else {
-                Text("结论：已选\(selected.count)项特征。").font(.body.bold())
+                Text("结论：已选\(selected.count)项特征。下面分解解析，每项特征白话讲清：").font(.body.bold())
                 ForEach(groups, id: \.0) { group in
                     if let sel = selected[group.0],
                        let opt = group.1.first(where: { $0.0 == sel }) {
@@ -2136,7 +2192,7 @@ struct RuneTool: View {
         var pool = runes.shuffled()
         let picked = (0..<3).map { _ in pool.removeFirst() }
         let positions = ["过去", "现在", "未来"]
-        result = "结论：\(picked.map { $0.0 }.joined(separator: "、"))。\n逐符解析：\n"
+        result = "结论：\(picked.map { $0.0 }.joined(separator: "、"))。\n分解解析（逐符白话，三枚按过去现在未来读）：\n"
             + (0..<3).map { "\(positions[$0])·\(picked[$0].0)：\(picked[$0].1)。" }.joined(separator: "\n")
             + "\n总结建议：三符连读成故事，吉符多顺势推进，考验符多先守后攻。北欧占法娱乐参考。"
     }
@@ -2171,7 +2227,7 @@ struct LenormandTool: View {
     func calc() {
         var pool = cards.shuffled()
         let picked = (0..<3).map { _ in pool.removeFirst() }
-        result = "结论：\(picked.map { $0.0 }.joined(separator: "、"))。\n逐张解析：\n"
+        result = "结论：\(picked.map { $0.0 }.joined(separator: "、"))。\n分解解析（逐张白话，三张连起来像一句话）：\n"
             + picked.map { "\($0.0)：\($0.1)。" }.joined(separator: "\n")
             + "\n连读：\(picked[0].0)接\(picked[1].0)再到\(picked[2].0)，像一句话讲事情从\(picked[0].1)到\(picked[2].1)。\n总结建议：好牌多顺势推进，棺材镰刀十字架多提醒结束与谨慎；直白牌意别过度联想。"
     }
