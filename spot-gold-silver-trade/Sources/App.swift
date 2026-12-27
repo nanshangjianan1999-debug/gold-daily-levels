@@ -510,6 +510,7 @@ struct ContentView: View {
         NavigationStack {
             ScrollView {
                 LazyVStack(spacing: 14) {
+                    brandHeader
                     headerSection
                     if let err = store.errorText {
                         errorSection(err)
@@ -535,11 +536,23 @@ struct ContentView: View {
                 }
                 .padding(16)
             }
-            .navigationTitle("现货金银交易")
+            .navigationTitle("淑楠现货金银交易")
             .refreshable { await store.refresh() }
             .task { store.startAutoRefresh() }
             .onDisappear { store.stopAutoRefresh() }
         }
+    }
+
+
+    private var brandHeader: some View {
+        HStack(alignment: .center, spacing: 10) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("淑楠现货金银交易").font(.title2).fontWeight(.bold)
+                Text("发财金币 · 自动实时更新").font(.caption).foregroundColor(.secondary)
+            }
+            Spacer()
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var marketBadge: (String, Color) {
@@ -758,7 +771,7 @@ struct ContentView: View {
     private var footerSection: some View {
         VStack(spacing: 4) {
             Text("模拟纸面交易，不接真实券商、不下真单；红涨绿跌。")
-            Text("数据源：中转 trade.json · 包名 com.li.spottrading · 构建1")
+            Text("数据源：中转 trade.json · 包名 com.li.spottrading · 构建2")
         }
         .font(.caption2).foregroundColor(.secondary)
         .frame(maxWidth: .infinity)
