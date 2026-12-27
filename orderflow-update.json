@@ -1,23 +1,23 @@
 {
-  "version": 162,
-  "versionCode": 162,
-  "versionName": "1.162",
-  "marketingVersion": "1.162",
-  "apkVersionName": "1.162",
-  "exeVersion": "1.162",
-  "build": 162,
-  "buildNumber": 162,
-  "notes": "真162：版本号1.162构建162，听歌发财开关在每日发财右边，打开软件自动播放音乐，更新自动弹出不用手动检测，装完不再重复推送",
-  "releaseNotes": "真162：版本号1.162构建162，听歌发财开关在每日发财右边，打开软件自动播放音乐，更新自动弹出不用手动检测，装完不再重复推送",
+  "version": 163,
+  "versionCode": 163,
+  "versionName": "1.163",
+  "marketingVersion": "1.163",
+  "apkVersionName": "1.163",
+  "exeVersion": "1.163",
+  "build": 163,
+  "buildNumber": 163,
+  "notes": "真163：版本号1.163构建163，修好事发生点收集闪退、添加指标显示到开关区，列表数据可增加/删除板块、长按改名去掉改名按钮，全部客户端同步，更新自动弹出不用手动检测，装完不再重复推送",
+  "releaseNotes": "真163：版本号1.163构建163，修好事发生点收集闪退、添加指标显示到开关区，列表数据可增加/删除板块、长按改名去掉改名按钮，全部客户端同步，更新自动弹出不用手动检测，装完不再重复推送",
   "downloads": {
-    "ipa": "https://muse.ai/files/1526880180507078/1673667844238385/wir50gpimcjbv8b0v1umw1bc/FabuOrderFlow-unsigned.ipa",
-    "apk": "https://muse.ai/files/1526880180507078/1197031196398561/38lj5ar5fh9andprl8mi0d6y/fabu-orderflow.apk",
-    "exe": "https://muse.ai/files/1526880180507078/2964647733903894/n3ol7cuzv24xkz06onhn7fd2/_____.exe"
+    "ipa": "https://muse.ai/files/1526880180507078/2866106423783402/tzhx5hlx9u57q5qr5fplcbml/FabuOrderFlow-unsigned.ipa",
+    "apk": "https://muse.ai/files/1526880180507078/1974921193479607/gd8kj5mnxbsdbm4kp77zdvxl/fabu-orderflow.apk",
+    "exe": "https://muse.ai/files/1526880180507078/2079240469341369/ph0i5w8erkdsipm6z7wpabhd/_____.exe"
   },
-  "ipaUrl": "https://muse.ai/files/1526880180507078/1673667844238385/wir50gpimcjbv8b0v1umw1bc/FabuOrderFlow-unsigned.ipa",
-  "apkUrl": "https://muse.ai/files/1526880180507078/1197031196398561/38lj5ar5fh9andprl8mi0d6y/fabu-orderflow.apk",
-  "exeUrl": "https://muse.ai/files/1526880180507078/2964647733903894/n3ol7cuzv24xkz06onhn7fd2/_____.exe",
+  "ipaUrl": "https://muse.ai/files/1526880180507078/2866106423783402/tzhx5hlx9u57q5qr5fplcbml/FabuOrderFlow-unsigned.ipa",
+  "apkUrl": "https://muse.ai/files/1526880180507078/1974921193479607/gd8kj5mnxbsdbm4kp77zdvxl/fabu-orderflow.apk",
+  "exeUrl": "https://muse.ai/files/1526880180507078/2079240469341369/ph0i5w8erkdsipm6z7wpabhd/_____.exe",
   "downloadPending": false,
-  "updatedAt": "2026-12-27T08:36:38Z",
-  "generatedAt": "2026-12-27T08:36:38Z"
+  "updatedAt": "2026-12-27T09:27:54Z",
+  "generatedAt": "2026-12-27T09:27:54Z"
 }
