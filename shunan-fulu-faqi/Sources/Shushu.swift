@@ -1910,10 +1910,10 @@ struct ZhijiaoTool: View {
             HStack(spacing: 16) {
                 Text("筊").font(.system(size: 44, weight: .bold)).foregroundColor(.yellow)
                     .scaleEffect(animating ? 1.25 : 1.0)
-                    .rotationEffect(.degrees(animating ? 18 : 0))
+                    .rotationEffect(.degrees(animating ? 18.0 : 0.0))
                 Text("筊").font(.system(size: 44, weight: .bold)).foregroundColor(.orange)
                     .scaleEffect(animating ? 1.25 : 1.0)
-                    .rotationEffect(.degrees(animating ? -18 : 0))
+                    .rotationEffect(.degrees(animating ? -18.0 : 0.0))
                 Spacer()
                 Text(cups.last ?? "还没掷").font(.title3.bold()).foregroundColor(.yellow)
             }

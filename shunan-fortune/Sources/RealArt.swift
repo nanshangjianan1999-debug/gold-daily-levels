@@ -384,7 +384,7 @@ func drawHeldItem(_ ctx: GraphicsContext, _ held: String, _ x: CGFloat, _ y: CGF
         ctx.stroke(bolt, with: .color(Color(red: 0.75, green: 0.88, blue: 1).opacity(0.85 + 0.15 * sin(t * 13))), lineWidth: 3.5)
     case "拐杖":
         line(CGPoint(x: x, y: y + u * 1.25), CGPoint(x: x, y: y - u * 1.25), Color(red: 0.45, green: 0.28, blue: 0.12), u * 0.14)
-        ctx.stroke(Path(arcCenter: CGPoint(x: x + u * 0.2, y: y - u * 1.25), radius: u * 0.2, startAngle: .degrees(180), endAngle: .degrees(-60), clockwise: false),
+        ctx.stroke(Path { p in p.addArc(center: CGPoint(x: x + u * 0.2, y: y - u * 1.25), radius: u * 0.2, startAngle: Angle(degrees: 180.0), endAngle: Angle(degrees: -60.0), clockwise: false) },
                    with: .color(Color(red: 0.45, green: 0.28, blue: 0.12)), lineWidth: u * 0.13)
     default: // 玉如意/如意/玉圭/法印/墨斗/算盘/金蟾/布袋/汤碗/玉板/星斗牌
         var p = Path(); p.move(to: CGPoint(x: x, y: y + u * 0.55))
@@ -1176,8 +1176,7 @@ struct UniqueSpellArt: View {
             line(CGPoint(x: cx, y: h * 0.82), tip, Color(red: 0.92, green: 0.95, blue: 0.98), 7)
             line(CGPoint(x: cx - 34, y: h * 0.74), CGPoint(x: cx + 34, y: h * 0.74), gold, 6)
             for k in 0..<3 {
-                ctx.stroke(Path(arcCenter: CGPoint(x: cx, y: h * 0.82), radius: h * (0.30 + 0.09 * CGFloat(k)),
-                                startAngle: .degrees(-125), endAngle: .degrees(-55), clockwise: false),
+                ctx.stroke(Path { p in p.addArc(center: CGPoint(x: cx, y: h * 0.82), radius: h * (0.30 + 0.09 * CGFloat(k)), startAngle: Angle(degrees: -125.0), endAngle: Angle(degrees: -55.0), clockwise: false) },
                            with: .color(gold.opacity(0.5 * Double(intensity))), lineWidth: 3)
             }
         } else if name.contains("安神") {

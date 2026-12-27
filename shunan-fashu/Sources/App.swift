@@ -1520,7 +1520,7 @@ struct TarotView: View {
                                 Text(drawn[i].position).font(.footnote).foregroundColor(.gray)
                                 ZStack {
                                     TarotArt(name: drawn[i].card.name, flipped: drawn[i].flipped)
-                                        .rotationEffect(.degrees(drawn[i].flipped && drawn[i].reversed ? 180 : 0))
+                                        .rotationEffect(.degrees(drawn[i].flipped && drawn[i].reversed ? 180.0 : 0.0))
                                     if drawn[i].flipped {
                                         VStack {
                                             Text(drawn[i].reversed ? "逆位" : "正位")
@@ -1537,7 +1537,7 @@ struct TarotView: View {
                                     }
                                 }
                                 .frame(height: 150)
-                                .rotation3DEffect(.degrees(drawn[i].flipped ? 0 : 180), axis: (x: 0, y: 1, z: 0))
+                                .rotation3DEffect(.degrees(drawn[i].flipped ? 0.0 : 180.0), axis: (x: 0, y: 1, z: 0))
                                 .shadow(color: Color(red: 0.95, green: 0.72, blue: 0.20).opacity(drawn[i].flipped ? 0.75 : 0.25), radius: 10)
                                 .onTapGesture {
                                     withAnimation(.easeInOut(duration: 0.45)) { drawn[i].flipped = true }
