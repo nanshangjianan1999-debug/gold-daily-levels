@@ -182,6 +182,67 @@ jobs:
       - store_artifacts:
           path: shunan-wifi-band-lock/wifi-ipa-sha256.txt
 
+  fortune-unsigned-ipa:
+    macos:
+      xcode: 27.2.0
+    resource_class: m4pro.medium
+    steps:
+      - checkout
+      - run:
+          name: Verify fortune bundle id and build number
+          command: |
+            set -e
+            cd shunan-fortune
+            grep -q 'CURRENT_PROJECT_VERSION: "1"' project.yml
+            grep -q 'MARKETING_VERSION: "1.1"' project.yml
+            grep -q 'PRODUCT_BUNDLE_IDENTIFIER: com.li.shunanfortune' project.yml
+            grep -q '淑楠算命' Sources/App.swift
+      - run:
+          name: Install XcodeGen (fortune)
+          command: brew install xcodegen
+      - run:
+          name: Generate fortune project
+          command: |
+            cd shunan-fortune
+            xcodegen generate
+      - run:
+          name: Archive fortune unsigned IPA (build 1)
+          command: |
+            set -e
+            cd shunan-fortune
+            xcodebuild archive \
+              -project ShunanFortune.xcodeproj \
+              -scheme ShunanFortune \
+              -configuration Release \
+              -sdk iphoneos \
+              -archivePath build/ShunanFortune.xcarchive \
+              CODE_SIGNING_ALLOWED=NO \
+              CODE_SIGNING_REQUIRED=NO \
+              SWIFT_COMPILATION_MODE=singlefile SWIFT_WHOLE_MODULE_OPTIMIZATION=NO SWIFT_OPTIMIZATION_LEVEL=-Osize DEBUG_INFORMATION_FORMAT=dwarf
+            rm -rf Payload ShunanFortune-unsigned.ipa
+            mkdir -p Payload
+            cp -R build/ShunanFortune.xcarchive/Products/Applications/ShunanFortune.app Payload/
+            test -f Payload/ShunanFortune.app/Info.plist
+            /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' Payload/ShunanFortune.app/Info.plist | tee fortune-ipa-build-number.txt
+            grep -qx '1' fortune-ipa-build-number.txt
+            /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Payload/ShunanFortune.app/Info.plist | tee fortune-ipa-version.txt
+            grep -qx '1.1' fortune-ipa-version.txt
+            /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' Payload/ShunanFortune.app/Info.plist | tee fortune-ipa-bundle-id.txt
+            grep -qx 'com.li.shunanfortune' fortune-ipa-bundle-id.txt
+            zip -qry ShunanFortune-unsigned.ipa Payload
+            ls -lh ShunanFortune-unsigned.ipa
+            shasum -a 256 ShunanFortune-unsigned.ipa | tee fortune-ipa-sha256.txt
+      - store_artifacts:
+          path: shunan-fortune/ShunanFortune-unsigned.ipa
+      - store_artifacts:
+          path: shunan-fortune/fortune-ipa-build-number.txt
+      - store_artifacts:
+          path: shunan-fortune/fortune-ipa-version.txt
+      - store_artifacts:
+          path: shunan-fortune/fortune-ipa-bundle-id.txt
+      - store_artifacts:
+          path: shunan-fortune/fortune-ipa-sha256.txt
+
 workflows:
   build-ipa:
     jobs:
@@ -194,6 +255,10 @@ workflows:
             branches:
               only: main
       - wifi-band-lock-unsigned-ipa:
+          filters:
+            branches:
+              only: main
+      - fortune-unsigned-ipa:
           filters:
             branches:
               only: main
