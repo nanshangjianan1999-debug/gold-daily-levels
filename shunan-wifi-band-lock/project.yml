@@ -1,0 +1,35 @@
+name: ShunanWifiBandLock
+options:
+  bundleIdPrefix: com.li
+targets:
+  ShunanWifiBandLock:
+    type: application
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources: [Sources]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.li.wifibandlock
+        PRODUCT_NAME: ShunanWifiBandLock
+        INFOPLIST_KEY_CFBundleDisplayName: "淑楠随身WiFi锁频"
+        GENERATE_INFOPLIST_FILE: true
+        TARGETED_DEVICE_FAMILY: "1"
+        MARKETING_VERSION: "1.1"
+        CURRENT_PROJECT_VERSION: "1"
+    preBuildScripts:
+      - name: MakeIcon
+        script: |
+          base64 -D -i "$SRCROOT/Resources/icon.b64" -o /tmp/wifi-icon-1024.png
+          mkdir -p "$BUILT_PRODUCTS_DIR/$PRODUCT_NAME.app"
+          cp /tmp/wifi-icon-1024.png "$BUILT_PRODUCTS_DIR/$PRODUCT_NAME.app/icon-1024.png"
+          sips -z 180 180 /tmp/wifi-icon-1024.png --out "$BUILT_PRODUCTS_DIR/$PRODUCT_NAME.app/icon-180.png" >/dev/null
+          sips -z 120 120 /tmp/wifi-icon-1024.png --out "$BUILT_PRODUCTS_DIR/$PRODUCT_NAME.app/icon-120.png" >/dev/null
+    info:
+      path: Sources/Info.plist
+      properties:
+        UILaunchScreen: {}
+        NSLocalNetworkUsageDescription: "连接随身WiFi的局域网通道查询和锁定频段"
+        CFBundleIcons:
+          CFBundlePrimaryIcon:
+            CFBundleIconFiles: [icon-120, icon-180, icon-1024]
+            UIPrerenderedIcon: true
