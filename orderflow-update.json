@@ -1,0 +1,23 @@
+{
+  "version": 157,
+  "versionCode": 157,
+  "versionName": "1.157",
+  "marketingVersion": "1.157",
+  "apkVersionName": "1.157",
+  "exeVersion": "1.157",
+  "build": 157,
+  "buildNumber": 157,
+  "notes": "真157：版本号1.157构建157，更新自动弹出不用手动检测，检查更新多地址重试，装完不再重复推送",
+  "releaseNotes": "真157：版本号1.157构建157，更新自动弹出不用手动检测，检查更新多地址重试，装完不再重复推送",
+  "downloads": {
+    "ipa": "https://muse.ai/files/1526880180507078/2338912396957145/8t380wiwdh2mauqgeeth003w/FabuOrderFlow-unsigned.ipa",
+    "apk": "https://muse.ai/files/1526880180507078/1739517911116603/sx7916c432xrqxqre3fnasgg/fabu-orderflow.apk",
+    "exe": "https://muse.ai/files/1526880180507078/1208096744975267/uv9wnqxwxpns74909qn6q4yc/_____.exe"
+  },
+  "ipaUrl": "https://muse.ai/files/1526880180507078/2338912396957145/8t380wiwdh2mauqgeeth003w/FabuOrderFlow-unsigned.ipa",
+  "apkUrl": "https://muse.ai/files/1526880180507078/1739517911116603/sx7916c432xrqxqre3fnasgg/fabu-orderflow.apk",
+  "exeUrl": "https://muse.ai/files/1526880180507078/1208096744975267/uv9wnqxwxpns74909qn6q4yc/_____.exe",
+  "downloadPending": false,
+  "updatedAt": "2026-12-27T07:54:50Z",
+  "generatedAt": "2026-12-27T07:54:50Z"
+}
