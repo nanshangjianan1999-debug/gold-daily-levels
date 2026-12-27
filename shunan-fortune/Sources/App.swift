@@ -4,15 +4,15 @@ import CoreLocation
 import UIKit
 import Photos
 
-// 淑楠算命 2.1 / 构建11（全部中文；农历；修黄按钮点击区；九宫飞星双排版；符箓基础2157种加组合120792种，含辰州符专区64种，做法带要领禁忌；术数大全105种八大类每种带解析，奇门紫微梅花六爻等真算简版，分解卦白话；符图云篆复文重画，主体看不懂的复文纹不排汉字）
+// 淑楠算命 2.2 / 构建12（全部中文；农历；修黄按钮点击区；九宫飞星双排版；符箓基础2157种加组合120792种，含辰州符专区64种，做法带要领禁忌；术数大全105种八大类每种带解析，奇门紫微梅花六爻等真算简版，分解卦白话；符图云篆复文重画主体不排汉字；罗盘真罗盘重做铜盘天池八卦二十四山；神用法器大全249种；全局神用法器质感金光朱砂八卦阵盘）
 // 全套离线命理参考：生辰八字、每日运势、黄历、抽签、塔罗、星座、姓名、合盘。
 // 算法口径：年柱以立春（约2月4日）为界、月柱以节气近似日期为界（非精确天文节气时刻，
 // 界日前后出生可能差一柱，界面已明示）；日柱以2000-01-01戊午日为锚点按天数推算，
 // 自检：2000-01-01=戊午、2000-01-07=甲子、1985-03-12=庚戌；23时后按次日日柱。
 // 传统命理参考娱乐，不保证准确，不做医疗/投资/赌博确定性承诺。
 
-let appVersion = "2.1"
-let appBuild = 9
+let appVersion = "2.2"
+let appBuild = 12
 let disclaimerText = "传统命理参考娱乐，不保证准确，重要决定请理性判断；健康、投资、赌博等事项请咨询专业人士，不要只靠本软件。"
 
 // MARK: - 基础数据
@@ -379,6 +379,7 @@ let moduleDefs: [(String, String, String)] = [
     ("feixing", "九宫飞星", "罗盘指南针与九宫格两种排版"),
     ("fulu", "符箓生成", "分类选符，一键画符真实出图"),
     ("shushu", "术数大全", "一百零五种术数，分类搜索每种带解析"),
+    ("faqi", "神用法器", "法器大全二百四十九种，样子用途摆法禁忌"),
     ("sign", "抽签问事", "默念问题抽一签"),
     ("tarot", "塔罗占卜", "78张牌单张与三张牌阵"),
     ("astro", "星座运势", "十二星座今日与本周"),
@@ -496,15 +497,139 @@ final class UpdateChecker: ObservableObject {
 
 // MARK: - 界面组件
 
+// MARK: - 全局神用法器质感（深木纹铜盘底、黄纸朱砂、八卦太极纹、铜边框、印章标题）
+// 法力感指视觉气势，仍标注传统文化参考不保证灵验。动效克制不卡。
+
+struct WoodBackground: View {
+    var body: some View {
+        Canvas { ctx, size in
+            let w = size.width, h = size.height
+            ctx.fill(Path(CGRect(x: 0, y: 0, width: w, height: h)),
+                     with: .linearGradient(Gradient(colors: [Color(red: 0.16, green: 0.09, blue: 0.04),
+                                                             Color(red: 0.09, green: 0.05, blue: 0.02)]),
+                                           startPoint: .zero, endPoint: CGPoint(x: w, y: h)))
+            // 木纹：横向蜿蜒细线，确定性排布不随机抖
+            for i in 0..<46 {
+                let yy = h * CGFloat(i) / 46
+                var path = Path()
+                path.move(to: CGPoint(x: 0, y: yy))
+                for x in stride(from: 0.0, through: Double(w), by: 24) {
+                    path.addLine(to: CGPoint(x: x, y: yy + sin(x / 57 + Double(i) * 1.7) * 3.2))
+                }
+                ctx.stroke(path, with: .color(Color(red: 0.42, green: 0.26, blue: 0.10).opacity(0.20)), lineWidth: 1.1)
+            }
+            // 符纹云篆背景：淡云气卷曲加星点雷纹
+            for i in 0..<14 {
+                let cx = w * CGFloat((i * 37 % 100)) / 100
+                let cy = h * CGFloat((i * 53 % 100)) / 100
+                var spiral = Path()
+                for k in 0...26 {
+                    let t = Double(k) / 26
+                    let a = t * Double.pi * 3.4 + Double(i)
+                    let rr = 26 * (1 - t * 0.75)
+                    let pt = CGPoint(x: cx + cos(a) * rr, y: cy + sin(a) * rr * 0.8)
+                    if k == 0 { spiral.move(to: pt) } else { spiral.addLine(to: pt) }
+                }
+                ctx.stroke(spiral, with: .color(Color(red: 0.85, green: 0.60, blue: 0.20).opacity(0.10)), lineWidth: 1.4)
+            }
+            for i in 0..<40 {
+                let px = w * CGFloat((i * 61 % 100)) / 100
+                let py = h * CGFloat((i * 29 % 100)) / 100
+                ctx.fill(Path(ellipseIn: CGRect(x: px - 1.5, y: py - 1.5, width: 3, height: 3)),
+                         with: .color(Color(red: 0.95, green: 0.75, blue: 0.30).opacity(0.16)))
+            }
+        }
+    }
+}
+
+// 八卦阵盘：铜盘八卦爻加太极，首页缓转
+struct BaguaDial: View {
+    var size: CGFloat = 64
+    var spinning: Bool = true
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 20.0, paused: !spinning)) { timeline in
+            let angle = spinning ? timeline.date.timeIntervalSinceReferenceDate * 6 : 0
+            Canvas { ctx, canvasSize in
+                let c = CGPoint(x: canvasSize.width / 2, y: canvasSize.height / 2)
+                let r = min(canvasSize.width, canvasSize.height) / 2 - 2
+                ctx.fill(Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2)),
+                         with: .radialGradient(Gradient(colors: [Color(red: 0.99, green: 0.88, blue: 0.55),
+                                                                 Color(red: 0.66, green: 0.42, blue: 0.14)]),
+                                               center: c, startRadius: 0, endRadius: r))
+                ctx.stroke(Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2)),
+                           with: .color(Color(red: 0.40, green: 0.24, blue: 0.06)), lineWidth: 2)
+                let ink = Color(red: 0.16, green: 0.09, blue: 0.04)
+                for k in 0..<8 {
+                    let a = (Double(k) * 45 + angle - 90) * Double.pi / 180
+                    let center = CGPoint(x: c.x + cos(a) * r * 0.72, y: c.y + sin(a) * r * 0.72)
+                    for row in 0..<3 {
+                        let yy = center.y + CGFloat(row - 1) * r * 0.13
+                        let half = r * 0.16
+                        var path = Path()
+                        if (k >> row) & 1 == 1 {
+                            path.move(to: CGPoint(x: center.x - half, y: yy))
+                            path.addLine(to: CGPoint(x: center.x + half, y: yy))
+                        } else {
+                            path.move(to: CGPoint(x: center.x - half, y: yy))
+                            path.addLine(to: CGPoint(x: center.x - half * 0.25, y: yy))
+                            path.move(to: CGPoint(x: center.x + half * 0.25, y: yy))
+                            path.addLine(to: CGPoint(x: center.x + half, y: yy))
+                        }
+                        ctx.stroke(path, with: .color(ink), lineWidth: max(1.6, r * 0.045))
+                    }
+                }
+                // 太极
+                let tr = r * 0.34
+                ctx.fill(Path(ellipseIn: CGRect(x: c.x - tr, y: c.y - tr, width: tr * 2, height: tr * 2)),
+                         with: .color(Color(red: 0.98, green: 0.94, blue: 0.84)))
+                var halfPath = Path()
+                halfPath.addArc(center: c, radius: tr, startAngle: .degrees(-90 + angle), endAngle: .degrees(90 + angle), clockwise: false)
+                halfPath.closeSubpath()
+                ctx.fill(halfPath, with: .color(ink))
+                let a1 = (angle - 90) * Double.pi / 180
+                let a2 = (angle + 90) * Double.pi / 180
+                let p1 = CGPoint(x: c.x + cos(a1) * tr / 2, y: c.y + sin(a1) * tr / 2)
+                let p2 = CGPoint(x: c.x + cos(a2) * tr / 2, y: c.y + sin(a2) * tr / 2)
+                ctx.fill(Path(ellipseIn: CGRect(x: p1.x - tr / 2, y: p1.y - tr / 2, width: tr, height: tr)), with: .color(ink))
+                ctx.fill(Path(ellipseIn: CGRect(x: p2.x - tr / 2, y: p2.y - tr / 2, width: tr, height: tr)),
+                         with: .color(Color(red: 0.98, green: 0.94, blue: 0.84)))
+                ctx.fill(Path(ellipseIn: CGRect(x: p1.x - tr * 0.14, y: p1.y - tr * 0.14, width: tr * 0.28, height: tr * 0.28)),
+                         with: .color(Color(red: 0.98, green: 0.94, blue: 0.84)))
+                ctx.fill(Path(ellipseIn: CGRect(x: p2.x - tr * 0.14, y: p2.y - tr * 0.14, width: tr * 0.28, height: tr * 0.28)),
+                         with: .color(ink))
+            }
+            .frame(width: size, height: size)
+            .shadow(color: Color(red: 0.95, green: 0.72, blue: 0.20).opacity(0.65), radius: 8)
+        }
+    }
+}
+
+
 struct Card<Content: View>: View {
     @ViewBuilder var content: Content
     var body: some View {
         VStack(alignment: .leading, spacing: 8) { content }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(14)
-            .background(Color(red: 0.13, green: 0.10, blue: 0.16))
-            .cornerRadius(14)
-            .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.yellow.opacity(0.35), lineWidth: 1))
+            .background(
+                ZStack {
+                    LinearGradient(colors: [Color(red: 0.23, green: 0.14, blue: 0.06),
+                                            Color(red: 0.14, green: 0.08, blue: 0.03)],
+                                   startPoint: .topLeading, endPoint: .bottomTrailing)
+                    // 右上角淡太极纹饰，不抢字
+                    VStack {
+                        HStack { Spacer(); BaguaDial(size: 54, spinning: false).opacity(0.16) }
+                        Spacer()
+                    }.padding(6)
+                }
+            )
+            .cornerRadius(12)
+            .overlay(RoundedRectangle(cornerRadius: 12)
+                        .stroke(LinearGradient(colors: [Color(red: 0.92, green: 0.68, blue: 0.24),
+                                                        Color(red: 0.55, green: 0.36, blue: 0.10)],
+                                               startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1.6))
+            .overlay(RoundedRectangle(cornerRadius: 9).stroke(Color(red: 0.80, green: 0.12, blue: 0.06).opacity(0.35), lineWidth: 0.8).padding(3))
+            .shadow(color: Color(red: 0.95, green: 0.72, blue: 0.20).opacity(0.18), radius: 6)
     }
 }
 
@@ -529,14 +654,22 @@ struct BigYellowButton: View {
                                             to: nil, from: nil, for: nil)
             action()
         } label: {
-            Text(title)
-                .font(.headline)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 14)
-                .background(Color.yellow)
-                .foregroundColor(.black)
-                .cornerRadius(10)
-                .contentShape(Rectangle())
+            HStack(spacing: 8) {
+                Text("敕").font(.system(size: 13, weight: .bold)).foregroundColor(.white)
+                    .frame(width: 24, height: 24)
+                    .background(Color(red: 0.80, green: 0.12, blue: 0.06)).cornerRadius(4)
+                Text(title).font(.headline)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 13)
+            .background(LinearGradient(colors: [Color(red: 0.99, green: 0.84, blue: 0.38),
+                                                Color(red: 0.82, green: 0.58, blue: 0.16)],
+                                       startPoint: .top, endPoint: .bottom))
+            .foregroundColor(Color(red: 0.20, green: 0.10, blue: 0.02))
+            .cornerRadius(10)
+            .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color(red: 0.50, green: 0.32, blue: 0.08), lineWidth: 1.4))
+            .shadow(color: Color(red: 0.95, green: 0.72, blue: 0.20).opacity(0.45), radius: 5)
+            .contentShape(Rectangle())
         }
         .buttonStyle(BigYellowButtonStyle())
     }
@@ -583,8 +716,21 @@ struct ContentView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     // 左上角统一「淑楠算命」
-                    HStack {
-                        Text("淑楠算命").font(.system(size: 26, weight: .bold)).foregroundColor(.yellow)
+                    HStack(spacing: 10) {
+                        BaguaDial(size: 58, spinning: true)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("淑楠算命")
+                                .font(.custom("STXingkai", size: 30))
+                                .foregroundStyle(LinearGradient(colors: [Color(red: 1.0, green: 0.88, blue: 0.42),
+                                                                          Color(red: 0.85, green: 0.58, blue: 0.14)],
+                                                                startPoint: .top, endPoint: .bottom))
+                                .shadow(color: Color(red: 0.95, green: 0.72, blue: 0.20).opacity(0.7), radius: 5)
+                            Text("神用法器 · 传统文化参考").font(.footnote).foregroundColor(Color(red: 0.92, green: 0.78, blue: 0.48))
+                        }
+                        Text("淑楠").font(.system(size: 12, weight: .bold)).foregroundColor(.white)
+                            .frame(width: 30, height: 30)
+                            .background(Color(red: 0.80, green: 0.12, blue: 0.06)).cornerRadius(5)
+                            .rotationEffect(.degrees(-4))
                         Spacer()
                         Text("版本\(appVersion)").font(.footnote).foregroundColor(.gray)
                     }
@@ -613,7 +759,7 @@ struct ContentView: View {
                 }
                 .padding(16)
             }
-            .background(Color(red: 0.07, green: 0.05, blue: 0.10).ignoresSafeArea())
+            .background(WoodBackground().ignoresSafeArea())
             .navigationBarHidden(true)
         }
         .onAppear { updater.check() }
@@ -660,6 +806,7 @@ struct ContentView: View {
         case "feixing": FeixingView()
         case "fulu": FuluView()
         case "shushu": ShushuView()
+        case "faqi": FaQiView()
         default: MatchView()
         }
     }
@@ -1257,7 +1404,8 @@ struct TarotView: View {
                                     }
                                 }
                                 .frame(height: 150)
-                                .rotation3DEffect(.degrees(drawn[i].flipped ? 0 : 0), axis: (x: 0, y: 1, z: 0))
+                                .rotation3DEffect(.degrees(drawn[i].flipped ? 0 : 180), axis: (x: 0, y: 1, z: 0))
+                                .shadow(color: Color(red: 0.95, green: 0.72, blue: 0.20).opacity(drawn[i].flipped ? 0.75 : 0.25), radius: 10)
                                 .onTapGesture {
                                     withAnimation(.easeInOut(duration: 0.45)) { drawn[i].flipped = true }
                                 }
@@ -1717,60 +1865,173 @@ struct FeixingView: View {
 
     var dialCard: some View {
         Card {
-            Text("罗盘圆盘（跟着指南针转）").font(.headline).foregroundColor(.yellow)
+            Text("真罗盘（铜盘天池八卦二十四山，跟着指南针转）").font(.headline).foregroundColor(.yellow)
             Text(compass.statusText).font(.footnote).foregroundColor(.gray)
             GeometryReader { geo in
-                let size = min(geo.size.width, 340)
+                let size = min(geo.size.width, 350)
+                let r = size / 2 - 4
                 ZStack {
+                    // 铜色盘面纹理、刻度、内圈八卦（随朝向转，北对真北）
                     Canvas { ctx, canvasSize in
                         let c = CGPoint(x: canvasSize.width / 2, y: canvasSize.height / 2)
-                        let r = min(canvasSize.width, canvasSize.height) / 2 - 6
-                        // 底盘
+                        // 外铜圈加盘面
                         ctx.fill(Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2)),
-                                 with: .color(Color(red: 0.98, green: 0.94, blue: 0.82)))
-                        ctx.stroke(Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2)),
-                                   with: .color(.red), lineWidth: 2)
-                        ctx.stroke(Path(ellipseIn: CGRect(x: c.x - r * 0.62, y: c.y - r * 0.62, width: r * 1.24, height: r * 1.24)),
-                                   with: .color(.red.opacity(0.6)), lineWidth: 1)
-                        // 刻度与方位、星名：整体按朝向反向转，北对真北
-                        for tick in stride(from: 0, to: 360, by: 15) {
+                                 with: .radialGradient(Gradient(colors: [Color(red: 0.99, green: 0.90, blue: 0.64),
+                                                                         Color(red: 0.88, green: 0.68, blue: 0.34),
+                                                                         Color(red: 0.62, green: 0.40, blue: 0.14)]),
+                                                       center: c, startRadius: 0, endRadius: r))
+                        // 铜盘斑驳纹理（确定性）
+                        var seedState: UInt64 = 88172645463325252
+                        func nextRand() -> Double {
+                            seedState ^= seedState << 13; seedState ^= seedState >> 7; seedState ^= seedState << 17
+                            return Double(seedState % 10000) / 10000.0
+                        }
+                        for _ in 0..<260 {
+                            let a = nextRand() * Double.pi * 2
+                            let rr = sqrt(nextRand()) * Double(r) * 0.97
+                            let p = CGPoint(x: c.x + cos(a) * rr, y: c.y + sin(a) * rr)
+                            ctx.fill(Path(ellipseIn: CGRect(x: p.x - 1.4, y: p.y - 1.4, width: 2.8, height: 2.8)),
+                                     with: .color(Color(red: 0.55, green: 0.36, blue: 0.12).opacity(0.18)))
+                        }
+                        let ink = Color(red: 0.20, green: 0.11, blue: 0.03)
+                        let red = Color(red: 0.80, green: 0.12, blue: 0.06)
+                        // 同心铜圈：外圈二十四山、方位圈、八卦圈、飞星圈、天池
+                        for (frac, lw, col) in [(1.0, 3.0, ink), (0.79, 1.6, ink), (0.63, 1.2, red.opacity(0.75)),
+                                                (0.48, 1.0, ink.opacity(0.7)), (0.17, 2.0, ink)] {
+                            ctx.stroke(Path(ellipseIn: CGRect(x: c.x - r * frac, y: c.y - r * frac,
+                                                              width: r * frac * 2, height: r * frac * 2)),
+                                       with: .color(col), lineWidth: lw)
+                        }
+                        // 七十二刻度
+                        for tick in stride(from: 0, to: 360, by: 5) {
                             let a = (Double(tick) - heading - 90) * Double.pi / 180
                             let long = tick % 45 == 0
+                            let mid = tick % 15 == 0
                             var path = Path()
-                            path.move(to: CGPoint(x: c.x + cos(a) * r * (long ? 0.86 : 0.92),
-                                                  y: c.y + sin(a) * r * (long ? 0.86 : 0.92)))
-                            path.addLine(to: CGPoint(x: c.x + cos(a) * r * 0.98,
-                                                     y: c.y + sin(a) * r * 0.98))
-                            ctx.stroke(path, with: .color(.red), lineWidth: long ? 2 : 1)
+                            path.move(to: CGPoint(x: c.x + cos(a) * r * (long ? 0.90 : (mid ? 0.93 : 0.955)),
+                                                  y: c.y + sin(a) * r * (long ? 0.90 : (mid ? 0.93 : 0.955))))
+                            path.addLine(to: CGPoint(x: c.x + cos(a) * r * 0.99, y: c.y + sin(a) * r * 0.99))
+                            ctx.stroke(path, with: .color(long ? red : ink), lineWidth: long ? 2.2 : 1)
                         }
-                        for i in 0..<9 where feixingAngles[i] >= 0 {
-                            let a = (feixingAngles[i] - heading - 90) * Double.pi / 180
-                            let star = grid[i]
-                            let dirPos = CGPoint(x: c.x + cos(a) * r * 0.76, y: c.y + sin(a) * r * 0.76)
-                            ctx.draw(Text(feixingDirections[i]).font(.system(size: 12, weight: .bold))
-                                        .foregroundColor(.black), at: dirPos)
-                            let starPos = CGPoint(x: c.x + cos(a) * r * 0.50, y: c.y + sin(a) * r * 0.50)
-                            ctx.draw(Text(star.title).font(.system(size: 15, weight: .bold))
-                                        .foregroundColor(star.good ? .red : .green), at: starPos)
-                            let numPos = CGPoint(x: c.x + cos(a) * r * 0.36, y: c.y + sin(a) * r * 0.36)
-                            ctx.draw(Text(star.starName).font(.system(size: 11))
-                                        .foregroundColor(.black), at: numPos)
+                        // 内圈八卦爻线（乾坎艮震巽离坤兑，后天八卦方位）
+                        let trigramOrder = [2, 6, 4, 1, 5, 3, 0, 7] // 北坎东北艮东震东南巽南离西南坤西兑西北乾
+                        for k in 0..<8 {
+                            let bearing = Double(k) * 45
+                            let a = (bearing - heading - 90) * Double.pi / 180
+                            let center = CGPoint(x: c.x + cos(a) * r * 0.555, y: c.y + sin(a) * r * 0.555)
+                            let pat = trigramOrder[k]
+                            for row in 0..<3 {
+                                let yy = center.y + CGFloat(row - 1) * r * 0.045
+                                let half = r * 0.055
+                                var path = Path()
+                                if (pat >> row) & 1 == 1 {
+                                    path.move(to: CGPoint(x: center.x - half, y: yy))
+                                    path.addLine(to: CGPoint(x: center.x + half, y: yy))
+                                } else {
+                                    path.move(to: CGPoint(x: center.x - half, y: yy))
+                                    path.addLine(to: CGPoint(x: center.x - half * 0.25, y: yy))
+                                    path.move(to: CGPoint(x: center.x + half * 0.25, y: yy))
+                                    path.addLine(to: CGPoint(x: center.x + half, y: yy))
+                                }
+                                ctx.stroke(path, with: .color(ink), lineWidth: 2.4)
+                            }
                         }
-                        // 中宫
-                        ctx.draw(Text("中宫").font(.system(size: 12, weight: .bold)).foregroundColor(.black),
-                                 at: CGPoint(x: c.x, y: c.y - 16))
-                        ctx.draw(Text(grid[4].title).font(.system(size: 16, weight: .bold))
-                                    .foregroundColor(grid[4].good ? .red : .green), at: c)
-                        ctx.draw(Text(grid[4].starName).font(.system(size: 11)).foregroundColor(.black),
-                                 at: CGPoint(x: c.x, y: c.y + 16))
+                        // 天池底
+                        ctx.fill(Path(ellipseIn: CGRect(x: c.x - r * 0.17, y: c.y - r * 0.17, width: r * 0.34, height: r * 0.34)),
+                                 with: .color(Color(red: 0.99, green: 0.96, blue: 0.88)))
+                        ctx.stroke(Path(ellipseIn: CGRect(x: c.x - r * 0.17, y: c.y - r * 0.17, width: r * 0.34, height: r * 0.34)),
+                                   with: .color(ink), lineWidth: 2)
                     }
                     .frame(width: size, height: size)
+                    // 外圈二十四山：字沿圆周排，朝外
+                    ForEach(0..<24, id: \.self) { k in
+                        let mountains = ["子", "癸", "丑", "艮", "寅", "甲", "卯", "乙", "辰", "巽", "巳", "丙",
+                                         "午", "丁", "未", "坤", "申", "庚", "酉", "辛", "戌", "乾", "亥", "壬"]
+                        Text(mountains[k])
+                            .font(.system(size: 13, weight: .bold))
+                            .foregroundColor(k % 3 == 0 ? Color(red: 0.80, green: 0.12, blue: 0.06)
+                                                           : Color(red: 0.20, green: 0.11, blue: 0.03))
+                            .offset(y: -r * 0.885)
+                            .rotationEffect(.degrees(Double(k) * 15 - heading))
+                    }
+                    // 八卦名（内圈，字正不倒）
+                    ForEach(0..<8, id: \.self) { k in
+                        let names = ["坎", "艮", "震", "巽", "离", "坤", "兑", "乾"]
+                        let bearing = Double(k) * 45
+                        Text(names[k]).font(.system(size: 11, weight: .bold))
+                            .foregroundColor(Color(red: 0.45, green: 0.26, blue: 0.06))
+                            .rotationEffect(.degrees(-(bearing - heading)))
+                            .offset(y: -r * 0.555)
+                            .rotationEffect(.degrees(bearing - heading))
+                            .offset(y: r * 0.085)
+                    }
+                    // 方位圈（外）与飞星圈（内）分开两圈不重叠，字正不倒
+                    ForEach(0..<9, id: \.self) { i in
+                        if feixingAngles[i] >= 0 {
+                            let bearing = feixingAngles[i]
+                            Text(feixingDirections[i]).font(.system(size: 13, weight: .bold))
+                                .foregroundColor(Color(red: 0.20, green: 0.11, blue: 0.03))
+                                .rotationEffect(.degrees(-(bearing - heading)))
+                                .offset(y: -r * 0.705)
+                                .rotationEffect(.degrees(bearing - heading))
+                            VStack(spacing: 1) {
+                                Text("\(grid[i].starName)\(grid[i].title)")
+                                    .font(.system(size: 12, weight: .bold))
+                                    .foregroundColor(grid[i].good ? Color(red: 0.80, green: 0.12, blue: 0.06)
+                                                                   : Color(red: 0.05, green: 0.45, blue: 0.18))
+                                Text(grid[i].good ? "吉位" : "凶位").font(.system(size: 9, weight: .bold))
+                                    .foregroundColor(.white)
+                                    .padding(.horizontal, 5).padding(.vertical, 1)
+                                    .background(grid[i].good ? Color(red: 0.80, green: 0.12, blue: 0.06)
+                                                              : Color(red: 0.05, green: 0.45, blue: 0.18))
+                                    .cornerRadius(6)
+                            }
+                            .frame(width: 66)
+                            .rotationEffect(.degrees(-(bearing - heading)))
+                            .offset(y: -r * 0.405)
+                            .rotationEffect(.degrees(bearing - heading))
+                        }
+                    }
+                    // 天池指南针红针（固定指北，盘面转）
+                    ZStack {
+                        Path { p in
+                            p.move(to: CGPoint(x: size / 2, y: size / 2 - r * 0.155))
+                            p.addLine(to: CGPoint(x: size / 2 - r * 0.035, y: size / 2))
+                            p.addLine(to: CGPoint(x: size / 2 + r * 0.035, y: size / 2))
+                            p.closeSubpath()
+                        }.fill(Color(red: 0.85, green: 0.10, blue: 0.05))
+                        Path { p in
+                            p.move(to: CGPoint(x: size / 2, y: size / 2 + r * 0.155))
+                            p.addLine(to: CGPoint(x: size / 2 - r * 0.035, y: size / 2))
+                            p.addLine(to: CGPoint(x: size / 2 + r * 0.035, y: size / 2))
+                            p.closeSubpath()
+                        }.fill(Color(red: 0.15, green: 0.10, blue: 0.06))
+                        Circle().fill(Color(red: 0.85, green: 0.62, blue: 0.16))
+                            .frame(width: r * 0.09, height: r * 0.09)
+                            .overlay(Circle().stroke(Color(red: 0.40, green: 0.24, blue: 0.06), lineWidth: 1.5))
+                    }
+                    .frame(width: size, height: size)
+                    .shadow(color: Color(red: 0.95, green: 0.72, blue: 0.20).opacity(0.6), radius: 5)
+                    // 中宫飞星（天池下方）
+                    VStack(spacing: 1) {
+                        Text("中宫 \(grid[4].starName)\(grid[4].title)")
+                            .font(.system(size: 13, weight: .bold))
+                            .foregroundColor(grid[4].good ? Color(red: 0.80, green: 0.12, blue: 0.06)
+                                                           : Color(red: 0.05, green: 0.45, blue: 0.18))
+                            .padding(.horizontal, 8).padding(.vertical, 3)
+                            .background(Color(red: 0.99, green: 0.94, blue: 0.80).opacity(0.92))
+                            .cornerRadius(8)
+                            .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color(red: 0.55, green: 0.36, blue: 0.10), lineWidth: 1))
+                    }
+                    .offset(y: r * 0.245)
                     // 顶部固定指针
                     VStack {
-                        Text("▼").foregroundColor(.red).font(.title3.bold())
+                        Text("▼").foregroundColor(Color(red: 0.85, green: 0.10, blue: 0.05)).font(.title3.bold())
+                            .shadow(color: Color(red: 0.95, green: 0.72, blue: 0.20).opacity(0.8), radius: 4)
                         Spacer()
                     }.frame(width: size, height: size)
                 }
+                .frame(width: size, height: size)
                 .frame(maxWidth: .infinity)
                 .contentShape(Rectangle())
                 .gesture(DragGesture().onChanged { value in
@@ -1781,7 +2042,7 @@ struct FeixingView: View {
                         manualHeading = (atan2(dx, -dy) * 180 / Double.pi + 360).truncatingRemainder(dividingBy: 360)
                     }
                 })
-            }.frame(height: 340)
+            }.frame(height: 350)
             let f = facingIndex
             Text("你现在朝向：\(feixingDirections[f])（\(Int(heading.rounded()))度）· \(grid[f].starName)\(grid[f].title) · \(grid[f].good ? "吉位" : "凶位")")
                 .font(.headline).foregroundColor(grid[f].good ? .red : .green)
@@ -5249,6 +5510,11 @@ struct FuluView: View {
                 Image(uiImage: img).resizable().scaledToFit()
                     .frame(maxWidth: .infinity)
                     .cornerRadius(10)
+                    .overlay(RoundedRectangle(cornerRadius: 10)
+                                .stroke(Color(red: 0.98, green: 0.80, blue: 0.30), lineWidth: 2))
+                    .shadow(color: Color(red: 0.98, green: 0.78, blue: 0.25).opacity(0.85), radius: 16)
+                    .id("fuluImg\(seed)-\(kind.name)")
+                    .transition(.opacity.combined(with: .scale(scale: 0.97)))
                 Text("符式结构（按传统符式通例画，程序生成示意，不冒充某法本原符）").font(.headline).foregroundColor(.yellow)
                 Text("符头三清三勾：最上方三勾连笔，表三清在上，是一符的头。奉敕令：符头下三个大字，表奉神明敕令行事。符身：一个大复文叠字占中间大半（偏旁上下叠合成一个大符字，如雨字头加鬼字底，笔画卷曲连笔、云气横纹穿字，半字半纹认不全），上下接云气纹和星点，是符的主体；真符本来就不是能认的汉字排队，主体是看不懂的云篆复文纹。两侧小字：吉祥语和符名竖排，点明用途。符胆：符身下秘讳怪字加星点，是一符之胆，传统说法符无胆不灵。符脚：罡步脚印纹加三斜笔收尾，表踏罡步斗。印章：朱红方印盖符脚旁，是门派印信。黄纸配朱砂红和黑墨，是传统符纸符墨。准确指的是结构画法照真符规矩，符样仍是程序生成示意，不保证灵验。").font(.subheadline)
                 Text("做法说明").font(.headline).foregroundColor(.yellow)

@@ -193,8 +193,8 @@ jobs:
           command: |
             set -e
             cd shunan-fortune
-            grep -q 'CURRENT_PROJECT_VERSION: "11"' project.yml
-            grep -q 'MARKETING_VERSION: "2.1"' project.yml
+            grep -q 'CURRENT_PROJECT_VERSION: "12"' project.yml
+            grep -q 'MARKETING_VERSION: "2.2"' project.yml
             grep -q 'PRODUCT_BUNDLE_IDENTIFIER: com.li.shunanfortune' project.yml
             grep -q '淑楠算命' Sources/App.swift
             grep -q 'zh-Hans' project.yml
@@ -208,7 +208,7 @@ jobs:
             cd shunan-fortune
             xcodegen generate
       - run:
-          name: Archive fortune unsigned IPA (build 11)
+          name: Archive fortune unsigned IPA (build 12)
           command: |
             set -e
             cd shunan-fortune
@@ -226,9 +226,9 @@ jobs:
             cp -R build/ShunanFortune.xcarchive/Products/Applications/ShunanFortune.app Payload/
             test -f Payload/ShunanFortune.app/Info.plist
             /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' Payload/ShunanFortune.app/Info.plist | tee fortune-ipa-build-number.txt
-            grep -qx '11' fortune-ipa-build-number.txt
+            grep -qx '12' fortune-ipa-build-number.txt
             /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Payload/ShunanFortune.app/Info.plist | tee fortune-ipa-version.txt
-            grep -qx '2.1' fortune-ipa-version.txt
+            grep -qx '2.2' fortune-ipa-version.txt
             /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' Payload/ShunanFortune.app/Info.plist | tee fortune-ipa-bundle-id.txt
             grep -qx 'com.li.shunanfortune' fortune-ipa-bundle-id.txt
             zip -qry ShunanFortune-unsigned.ipa Payload
