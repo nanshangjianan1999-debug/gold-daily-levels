@@ -2,7 +2,14 @@ import SwiftUI
 import Network
 import CryptoKit
 
-// 淑楠随身WiFi锁频 1.7 / 构建7
+// 淑楠随身WiFi锁频 1.8 / 构建8
+// 1.8：一键全路探测（一次查完，只读不写入）。1.7真机：json_engineering_info通、
+// 当前lte.band=8、base.js写侧file清单为空、锁频关键词全无。
+// 本版一次查：①当前频段②全部json_info+device_management全部字段名
+// ③全部xml候选含隐藏file直读(net_advace_set/wan_choose_net/app_fun_support_list等)
+// ④base.js全部写入口(method/POST/ajax/xml_action/form/save)⑤首页表单链接
+// ⑥当前网关全部常用TCP端口+AT只读查询⑦常见网关8090/23 AT。
+// 绝不调用restart/restore_factory/upgrade/backfile/lock_cell_clear等动作GET。
 // 1.7：多路只读探测。1.6真机日志扒出callJSON定义：jsonName="json_"+名字，
 // url=xml_action.cgi?method=get&module=duster&file=json_<名字>+时间戳(无分隔符)。
 // 1.6试的file=engineering_info少了json_前缀所以全404/400。本版一次查多路：
@@ -298,7 +305,7 @@ final class Model: ObservableObject {
     func addLog(_ s: String) {
         let f = DateFormatter(); f.dateFormat = "HH:mm:ss"
         log.insert("[\(f.string(from: Date()))] \(s)", at: 0)
-        if log.count > 400 { log.removeLast(log.count - 400) }
+        if log.count > 800 { log.removeLast(log.count - 800) }
     }
 
     static func parseBand(_ text: String) -> [Int]? {
@@ -920,6 +927,261 @@ final class Model: ObservableObject {
         }
     }
 
+
+    // MARK: 1.8 一键全路探测（一次查完，只读）
+    func probeV18() async {
+        busy = true; defer { busy = false }
+        status = "正在1.8一键全路探测（一次查完，只读）…"
+        addLog("===1.8一键全路探测开始，只读不写入===")
+        let c = DusterClient(host: ip, user: adminUser, password: adminPass)
+        var atFound = ""
+        var hiddenHit: [String] = []
+        var writeFiles: [String] = []
+        var bandWriteHit: [String] = []
+        func masked(_ k: String, _ v: String) -> String {
+            ["imei","imsi","iccid","password","passwd","psk","serial","mac","key"]
+                .contains { k.lowercased().contains($0) } ? "***" : v
+        }
+        let interest = ["band","earfcn","cell","rsrp","rsrq","sinr","mode","mcc","mnc",
+                        "tac","ecgi","freq","pci","lock","rat","lte","channel","init",
+                        "network_param","prefer","plmn","cmd","command","engineer",
+                        "factory","debug","telnet","adb","shell","diag","prod","uart",
+                        "acs","tr069","custom","cloud","super","manual","choose","advance","atcmd","at_cmd"]
+        func dumpJSON(_ label: String, _ body: String, allKeys: Bool) {
+            let t = body.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard t.hasPrefix("{") || t.hasPrefix("["),
+                  let data = t.data(using: .utf8),
+                  let obj = try? JSONSerialization.jsonObject(with: data) else { return }
+            let leaves = Self.jsonLeaves(obj)
+            if allKeys {
+                let keys = leaves.map { $0.0 }
+                var i = 0
+                while i < keys.count {
+                    let chunk = Array(keys[i..<min(i + 25, keys.count)])
+                    addLog("\(label)字段名：\(chunk.joined(separator: "、"))")
+                    i += 25
+                }
+            }
+            let show = leaves.filter { leaf in
+                interest.contains { leaf.0.lowercased().contains($0) }
+            }
+            addLog("\(label) JSON字段\(leaves.count)个，相关\(show.count)个：")
+            for (k, v) in show.prefix(100) { addLog("  \(k)=\(masked(k, v))") }
+        }
+        do {
+            let kind = try await c.login()
+            addLog("【1/7】后台登录成功，类型\(kind)，网关\(ip)")
+            // ① 当前频段
+            if let (code, body) = try? await c.rawGetStatus(
+                "/xml_action.cgi?method=get&module=duster&file=json_engineering_info"),
+               code == 200 {
+                dumpJSON("当前工程信息", body, allKeys: false)
+            } else { addLog("当前工程信息没读到") }
+            // wan关键字段（含init1/init2，只读看不写）
+            if let wan = try? await c.get("wan") {
+                for (t, v) in Self.xmlLeaves(wan) where
+                    ["init","network_param","nw_mode","prefer","engineering","band","mode"]
+                    .contains(where: { t.lowercased().contains($0) }) {
+                    addLog("wan.\(t)=\(masked(t, v))")
+                }
+            }
+            // ② 全部json_info，device_management全字段名
+            addLog("【2/7】全部json_info只读…")
+            let infos = ["account_management_info","custom_fw_info","device_management_info",
+                         "dhcp_info","firmware_info","homepage_info","login_info","mss_status",
+                         "mss_support_info","status_info","wan_apn_profile_info","wan_info",
+                         "wan_pdp_context_info","wlan_info","wlan_mac_filters_info",
+                         "wlan_security_info","wlan_wps_info","engineering_info"]
+            for a in infos {
+                let path = "/xml_action.cgi?method=get&module=duster&file=json_\(a)"
+                guard let (code, body) = try? await c.rawGetStatus(path) else {
+                    addLog("json_\(a)：请求失败"); continue
+                }
+                addLog("json_\(a)：HTTP\(code) \(body.count)字节")
+                if code == 200 {
+                    dumpJSON("json_\(a)", body, allKeys: a == "device_management_info")
+                }
+            }
+            // ③ 全部xml候选含隐藏file直读（排除动作型GET）
+            addLog("【3/7】全部xml候选+隐藏file直读…")
+            let files = ["wan","status1","status2","statistics","pin_puk","device_management",
+                "custom_fw","message","wlan_setting","wlan_security","firewall","locale",
+                "management","detailed_log","diagnostic","sysinfo","admin","acs","lan",
+                "theme","time_setting","internet_access_control","phonebook",
+                "net_advace_set","net_advance_set","wan_choose_net","app_fun_support_list",
+                "net_advance","advanced_network","network_setting","wan_setting",
+                "mobile_network","cellular_setting","lte_setting","band_setting",
+                "lock_band","band_lock","engineering_setting","debug_setting",
+                "factory_setting","at_setting","modem_setting","radio_setting",
+                "rf_setting","smart_network","choose_net","prefer_network",
+                "manual_network","plmn","at","atcmd","at_cmd","engineering","engineer",
+                "factory","debug","modem","cellular","network","radio","rf","band",
+                "ussd","smart","status","wan2","net","lte","cell","test","advanced",
+                "hidden","super","cloud","tr069","cwmp","snmp","upnp","adb","telnet"]
+            for f in files {
+                guard let (code, body) = try? await c.rawGetStatus(
+                    "/xml_action.cgi?method=get&module=duster&file=\(f)") else { continue }
+                if body.contains("<RGW>") {
+                    let leaves = Self.xmlLeaves(body)
+                    if leaves.isEmpty { continue }
+                    let show = leaves.filter { leaf in
+                        interest.contains { leaf.0.lowercased().contains($0) }
+                    }
+                    addLog("xml \(f)：HTTP\(code) \(body.count)字节 字段\(leaves.count)个 相关\(show.count)个")
+                    if ["net_advace_set","net_advance_set","wan_choose_net",
+                        "app_fun_support_list"].contains(f) { hiddenHit.append(f) }
+                    for (t, v) in show.prefix(40) {
+                        addLog("  \(f).\(t)=\(masked(t, v))")
+                        let low = t.lowercased()
+                        if low.contains("band") &&
+                           (v.contains(",") || v == "0" || v == "1") {
+                            bandWriteHit.append("\(f).\(t)=\(v)")
+                        }
+                        if (low.contains("atcmd") || low.contains("at_cmd") ||
+                            low == "at" || low.contains("command") ||
+                            low.hasSuffix("_cmd")) && v.isEmpty {
+                            atCmdField = (f, t)
+                            addLog("  找到空命令字段 \(f).\(t)")
+                        }
+                    }
+                } else if code == 200 && body.trimmingCharacters(
+                    in: .whitespacesAndNewlines).hasPrefix("{") {
+                    addLog("xml \(f)：HTTP200 JSON \(body.count)字节")
+                    dumpJSON(f, body, allKeys: false)
+                    hiddenHit.append(f)
+                }
+            }
+            addLog("隐藏file命中：\(hiddenHit.isEmpty ? "无" : hiddenHit.joined(separator: "、"))")
+            // ④ base.js全部写入口
+            addLog("【4/7】base.js全部写入口扫描…")
+            if let js = try? await c.rawGet("/js/base.js"), js.count > 1000 {
+                addLog("base.js \(js.count)字节")
+                func allVals(_ pattern: String) -> [String] {
+                    guard let re = try? NSRegularExpression(pattern: pattern) else { return [] }
+                    let ns = js as NSString
+                    return re.matches(in: js, range: NSRange(location: 0, length: ns.length))
+                        .compactMap { m in
+                            m.numberOfRanges > 1 &&
+                            m.range(at: 1).location != NSNotFound
+                                ? ns.substring(with: m.range(at: 1)) : nil
+                        }
+                }
+                writeFiles = Array(Set(allVals("file=([A-Za-z0-9_\\-]+)"))).sorted()
+                addLog("base.js全部file值：\(writeFiles.joined(separator: "、"))")
+                addLog("base.js全部method值：\(Array(Set(allVals("method=([A-Za-z]+)"))).sorted().joined(separator: "、"))")
+                addLog("base.js全部callJSON动作：\(Array(Set(allVals("callJSON\\(\\\"([A-Za-z0-9_]+)\\\""))).sorted().joined(separator: "、"))")
+                for kw in ["method=set","\"POST\"","'POST'","$.ajax","xml_action",
+                           ".submit","save","apply","setXML","callXML","band_lock",
+                           "lock_band","lock_cell","at_cmd","AT*BAND","net_advace",
+                           "wan_choose","app_fun","super","init1","Engineering_mode"] {
+                    let n = js.components(separatedBy: kw).count - 1
+                    addLog("base.js含\(kw)：\(n)处")
+                }
+                for kw in ["xml_action", "\"POST\""] {
+                    var start = js.startIndex; var shown = 0
+                    while shown < 10, let r = js.range(of: kw, range: start..<js.endIndex) {
+                        let a = js.index(r.lowerBound, offsetBy: -70, limitedBy: js.startIndex) ?? js.startIndex
+                        let b = js.index(r.upperBound, offsetBy: 110, limitedBy: js.endIndex) ?? js.endIndex
+                        addLog("base.js[\(kw)] …\(js[a..<b].replacingOccurrences(of: "\n", with: " "))…")
+                        start = r.upperBound; shown += 1
+                    }
+                }
+            } else { addLog("base.js没读到") }
+            // ⑤ 首页表单链接
+            addLog("【5/7】首页表单链接扫描…")
+            if let home = try? await c.rawGet("/") {
+                addLog("首页 \(home.count)字节")
+                func vals(_ pattern: String) -> [String] {
+                    guard let re = try? NSRegularExpression(
+                        pattern: pattern, options: .caseInsensitive) else { return [] }
+                    let ns = home as NSString
+                    return re.matches(in: home, range: NSRange(location: 0, length: ns.length))
+                        .compactMap { m in
+                            m.numberOfRanges > 1 &&
+                            m.range(at: 1).location != NSNotFound
+                                ? ns.substring(with: m.range(at: 1)) : nil
+                        }
+                }
+                addLog("首页action：\(Array(Set(vals("action=[\"']([^\"']+)[\"']"))).sorted().joined(separator: "、"))")
+                addLog("首页href：\(Array(Set(vals("href=[\"']([^\"']+)[\"']"))).sorted().prefix(40).joined(separator: "、"))")
+                addLog("首页src：\(Array(Set(vals("src=[\"']([^\"']+)[\"']"))).sorted().joined(separator: "、"))")
+                for kw in ["band","engineering","factory","debug","super","advanced","hidden"] {
+                    addLog("首页含\(kw)：\(home.lowercased().components(separatedBy: kw).count - 1)处")
+                }
+            }
+        } catch {
+            addLog("后台部分失败：\(error.localizedDescription)，继续查端口")
+        }
+        // ⑥ 当前网关全部常用TCP端口，AT端口只读查询
+        addLog("【6/7】当前网关\(ip)端口扫描…")
+        var openPorts: [Int] = []
+        for p in [80,23,2323,53,443,554,161,1900,5555,7547,8000,8080,8090,
+                  8888,9000,10000,49152] {
+            let s = ATSession()
+            do {
+                try await s.connect(host: ip, port: UInt16(p), timeout: 1.5)
+                openPorts.append(p)
+                addLog("端口\(p)：开")
+                if [8090,23,2323].contains(p) {
+                    if let r = try? await s.send("AT", timeout: 2) {
+                        addLog("端口\(p) AT回应：\(r.prefix(200))")
+                        if let r2 = try? await s.send("AT*BAND?", timeout: 3) {
+                            addLog("端口\(p) AT*BAND?回应：\(r2.prefix(300))")
+                            if let params = Self.parseBand(r2) {
+                                atFound = "\(ip):\(p)"
+                                currentParams = params
+                                if originalBand.isEmpty {
+                                    originalBand = params.map(String.init)
+                                        .joined(separator: ",")
+                                }
+                                portText = String(p)
+                            }
+                        }
+                    }
+                }
+            } catch { addLog("端口\(p)：关") }
+            s.close()
+        }
+        addLog("开着的端口：\(openPorts.isEmpty ? "无" : openPorts.map(String.init).joined(separator: "、"))")
+        // ⑦ 常见网关AT
+        addLog("【7/7】常见网关AT扫描…")
+        for g in ["192.168.0.1","192.168.1.1","192.168.8.1","192.168.100.1",
+                  "192.168.31.1","10.0.0.1"] where g != ip {
+            for p in [8090, 23] {
+                let s = ATSession()
+                do {
+                    try await s.connect(host: g, port: UInt16(p), timeout: 1.2)
+                    addLog("网关\(g):\(p)：开")
+                    if let r = try? await s.send("AT*BAND?", timeout: 2),
+                       let params = Self.parseBand(r) {
+                        atFound = "\(g):\(p)"
+                        currentParams = params
+                        if originalBand.isEmpty {
+                            originalBand = params.map(String.init).joined(separator: ",")
+                        }
+                        addLog("网关\(g):\(p)查到频段参数")
+                    }
+                } catch { addLog("网关\(g):\(p)：关") }
+                s.close()
+            }
+        }
+        // 结论
+        addLog("===1.8全路结论===")
+        addLog("AT通道：\(atFound.isEmpty ? "无" : atFound)")
+        addLog("隐藏file：\(hiddenHit.isEmpty ? "无" : hiddenHit.joined(separator: "、"))")
+        addLog("疑似可写频段字段：\(bandWriteHit.isEmpty ? "无" : bandWriteHit.joined(separator: "、"))")
+        addLog("AT透传字段：\(atCmdField.map { "\($0.0).\($0.1)" } ?? "无")")
+        addLog("base.js file值：\(writeFiles.isEmpty ? "无" : writeFiles.joined(separator: "、"))")
+        if !atFound.isEmpty {
+            status = "1.8查完：AT通道通了\(atFound)，下面直接锁频"
+        } else if !bandWriteHit.isEmpty || atCmdField != nil {
+            status = "1.8查完：有疑似入口，日志截图发我定版锁"
+        } else {
+            status = "1.8全路查完：WiFi侧无锁频入口，日志截图发我。剩下USB锁一次/问卖家super/桥接"
+        }
+        addLog(status)
+    }
+
     // 只在真找到空命令字段时，透传一条只读AT*BAND?查询
     func atPassthroughQuery() async {
         guard let (file, field) = atCmdField else {
@@ -1098,7 +1360,7 @@ struct ContentView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     Text("淑楠随身WiFi锁频").font(.title2).bold()
-                    Text("版本1.7 构建7 · 连上随身WiFi就能锁，不用电脑")
+                    Text("版本1.8 构建8 · 连上随身WiFi就能锁，不用电脑")
                         .font(.footnote).foregroundColor(.secondary)
 
                     GroupBox(label: Text("连接")) {
@@ -1198,6 +1460,10 @@ struct ContentView: View {
                             .buttonStyle(.borderedProminent).disabled(m.busy)
                             Button("1.7多路只读探测（json_正确地址+写侧）") {
                                 Task { await m.probeV17() }
+                            }
+                            .buttonStyle(.borderedProminent).disabled(m.busy)
+                            Button("1.8一键全路探测（一次查完，只读）") {
+                                Task { await m.probeV18() }
                             }
                             .buttonStyle(.borderedProminent).disabled(m.busy)
                             Button("透传查询频段 AT*BAND?") {
