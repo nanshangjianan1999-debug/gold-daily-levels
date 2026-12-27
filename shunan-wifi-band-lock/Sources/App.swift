@@ -2,7 +2,12 @@ import SwiftUI
 import Network
 import CryptoKit
 
-// 淑楠随身WiFi锁频 1.5 / 构建5
+// 淑楠随身WiFi锁频 1.6 / 构建6
+// 1.6：engineering_info接口。1.5真机日志：全部xml无AT命令字段，但base.js里有
+// callJSON("engineering_info")返回json.lte.band/ECGI/ulEuArfcn，另有callJSON动作
+// device_restore_factory(危险，绝不调用)。本版扒callJSON定义+全部动作名清单，
+// 逐个只读试engineering_info候选地址(json_action/protected/xml file等)，
+// 读回JSON全字段记日志；只读不写入、不调用恢复出厂等动作。
 // 1.5：工程模式AT透传探测。1.4真机日志：wan里Engineering_mode=1已开、
 // NW_mode=2、prefer_lte_type=1、network_param=30、init1/init2为空，wan无频段字段。
 // 登录后逐个读全部duster xml文件(wan/statistics/diagnostic/detailed_log/admin/acs/
@@ -256,6 +261,10 @@ final class DusterClient {
         let (_, _, body) = try await http(path, auth: true)
         return body
     }
+    func rawGetStatus(_ path: String, auth: Bool = true) async throws -> (Int, String) {
+        let (code, _, body) = try await http(path, auth: auth)
+        return (code, body)
+    }
 }
 
 @MainActor
@@ -280,7 +289,7 @@ final class Model: ObservableObject {
     func addLog(_ s: String) {
         let f = DateFormatter(); f.dateFormat = "HH:mm:ss"
         log.insert("[\(f.string(from: Date()))] \(s)", at: 0)
-        if log.count > 120 { log.removeLast(log.count - 120) }
+        if log.count > 400 { log.removeLast(log.count - 400) }
     }
 
     static func parseBand(_ text: String) -> [Int]? {
@@ -653,6 +662,121 @@ final class Model: ObservableObject {
         }
     }
 
+
+    // MARK: engineering_info 接口探测（只读）
+    static func jsonLeaves(_ obj: Any, _ prefix: String = "") -> [(String, String)] {
+        if let d = obj as? [String: Any] {
+            return d.keys.sorted().flatMap { k in
+                jsonLeaves(d[k]!, prefix.isEmpty ? k : "\(prefix).\(k)")
+            }
+        }
+        if let a = obj as? [Any] {
+            return a.enumerated().flatMap { i, v in jsonLeaves(v, "\(prefix)[\(i)]") }
+        }
+        return [(prefix, String(describing: obj))]
+    }
+
+    func probeEngineeringInfo() async {
+        busy = true; defer { busy = false }
+        status = "正在engineering_info接口探测（只读）…"
+        let c = DusterClient(host: ip, user: adminUser, password: adminPass)
+        do {
+            let kind = try await c.login()
+            addLog("后台登录成功，类型\(kind)")
+            // 1) base.js：callJSON定义、全部动作名、engineering_info上下文
+            if let js = try? await c.rawGet("/js/base.js"), js.count > 1000 {
+                addLog("base.js \(js.count)字节")
+                func ctx(_ kw: String, _ before: Int, _ after: Int, _ maxShow: Int) {
+                    var start = js.startIndex; var shown = 0
+                    while shown < maxShow, let r = js.range(of: kw, range: start..<js.endIndex) {
+                        let a = js.index(r.lowerBound, offsetBy: -before, limitedBy: js.startIndex) ?? js.startIndex
+                        let b = js.index(r.upperBound, offsetBy: after, limitedBy: js.endIndex) ?? js.endIndex
+                        let text = String(js[a..<b]).replacingOccurrences(of: "\n", with: " ")
+                        var i = text.startIndex
+                        while i < text.endIndex {
+                            let j = text.index(i, offsetBy: 480, limitedBy: text.endIndex) ?? text.endIndex
+                            addLog("base.js[\(kw)] …\(text[i..<j])…")
+                            i = j
+                        }
+                        start = r.upperBound; shown += 1
+                    }
+                    if shown == 0 { addLog("base.js里没找到 \(kw)") }
+                }
+                ctx("function callJSON", 20, 700, 2)
+                ctx("callJSON=", 20, 700, 2)
+                ctx("callJSON =", 20, 700, 2)
+                ctx("engineering_info", 300, 900, 3)
+                // 全部 callJSON("动作") 清单——看有没有锁频/设置类动作
+                if let re = try? NSRegularExpression(pattern: "callJSON\\(\\s*[\"']([A-Za-z0-9_\\-]+)[\"']") {
+                    let ns = js as NSString
+                    let actions = Array(Set(re.matches(in: js, range: NSRange(location: 0, length: ns.length))
+                        .map { ns.substring(with: $0.range(at: 1)) })).sorted()
+                    addLog("base.js callJSON动作共\(actions.count)个：\(actions.joined(separator: "、"))")
+                }
+                // json/cgi 相关路径清单
+                if let re = try? NSRegularExpression(pattern: "([A-Za-z0-9_\\-/]+\\.cgi)") {
+                    let ns = js as NSString
+                    let cgis = Array(Set(re.matches(in: js, range: NSRange(location: 0, length: ns.length))
+                        .map { ns.substring(with: $0.range(at: 1)) })).sorted()
+                    addLog("base.js cgi清单：\(cgis.joined(separator: "、"))")
+                }
+            } else {
+                addLog("base.js没读到，跳过定义扒取，直接试候选地址")
+            }
+            // 2) 逐个只读试 engineering_info 候选地址（绝不调用device_restore_factory等动作）
+            let candidates = [
+                "/xml_action.cgi?method=get&module=duster&file=engineering_info",
+                "/cgi/xml_action.cgi?method=get&module=duster&file=engineering_info",
+                "/cgi/json_action.cgi?Action=engineering_info",
+                "/json_action.cgi?Action=engineering_info",
+                "/cgi/json_action.cgi?action=engineering_info",
+                "/json_action.cgi?action=engineering_info",
+                "/cgi/protected.cgi?Action=engineering_info",
+                "/protected.cgi?Action=engineering_info",
+                "/xml_action.cgi?method=get&module=json&file=engineering_info",
+                "/cgi/json.cgi?Action=engineering_info",
+                "/json.cgi?Action=engineering_info",
+            ]
+            var found = ""
+            for path in candidates {
+                guard let (code, body) = try? await c.rawGetStatus(path) else {
+                    addLog("试 \(path)：请求失败"); continue
+                }
+                let trimmed = body.trimmingCharacters(in: .whitespacesAndNewlines)
+                addLog("试 \(path)：HTTP\(code) \(body.count)字节 前缀\(Self.redact(String(trimmed.prefix(160))))")
+                if code == 200, trimmed.hasPrefix("{") || trimmed.hasPrefix("[") {
+                    if let data = trimmed.data(using: .utf8),
+                       let obj = try? JSONSerialization.jsonObject(with: data) {
+                        let leaves = Self.jsonLeaves(obj)
+                        addLog("engineering_info JSON字段\(leaves.count)个：")
+                        for (k, v) in leaves.prefix(80) {
+                            let safeV = ["imei","imsi","iccid","password","passwd","psk"]
+                                .contains { k.lowercased().contains($0) } ? "***" : v
+                            addLog("  \(k)=\(safeV)")
+                        }
+                        if leaves.contains(where: { $0.0.lowercased().contains("band") }) {
+                            found = path
+                        }
+                    }
+                } else if code == 200, body.contains("<RGW>") {
+                    let leaves = Self.xmlLeaves(body)
+                    addLog("engineering_info XML字段\(leaves.count)个：")
+                    for (t, v) in leaves.prefix(80) { addLog("  \(t)=\(v)") }
+                    if leaves.contains(where: { $0.0.lowercased().contains("band") }) {
+                        found = path
+                    }
+                }
+            }
+            status = found.isEmpty
+                ? "engineering_info探测完：候选地址没读回band字段，日志截图发我定版"
+                : "engineering_info通了：\(found) 读回band字段，日志截图发我"
+            addLog(status)
+        } catch {
+            status = error.localizedDescription
+            addLog(status)
+        }
+    }
+
     // 只在真找到空命令字段时，透传一条只读AT*BAND?查询
     func atPassthroughQuery() async {
         guard let (file, field) = atCmdField else {
@@ -831,7 +955,7 @@ struct ContentView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     Text("淑楠随身WiFi锁频").font(.title2).bold()
-                    Text("版本1.5 构建5 · 连上随身WiFi就能锁，不用电脑")
+                    Text("版本1.6 构建6 · 连上随身WiFi就能锁，不用电脑")
                         .font(.footnote).foregroundColor(.secondary)
 
                     GroupBox(label: Text("连接")) {
@@ -923,6 +1047,10 @@ struct ContentView: View {
                                 .font(.caption).foregroundColor(.secondary)
                             Button("工程模式AT透传探测（只读）") {
                                 Task { await m.probeEngineering() }
+                            }
+                            .buttonStyle(.borderedProminent).disabled(m.busy)
+                            Button("engineering_info接口探测（只读）") {
+                                Task { await m.probeEngineeringInfo() }
                             }
                             .buttonStyle(.borderedProminent).disabled(m.busy)
                             Button("透传查询频段 AT*BAND?") {
