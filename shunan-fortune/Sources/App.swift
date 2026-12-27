@@ -4,14 +4,14 @@ import CoreLocation
 import UIKit
 import Photos
 
-// 淑楠算命 2.0 / 构建10（全部中文；农历；修黄按钮点击区；九宫飞星双排版；符箓基础2157种加组合120792种，含辰州符专区64种，做法带要领禁忌；术数大全105种八大类每种带解析，奇门紫微梅花六爻等真算简版）
+// 淑楠算命 2.1 / 构建11（全部中文；农历；修黄按钮点击区；九宫飞星双排版；符箓基础2157种加组合120792种，含辰州符专区64种，做法带要领禁忌；术数大全105种八大类每种带解析，奇门紫微梅花六爻等真算简版，分解卦白话；符图云篆复文重画，主体看不懂的复文纹不排汉字）
 // 全套离线命理参考：生辰八字、每日运势、黄历、抽签、塔罗、星座、姓名、合盘。
 // 算法口径：年柱以立春（约2月4日）为界、月柱以节气近似日期为界（非精确天文节气时刻，
 // 界日前后出生可能差一柱，界面已明示）；日柱以2000-01-01戊午日为锚点按天数推算，
 // 自检：2000-01-01=戊午、2000-01-07=甲子、1985-03-12=庚戌；23时后按次日日柱。
 // 传统命理参考娱乐，不保证准确，不做医疗/投资/赌博确定性承诺。
 
-let appVersion = "2.0"
+let appVersion = "2.1"
 let appBuild = 9
 let disclaimerText = "传统命理参考娱乐，不保证准确，重要决定请理性判断；健康、投资、赌博等事项请咨询专业人士，不要只靠本软件。"
 
@@ -4168,7 +4168,7 @@ func fuluMethod(_ kind: FuluKind) -> String {
         + "准备：黄纸一张（或用本软件生成的符图打印在黄纸上）、朱砂或红墨、毛笔一支、清水一碗。\n"
         + "时辰：传统说法选\(hour)画，避开雷雨天和心情烦躁时。\n"
         + "净手净口：画前洗手漱口，桌面收拾干净，心里默念所求之事一遍。\n"
-        + "画符顺序：一笔先画符头三清三勾，再写奉敕令三字，接着竖排画符身符文和复文叠字主字「\(kind.mainText.isEmpty ? kind.name : kind.mainText)」，再画符胆圆圈，最后画符脚三斜笔，盖上门派印，一气呵成中间不停笔。\n"
+        + "画符顺序：一笔先画符头三清三勾，再分开竖排写奉敕令三字，接着画符身大复文叠字（偏旁叠合成一个大符字、云篆卷曲连笔，半字半纹）和复文主字「\(kind.mainText.isEmpty ? kind.name : kind.mainText)」，再画符胆圆圈，最后画符脚三斜笔，盖上门派印，一气呵成中间不停笔。\n"
         + "画完怎么用：\(use)。传统说法也有化水、焚化敬送的，本软件不建议喝符灰水，焚化时注意防火、灰烬妥善处理。\n"
         + fuluYaolingJinji(kind, cats: cats, use: use)
     if cats.contains("治病退病") || cats.contains("安胎保胎") || cats.contains("延寿保命") || cats.contains("健康养生") {
@@ -4205,7 +4205,7 @@ func fuluYaolingJinji(_ kind: FuluKind, cats: [String], use: String) -> String {
         extra = "健康类专属：放枕下或床头，只作心安；治病符不能替代看病吃药，安胎符不能替代产检，身体不适先去医院。\n"
     }
     return "【要领】\n"
-        + "画符要点：下笔顺序是符头三清三勾、奉敕令三字、符身竖排符文加复文叠字、符胆秘讳星点、符脚罡步三斜笔，一气呵成中间不停笔、不断线；符头三勾在最上方表三清，奉敕令紧跟其下表奉神明敕令，符身竖排符文居中，符胆在符身下方是一符之胆，符脚罡步收尾在最下面，朱红方印盖符脚旁。\n"
+        + "画符要点：下笔顺序是符头三清三勾、奉敕令三字分开竖排、符身大复文叠字云篆卷曲连笔、符胆秘讳星点、符脚罡步三斜笔，一气呵成中间不停笔、不断线；符头三勾在最上方表三清，奉敕令紧跟其下表奉神明敕令，符身竖排符文居中，符胆在符身下方是一符之胆，符脚罡步收尾在最下面，朱红方印盖符脚旁。\n"
         + "纸墨讲究：黄纸配朱砂或红墨，纸面干净平整，墨色饱满不洇开；打印的符图也要印在黄纸上才合传统说法。\n"
         + "时辰心境：按上面时辰画，画前净手净口净心（洗手、漱口、心里安静下来），意念集中只想所求这一件事，别边聊天边画。\n"
         + "盖印位置：门派印盖在符脚上方或符纸右下角，印色端正不压主字。\n"
@@ -4267,9 +4267,11 @@ func fuluDrawText(_ text: String, center: CGPoint, size: CGFloat, color: UIColor
 }
 
 func fuluDrawVertical(_ text: String, centerX: CGFloat, topY: CGFloat, size: CGFloat, color: UIColor, spacing: CGFloat = 1.15) {
+    // 两侧小字用小号行楷毛笔字竖排，颜色跟墨色走，不用黑体不用跳色
     var y = topY
     for ch in text {
-        fuluDrawText(String(ch), center: CGPoint(x: centerX, y: y + size / 2), size: size, color: color)
+        fuluBrushGlyph(String(ch), center: CGPoint(x: centerX, y: y + size / 2), size: size,
+                       color: color, stretchY: 1.18)
         y += size * spacing
     }
 }
@@ -4378,7 +4380,9 @@ func fuluSpiralPoints(center: CGPoint, radius: CGFloat, turns: CGFloat,
 func fuluDrawElement(_ ctx: CGContext, _ element: Int, center: CGPoint, radius: CGFloat,
                      color: UIColor, rng: inout FuluRNG) {
     let lw = radius * 0.16
-    switch element % 20 {
+    // 具象图标（剑葫芦铜钱莲花桃花月亮太阳锁链笔元宝）一律改纹样，不上符面
+    let iconicToTexture = [7: 1, 8: 3, 9: 17, 10: 0, 11: 0, 12: 17, 13: 5, 15: 16, 18: 5, 19: 17]
+    switch iconicToTexture[element % 20] ?? (element % 20) {
     case 0: // 云气卷曲
         fuluBrushStroke(ctx, points: fuluSpiralPoints(center: center, radius: radius, turns: 1.6,
                                                       start: CGFloat(rng.double(0, 6)), clockwise: rng.int(0, 1) == 0),
@@ -4551,53 +4555,84 @@ func fuluDrawElement(_ ctx: CGContext, _ element: Int, center: CGPoint, radius: 
 func fuluCategoryStyle(_ kind: FuluKind) -> (elements: [Int], left: String, right: String) {
     let cats = kind.categories.joined(separator: ",") + kind.tags.joined(separator: ",")
     func has(_ s: String) -> Bool { cats.contains(s) }
-    if has("姻缘") || has("桃花") { return ([11, 12, 10], "月圆人圆", "桃花朵朵") }
-    if has("财运") || has("偏财") || has("正财") { return ([9, 19, 13], "日日财进", "夜夜宝来") }
-    if has("镇宅") || has("安宅") { return ([6, 7, 14], "门庭安泰", "宅舍平安") }
-    if has("驱邪") || has("斩妖") || has("化煞") || has("解厄") { return ([1, 7, 4], "邪煞远避", "正气长存") }
-    if has("学业") || has("考试") || has("文昌") { return ([18, 5, 13], "金榜题名", "文思泉涌") }
-    if has("健康") || has("治病") || has("安胎") || has("延寿") { return ([8, 10, 3], "身康体健", "福寿绵长") }
-    if has("事业") || has("官运") || has("贵人") { return ([13, 5, 2], "步步高升", "贵人扶持") }
-    if has("太岁") { return ([5, 6, 13], "太岁顺遂", "流年平安") }
-    if has("求子") || has("添丁") { return ([10, 8, 12], "麒麟送子", "子孙满堂") }
+    if has("姻缘") || has("桃花") { return ([0, 17, 3], "月圆人圆", "桃花朵朵") }
+    if has("财运") || has("偏财") || has("正财") { return ([0, 5, 17], "日日财进", "夜夜宝来") }
+    if has("镇宅") || has("安宅") { return ([6, 14, 16], "门庭安泰", "宅舍平安") }
+    if has("驱邪") || has("斩妖") || has("化煞") || has("解厄") { return ([1, 4, 16], "邪煞远避", "正气长存") }
+    if has("学业") || has("考试") || has("文昌") { return ([5, 0, 6], "金榜题名", "文思泉涌") }
+    if has("健康") || has("治病") || has("安胎") || has("延寿") { return ([3, 0, 17], "身康体健", "福寿绵长") }
+    if has("事业") || has("官运") || has("贵人") { return ([5, 2, 0], "步步高升", "贵人扶持") }
+    if has("太岁") { return ([5, 6, 0], "太岁顺遂", "流年平安") }
+    if has("求子") || has("添丁") { return ([0, 3, 17], "麒麟送子", "子孙满堂") }
     if has("出行") || has("车行") { return ([3, 14, 0], "一路平安", "出入平安") }
-    if has("星宿") { return ([5, 13, 12], "星君护佑", "斗转星移") }
+    if has("星宿") { return ([5, 0, 17], "星君护佑", "斗转星移") }
     if has("卦象") { return ([6, 17, 0], "卦象昭然", "趋吉避凶") }
     if has("雷法") || has("五雷") { return ([1, 4, 5], "五雷护体", "雷霆万钧") }
-    if has("内炼") { return ([17, 0, 12], "清净无为", "性命双修") }
-    if has("科仪") || has("超度") { return ([0, 10, 5], "功德圆满", "往生净土") }
-    if has("神明") || has("召将") { return ([2, 5, 13], "神将护佑", "威灵显赫") }
+    if has("内炼") { return ([17, 0, 3], "清净无为", "性命双修") }
+    if has("科仪") || has("超度") { return ([0, 17, 5], "功德圆满", "往生净土") }
+    if has("神明") || has("召将") { return ([2, 5, 0], "神将护佑", "威灵显赫") }
     return ([0, 5, 6], "平安顺遂", "诸事如意")
 }
 
-// 复文叠字：偏旁上下叠合成一个大符字（雨头、鬼底一类叠法，按主字拆）
+// 复文叠字大符字：主体是看不懂的云篆复文纹，不是能认的汉字排队。
+// 偏旁头、主字、收脚字上下叠合成一个大符字，笔画卷曲连笔、横纹云气穿字，
+// 半字半纹认不全；不同符种叠字、卷曲走向、星点都不同（种子含符名全称）。
 func fuluDrawCompoundGlyph(_ ctx: CGContext, kind: FuluKind, center: CGPoint, size: CGFloat,
                            color: UIColor, accent: UIColor, rng: inout FuluRNG) {
-    let tops = ["雨", "敕", "雷", "灵", "天", "玄", "玉", "金"]
-    let mids = ["鬼", "罡", "煞", "神", "将", "令", "镇", "护"]
+    let tops = ["雨", "敕", "雷", "灵", "天", "玄", "玉", "金", "罡", "煞"]
+    let mids = ["鬼", "罡", "煞", "神", "将", "令", "镇", "护", "敕", "雷"]
     let mainChars = Array(kind.mainText.isEmpty ? kind.name : kind.mainText)
     let top = tops[Int(seedHash(kind.name + "顶") % UInt64(tops.count))]
     let mid = mids[Int(seedHash(kind.name + "中") % UInt64(mids.count))]
-    // 上：偏旁头，压扁
-    fuluBrushGlyph(top, center: CGPoint(x: center.x + CGFloat(rng.double(-4, 4)), y: center.y - size * 0.52),
-                   size: size * 0.62, color: accent, stretchY: 0.72, tilt: CGFloat(rng.double(-0.04, 0.04)))
-    // 中：主字（符种本字，拉长连笔感）
-    let mainStr = String(mainChars.prefix(2))
-    fuluBrushGlyph(mainStr, center: CGPoint(x: center.x, y: center.y + size * 0.02),
-                   size: size * (mainChars.count > 1 ? 0.52 : 0.72), color: color,
-                   stretchY: 1.45, tilt: CGFloat(rng.double(-0.05, 0.05)))
+    // 中竖连笔脊：一笔从上贯到下，蜿蜒卷曲，把叠字串成一气
+    fuluBrushStroke(ctx, points: fuluCurlPoints(from: CGPoint(x: center.x + CGFloat(rng.double(-8, 8)), y: center.y - size * 0.56),
+                                                to: CGPoint(x: center.x + CGFloat(rng.double(-8, 8)), y: center.y + size * 0.58),
+                                                bend: size * 0.10, waves: 3, rng: &rng),
+                    width: size * 0.045, color: color.withAlphaComponent(0.9))
+    // 上：偏旁头，压扁拉宽
+    fuluBrushGlyph(top, center: CGPoint(x: center.x + CGFloat(rng.double(-5, 5)), y: center.y - size * 0.40),
+                   size: size * 0.46, color: accent, stretchY: 0.66, tilt: CGFloat(rng.double(-0.05, 0.05)))
+    // 中：主字两字上下叠压、互相咬合，认不全
+    let shownMain = Array(mainChars.filter { $0 != "符" }.prefix(2))
+    for (i, ch) in shownMain.enumerated() {
+        let yy = center.y + size * (shownMain.count > 1 ? (i == 0 ? -0.10 : 0.16) : 0.03)
+        fuluBrushGlyph(String(ch), center: CGPoint(x: center.x + CGFloat(rng.double(-9, 9)), y: yy),
+                       size: size * 0.44, color: color,
+                       stretchY: 1.30, tilt: CGFloat(rng.double(-0.07, 0.07)))
+    }
     // 下：鬼底一类收脚字，压扁
-    fuluBrushGlyph(mid, center: CGPoint(x: center.x + CGFloat(rng.double(-4, 4)), y: center.y + size * 0.56),
-                   size: size * 0.58, color: color, stretchY: 0.78, tilt: CGFloat(rng.double(-0.04, 0.04)))
-    // 两侧云气连笔把叠字串成一气
-    fuluBrushStroke(ctx, points: fuluCurlPoints(from: CGPoint(x: center.x - size * 0.62, y: center.y - size * 0.75),
-                                                to: CGPoint(x: center.x - size * 0.45, y: center.y + size * 0.8),
-                                                bend: size * 0.16, waves: 2, rng: &rng),
-                    width: size * 0.055, color: accent)
-    fuluBrushStroke(ctx, points: fuluCurlPoints(from: CGPoint(x: center.x + size * 0.62, y: center.y - size * 0.75),
-                                                to: CGPoint(x: center.x + size * 0.45, y: center.y + size * 0.8),
-                                                bend: -size * 0.16, waves: 2, rng: &rng),
-                    width: size * 0.055, color: accent)
+    fuluBrushGlyph(mid, center: CGPoint(x: center.x + CGFloat(rng.double(-5, 5)), y: center.y + size * 0.44),
+                   size: size * 0.42, color: color, stretchY: 0.72, tilt: CGFloat(rng.double(-0.05, 0.05)))
+    // 横云纹穿字：三到五道卷曲横纹穿过叠字，字纹交缠认不全
+    let rows = rng.int(3, 5)
+    for k in 0..<rows {
+        let yy = center.y - size * 0.42 + size * 0.84 * CGFloat(k) / CGFloat(max(1, rows - 1))
+            + CGFloat(rng.double(-6, 6))
+        fuluBrushStroke(ctx, points: fuluCurlPoints(from: CGPoint(x: center.x - size * CGFloat(rng.double(0.34, 0.48)), y: yy),
+                                                    to: CGPoint(x: center.x + size * CGFloat(rng.double(0.34, 0.48)), y: yy + CGFloat(rng.double(-10, 10))),
+                                                    bend: size * 0.07, waves: 2, rng: &rng),
+                        width: size * 0.038, color: (k % 2 == 0 ? accent : color).withAlphaComponent(0.92))
+    }
+    // 两侧云气卷曲连笔，上下接云纹
+    for side: CGFloat in [-1, 1] {
+        fuluBrushStroke(ctx, points: fuluCurlPoints(from: CGPoint(x: center.x + side * size * 0.40, y: center.y - size * 0.54),
+                                                    to: CGPoint(x: center.x + side * size * 0.30, y: center.y + size * 0.56),
+                                                    bend: side * size * 0.13, waves: 3, rng: &rng),
+                        width: size * 0.042, color: accent)
+        fuluBrushStroke(ctx, points: fuluSpiralPoints(center: CGPoint(x: center.x + side * size * 0.42,
+                                                                      y: center.y + CGFloat(rng.double(-0.3, 0.3)) * size),
+                                                      radius: size * 0.13, turns: 1.7,
+                                                      start: CGFloat(rng.double(0, 6)), clockwise: side > 0),
+                        width: size * 0.034, color: color.withAlphaComponent(0.9))
+    }
+    // 星点散在叠字四周，位置种子定
+    for _ in 0..<7 {
+        let p = CGPoint(x: center.x + CGFloat(rng.double(-0.5, 0.5)) * size,
+                        y: center.y + CGFloat(rng.double(-0.55, 0.55)) * size)
+        accent.setFill()
+        let r = size * CGFloat(rng.double(0.016, 0.028))
+        ctx.fillEllipse(in: CGRect(x: p.x - r, y: p.y - r, width: r * 2, height: r * 2))
+    }
 }
 
 // 真实出图：照传统符式结构画。形制改笔意，门派定墨色印章，
@@ -4643,7 +4678,7 @@ func renderFuluImage(kind: FuluKind, formIndex: Int, schoolIndex: Int,
         }
         // 底纹：八卦或星宿或大印纹，橙红淡印在符身后（种子三选一）
         let watermark = UIColor(red: 0.88, green: 0.42, blue: 0.10, alpha: 0.30)
-        switch rng.int(0, 2) {
+        switch rng.int(0, 1) {
         case 0: // 八卦底纹
             let bc = CGPoint(x: cx, y: h * 0.30), br = w * 0.34
             for k in 0..<8 {
@@ -4665,13 +4700,14 @@ func renderFuluImage(kind: FuluKind, formIndex: Int, schoolIndex: Int,
             }
             fuluDrawElement(ctx, 5, center: CGPoint(x: cx, y: h * 0.30), radius: w * 0.30,
                             color: watermark, rng: &rng)
-        default: // 大印底纹
-            let sealBg = CGRect(x: w * 0.24, y: h * 0.62, width: w * 0.52, height: w * 0.52)
-            watermark.setStroke(); ctx.setLineWidth(w * 0.010)
-            ctx.stroke(sealBg)
-            ctx.stroke(sealBg.insetBy(dx: w * 0.03, dy: w * 0.03))
-            fuluBrushGlyph("敕", center: CGPoint(x: sealBg.midX, y: sealBg.midY),
-                           size: w * 0.34, color: watermark, stretchY: 1.15)
+        default: // 星宿底纹补一层淡星点
+            for _ in 0..<18 {
+                let p = CGPoint(x: CGFloat(rng.double(Double(w * 0.14), Double(w * 0.86))),
+                                y: CGFloat(rng.double(Double(h * 0.10), Double(h * 0.62))))
+                watermark.setFill()
+                let r = CGFloat(rng.double(2, 5)) * w / 640
+                ctx.fillEllipse(in: CGRect(x: p.x - r, y: p.y - r, width: r * 2, height: r * 2))
+            }
         }
         // 两条长竖线带小圆圈框住符身（参考图画法，线带波折不是直尺线）
         for sideX in [w * 0.205, w * 0.795] {
@@ -4700,13 +4736,14 @@ func renderFuluImage(kind: FuluKind, formIndex: Int, schoolIndex: Int,
         // 奉敕令：草书大字竖叠，位置在符头下
         let fengChars = ["奉", "敕", "令"]
         for (i, ch) in fengChars.enumerated() {
-            fuluBrushGlyph(ch, center: CGPoint(x: cx + CGFloat(rng.double(-5, 5)),
-                                               y: h * CGFloat(0.105 + Double(i) * 0.062)),
-                           size: w * 0.145, color: main, stretchY: 1.22,
-                           tilt: CGFloat(rng.double(-0.05, 0.05)))
+            // 三字分开竖排、字距拉开，一字一格不叠成一团
+            fuluBrushGlyph(ch, center: CGPoint(x: cx + CGFloat(rng.double(-4, 4)),
+                                               y: h * CGFloat(0.098 + Double(i) * 0.068)),
+                           size: w * 0.108, color: main, stretchY: 1.14,
+                           tilt: CGFloat(rng.double(-0.04, 0.04)))
         }
         // 符身：竖排符文。形制改笔意走向，分类元素三到五种按种子组合
-        let bodyTop = h * 0.30, bodyBottom = h * 0.70
+        let bodyTop = h * 0.315, bodyBottom = h * 0.705
         // 形制笔意底纹（放大差异）
         switch formIndex {
         case 0: // 云篆：全云气卷曲
@@ -4761,65 +4798,69 @@ func renderFuluImage(kind: FuluKind, formIndex: Int, schoolIndex: Int,
                                     width: w * 0.008, color: accent.withAlphaComponent(0.85))
                 }
             }
-        default: // 灵符：敕令大字压身（符身中央淡大字）
-            fuluBrushGlyph("敕", center: CGPoint(x: cx, y: (bodyTop + bodyBottom) / 2),
-                           size: w * 0.42, color: accent.withAlphaComponent(0.20), stretchY: 1.3)
+        default: // 灵符：云气卷曲纹托身，不压能认的大字
+            for k in 0..<4 {
+                fuluDrawElement(ctx, 0, center: CGPoint(x: cx + CGFloat(rng.double(-0.18, 0.18)) * w,
+                                                        y: bodyTop + (bodyBottom - bodyTop) * CGFloat(0.14 + Double(k) * 0.24)),
+                                radius: w * CGFloat(rng.double(0.11, 0.16)), color: accent.withAlphaComponent(0.55), rng: &rng)
+            }
         }
         // 分类专属元素加种子元素：三到五种，位置粗细疏密都不同
-        var elements = style.elements
-        while elements.count < 5 {
-            let e = rng.int(0, 19)
+        // 分类元素只用纹样（云气雷纹龙形水波火焰星点爻线山形网纹漩涡），不用太阳铜钱元宝等具象图标
+        let texturePool = [0, 1, 2, 3, 4, 5, 6, 14, 16, 17]
+        var elements = style.elements.filter { texturePool.contains($0) }
+        while elements.count < 4 {
+            let e = texturePool[rng.int(0, texturePool.count - 1)]
             if !elements.contains(e) { elements.append(e) }
         }
-        let elementCount = rng.int(3, 5)
+        let elementCount = rng.int(2, 3)
         for k in 0..<elementCount {
             let side: CGFloat = k % 2 == 0 ? -1 : 1
             let c = CGPoint(x: cx + side * w * CGFloat(rng.double(0.17, 0.24)),
                             y: bodyTop + (bodyBottom - bodyTop) * CGFloat(rng.double(0.06, 0.94)))
             fuluDrawElement(ctx, elements[k % elements.count], center: c,
-                            radius: w * CGFloat(rng.double(0.055, 0.095)),
+                            radius: w * CGFloat(rng.double(0.045, 0.075)),
                             color: (k % 2 == 0 ? accent : main).withAlphaComponent(0.92), rng: &rng)
         }
-        // 竖排符文草书：主字逐字叠写连笔，中间嵌复文叠字
+        // 符身主体：一个大复文叠字占中间大半，云篆复文纹为主，
+        // 不是能认的汉字逐字排队；上下接云气卷曲纹和星点
         let mainText = kind.mainText.isEmpty ? kind.name : kind.mainText
         let chars = Array(mainText.filter { $0 != "符" })
-        let shown = Array(chars.prefix(6))
-        let slotH = (bodyBottom - bodyTop) / CGFloat(max(1, shown.count))
-        for (i, ch) in shown.enumerated() {
-            let cy = bodyTop + slotH * (CGFloat(i) + 0.5)
-            if i == shown.count / 2 && shown.count >= 2 {
-                // 中间一格换复文叠字大符字
-                fuluDrawCompoundGlyph(ctx, kind: kind, center: CGPoint(x: cx, y: cy),
-                                      size: min(w * 0.30, slotH * 1.5), color: main, accent: accent, rng: &rng)
-            } else {
-                fuluBrushGlyph(String(ch), center: CGPoint(x: cx + CGFloat(rng.double(-7, 7)), y: cy),
-                               size: min(w * 0.175, slotH * 0.92), color: main,
-                               stretchY: 1.32, tilt: CGFloat(rng.double(-0.06, 0.06)))
-            }
-            // 字间连笔游丝
-            if i < shown.count - 1 {
-                fuluBrushStroke(ctx, points: fuluCurlPoints(from: CGPoint(x: cx + CGFloat(rng.double(-14, 14)), y: cy + slotH * 0.32),
-                                                            to: CGPoint(x: cx + CGFloat(rng.double(-14, 14)), y: cy + slotH * 0.72),
-                                                            bend: w * 0.035, waves: 1, rng: &rng),
-                                width: w * 0.007, color: main.withAlphaComponent(0.75))
-            }
+        // 上接云气纹带
+        for k in 0..<3 {
+            fuluBrushStroke(ctx, points: fuluSpiralPoints(center: CGPoint(x: cx + CGFloat(k - 1) * w * 0.16,
+                                                                          y: bodyTop + h * 0.018),
+                                                          radius: w * 0.055, turns: 1.6,
+                                                          start: CGFloat(rng.double(0, 6)), clockwise: k % 2 == 0),
+                            width: w * 0.009, color: accent.withAlphaComponent(0.9))
+        }
+        fuluDrawCompoundGlyph(ctx, kind: kind, center: CGPoint(x: cx, y: (bodyTop + bodyBottom) / 2),
+                              size: w * 0.56, color: main, accent: accent, rng: &rng)
+        // 下接云气纹带加星点
+        for k in 0..<3 {
+            fuluBrushStroke(ctx, points: fuluSpiralPoints(center: CGPoint(x: cx + CGFloat(k - 1) * w * 0.16,
+                                                                          y: bodyBottom - h * 0.014),
+                                                          radius: w * 0.055, turns: 1.6,
+                                                          start: CGFloat(rng.double(0, 6)), clockwise: k % 2 != 0),
+                            width: w * 0.009, color: accent.withAlphaComponent(0.9))
         }
         // 两侧小字：左吉祥语、右符名竖排（框外），姓名所求写左内侧
-        fuluDrawVertical(style.left, centerX: w * 0.115, topY: h * 0.30, size: w * 0.052, color: main, spacing: 1.3)
-        fuluDrawVertical(String(kind.displayName.prefix(8)), centerX: w * 0.885, topY: h * 0.30,
-                         size: w * 0.052, color: accent, spacing: 1.3)
-        fuluDrawVertical(style.right, centerX: w * 0.885, topY: h * 0.30 + w * 0.052 * 1.3 * 9,
-                         size: w * 0.044, color: main, spacing: 1.3)
+        fuluDrawVertical(style.left, centerX: w * 0.115, topY: h * 0.315, size: w * 0.046, color: main, spacing: 1.32)
+        fuluDrawVertical(String(kind.displayName.prefix(8)), centerX: w * 0.885, topY: h * 0.315,
+                         size: w * 0.046, color: main, spacing: 1.32)
+        fuluDrawVertical(style.right, centerX: w * 0.885, topY: h * 0.315 + w * 0.046 * 1.32 * 9,
+                         size: w * 0.040, color: main, spacing: 1.32)
         let leftText = (personName.isEmpty ? "" : personName) + (wish.isEmpty ? "" : "求" + wish)
         if !leftText.isEmpty {
-            fuluDrawVertical(String(leftText.prefix(8)), centerX: w * 0.115, topY: h * 0.30 + w * 0.052 * 1.3 * 6,
-                             size: w * 0.044, color: accent, spacing: 1.3)
+            fuluDrawVertical(String(leftText.prefix(8)), centerX: w * 0.115, topY: h * 0.315 + w * 0.046 * 1.32 * 6,
+                             size: w * 0.040, color: main, spacing: 1.32)
         }
         // 符胆：秘讳怪字加星点，位置按种子偏
         let danCenter = CGPoint(x: cx + CGFloat(rng.double(-0.05, 0.05)) * w, y: h * 0.755)
-        accent.setStroke(); ctx.setLineWidth(w * 0.008)
-        ctx.strokeEllipse(in: CGRect(x: danCenter.x - w * 0.105, y: danCenter.y - w * 0.105,
-                                     width: w * 0.21, height: w * 0.21))
+        // 符胆外圈用卷曲连笔绕一圈，不画规整印刷圆
+        fuluBrushStroke(ctx, points: fuluSpiralPoints(center: danCenter, radius: w * 0.105, turns: 1.08,
+                                                      start: CGFloat(rng.double(0, 6)), clockwise: true),
+                        width: w * 0.009, color: accent)
         // 秘讳怪字：种子笔画拼怪字
         for _ in 0..<6 {
             let a = CGPoint(x: danCenter.x + CGFloat(rng.double(-0.06, 0.06)) * w,
@@ -4829,9 +4870,7 @@ func renderFuluImage(kind: FuluKind, formIndex: Int, schoolIndex: Int,
             fuluBrushStroke(ctx, points: fuluCurlPoints(from: a, to: b, bend: w * 0.025, waves: 2, rng: &rng),
                             width: w * 0.011, color: main)
         }
-        if let first = chars.first {
-            fuluBrushGlyph(String(first), center: danCenter, size: w * 0.085, color: accent, stretchY: 1.2)
-        }
+        _ = chars // 符胆只留秘讳怪字纹，不放能认的汉字
         // 星点：北斗式散点，位置种子定
         for k in 0..<7 {
             let a = CGFloat(k) * CGFloat.pi * 2 / 7 + CGFloat(rng.double(-0.3, 0.3))
@@ -4860,8 +4899,8 @@ func renderFuluImage(kind: FuluKind, formIndex: Int, schoolIndex: Int,
                             width: w * 0.014, color: accent)
         }
         // 印章：朱红方印盖符脚右旁，篆字白文，印面带斑驳
-        let sealSize = w * 0.175
-        let sealRect = CGRect(x: w * 0.755, y: h * 0.815, width: sealSize, height: sealSize)
+        let sealSize = w * 0.132
+        let sealRect = CGRect(x: w * 0.805, y: h * 0.830, width: sealSize, height: sealSize)
         ctx.saveGState()
         ctx.translateBy(x: sealRect.midX, y: sealRect.midY)
         ctx.rotate(by: CGFloat(rng.double(-0.035, 0.035)))
@@ -5211,7 +5250,7 @@ struct FuluView: View {
                     .frame(maxWidth: .infinity)
                     .cornerRadius(10)
                 Text("符式结构（按传统符式通例画，程序生成示意，不冒充某法本原符）").font(.headline).foregroundColor(.yellow)
-                Text("符头三清三勾：最上方三勾连笔，表三清在上，是一符的头。奉敕令：符头下三个大字，表奉神明敕令行事。符身：中间竖排草书符文连笔，嵌复文叠字（偏旁上下叠合成一个大符字，如雨字头加鬼字底），是符的主体，写明请哪位神、办什么事。两侧小字：吉祥语和符名竖排，点明用途。符胆：符身下秘讳怪字加星点，是一符之胆，传统说法符无胆不灵。符脚：罡步脚印纹加三斜笔收尾，表踏罡步斗。印章：朱红方印盖符脚旁，是门派印信。黄纸配朱砂红和黑墨，是传统符纸符墨。准确指的是结构画法照真符规矩，符样仍是程序生成示意，不保证灵验。").font(.subheadline)
+                Text("符头三清三勾：最上方三勾连笔，表三清在上，是一符的头。奉敕令：符头下三个大字，表奉神明敕令行事。符身：一个大复文叠字占中间大半（偏旁上下叠合成一个大符字，如雨字头加鬼字底，笔画卷曲连笔、云气横纹穿字，半字半纹认不全），上下接云气纹和星点，是符的主体；真符本来就不是能认的汉字排队，主体是看不懂的云篆复文纹。两侧小字：吉祥语和符名竖排，点明用途。符胆：符身下秘讳怪字加星点，是一符之胆，传统说法符无胆不灵。符脚：罡步脚印纹加三斜笔收尾，表踏罡步斗。印章：朱红方印盖符脚旁，是门派印信。黄纸配朱砂红和黑墨，是传统符纸符墨。准确指的是结构画法照真符规矩，符样仍是程序生成示意，不保证灵验。").font(.subheadline)
                 Text("做法说明").font(.headline).foregroundColor(.yellow)
                 Text(fuluMethod(kind)).font(.subheadline)
                 BigYellowButton(title: "换一张") { generate(kind, newSeed: true, proxy: proxy) }
