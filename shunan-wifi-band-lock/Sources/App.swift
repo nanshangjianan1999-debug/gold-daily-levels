@@ -1,7 +1,10 @@
 import SwiftUI
 import Network
 
-// 淑楠随身WiFi锁频 1.2 / 构建2
+// 淑楠随身WiFi锁频 1.3 / 构建3
+// 1.3：后台接口工厂探测（全只读GET，不写入）：扒后台首页与JS找
+// goform/cgi/api/工厂/调试接口路径，试隐藏页，扫常用端口找AT/ADB通道。
+// 工厂模式本身是AT指令AT*PROD=1，没有AT通道进不去，先找后台接口。
 // 路线：iPhone 连上随身WiFi 后，经局域网 TCP 8090 网络AT通道发指令。
 // 1.2：8090不通时自动找设备（常见网关×8090/23只读AT探测）+网页后台探测，
 // 并提醒连错网（家里路由器5GHz WiFi不是随身WiFi）。网页后台本身无锁频选项，
@@ -243,6 +246,94 @@ final class Model: ObservableObject {
         status = "网页后台也打不开：多半连错WiFi了。连上随身WiFi自己的WiFi（2.4G那个），关掉连接助理和VPN再试"
     }
 
+    // 后台接口工厂探测：全只读。扒首页/JS接口路径+隐藏页+端口扫描，找开AT的门
+    func probeBackend() async {
+        busy = true; defer { busy = false }
+        status = "正在探测后台接口（只读，不改设备）…"
+        let base = "http://\(ip)"
+        func get(_ urlText: String, timeout: TimeInterval = 4) async -> (Int, String) {
+            guard let url = URL(string: urlText) else { return (0, "") }
+            var req = URLRequest(url: url); req.timeoutInterval = timeout
+            req.setValue(base + "/", forHTTPHeaderField: "Referer")
+            do {
+                let (data, resp) = try await URLSession.shared.data(for: req)
+                let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
+                return (code, String(data: data.prefix(262144), encoding: .utf8) ?? "")
+            } catch { return (0, "") }
+        }
+        func extract(_ pattern: String, _ text: String) -> [String] {
+            guard let re = try? NSRegularExpression(pattern: pattern) else { return [] }
+            let ns = text as NSString
+            return re.matches(in: text, range: NSRange(location: 0, length: ns.length))
+                .map { ns.substring(with: $0.range) }
+        }
+        let keywords = ["goform", "cgi", "/api", "atcmd", "at_cmd", "factory", "debug",
+                        "prod", "band", "telnet", "adb", "8090", "net_mode", "lock"]
+        var found = Set<String>()
+        func scanText(_ label: String, _ text: String) {
+            for p in extract("[\"'`](/[A-Za-z0-9_./?=&%\\-]{3,90})[\"'`]", text) {
+                let clean = p.trimmingCharacters(in: CharacterSet(charactersIn: "\"'`"))
+                let low = clean.lowercased()
+                if keywords.contains(where: { low.contains($0) }) { found.insert(clean) }
+            }
+            for k in ["8090", "AT*PROD", "AT*BAND", "factory", "telnet", "adbd"] {
+                if text.lowercased().contains(k.lowercased()) {
+                    addLog("\(label) 含关键词 \(k)")
+                }
+            }
+        }
+        let (code, home) = await get(base + "/")
+        addLog("后台首页 状态\(code) 大小\(home.count)")
+        if code == 0 {
+            status = "后台首页打不开，先确认连的是随身WiFi、网关IP对不对"
+            addLog(status); return
+        }
+        scanText("首页", home)
+        // 首页引用的JS逐个扒（最多10个）
+        var assets: [String] = []
+        for a in extract("(?:src|href)=[\"']([^\"']+\\.js[^\"']*)[\"']", home) {
+            let v = a.replacingOccurrences(of: "src=", with: "")
+                .replacingOccurrences(of: "href=", with: "")
+                .trimmingCharacters(in: CharacterSet(charactersIn: "\"'"))
+            if !assets.contains(v) { assets.append(v) }
+        }
+        addLog("首页JS文件\(assets.count)个")
+        for a in assets.prefix(10) {
+            let urlText = a.hasPrefix("http") ? a : base + (a.hasPrefix("/") ? a : "/" + a)
+            let (c, js) = await get(urlText)
+            addLog("JS \(a) 状态\(c) 大小\(js.count)")
+            if c == 200 { scanText(a, js) }
+        }
+        if found.isEmpty {
+            addLog("首页和JS里没找到接口路径（可能要登录后才加载）")
+        } else {
+            for p in found.sorted().prefix(40) { addLog("接口候选 \(p)") }
+        }
+        // 隐藏页只读试探
+        for page in ["debug.html", "factory.html", "test.html", "advanced.html",
+                     "band_lock.html", "net_adv.html", "system_debug.html",
+                     "wifi_advanced.html", "hidden.html", "engineer.html"] {
+            let (c, body) = await get(base + "/" + page, timeout: 3)
+            if c == 200 && body.count > 200 {
+                addLog("隐藏页 \(page) 能打开 大小\(body.count)")
+                scanText(page, body)
+            }
+        }
+        // 常用端口扫描（只连接不发送）
+        var openPorts: [UInt16] = []
+        for pt: UInt16 in [23, 5555, 2323, 8080, 8888, 9000, 10000, 2000,
+                           3000, 5000, 7000, 8000, 8081, 8091, 8889, 1234] {
+            let s = ATSession()
+            if (try? await s.connect(host: ip, port: pt, timeout: 2)) != nil {
+                openPorts.append(pt)
+                addLog("端口 \(pt) 开着")
+            }
+            s.close()
+        }
+        status = "探测完：接口候选\(found.count)个，开着的端口\(openPorts.map(String.init).joined(separator: "、"))。日志截图发我，我按接口做下一版"
+        addLog(status)
+    }
+
     // 自动找设备：常见网关×AT端口逐个只读探测，查到频段才算找到
     func autoFind() async {
         busy = true; defer { busy = false }
@@ -363,7 +454,7 @@ struct ContentView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     Text("淑楠随身WiFi锁频").font(.title2).bold()
-                    Text("版本1.2 构建2 · 连上随身WiFi就能锁，不用电脑")
+                    Text("版本1.3 构建3 · 连上随身WiFi就能锁，不用电脑")
                         .font(.footnote).foregroundColor(.secondary)
 
                     GroupBox(label: Text("连接")) {
@@ -404,6 +495,8 @@ struct ContentView: View {
                                     Link("打开后台", destination: u).font(.callout)
                                 }
                             }
+                            Button("后台接口工厂探测（只读）") { Task { await m.probeBackend() } }
+                                .buttonStyle(.borderedProminent).disabled(m.busy)
                             Text(m.status).font(.callout)
                         }
                     }
