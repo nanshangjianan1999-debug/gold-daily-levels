@@ -7,7 +7,6 @@ targets:
     platform: iOS
     deploymentTarget: "16.0"
     sources: [Sources]
-    resources: [Resources/art]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.li.shunangongfeng
@@ -15,8 +14,8 @@ targets:
         INFOPLIST_KEY_CFBundleDisplayName: "淑楠供奉"
         GENERATE_INFOPLIST_FILE: true
         TARGETED_DEVICE_FAMILY: "1"
-        MARKETING_VERSION: "1.1"
-        CURRENT_PROJECT_VERSION: "2"
+        MARKETING_VERSION: "1.2"
+        CURRENT_PROJECT_VERSION: "3"
     preBuildScripts:
       - name: MakeIcon
         script: |
@@ -25,6 +24,9 @@ targets:
           cp /tmp/fortune-icon-1024.png "$BUILT_PRODUCTS_DIR/$PRODUCT_NAME.app/icon-1024.png"
           sips -z 180 180 /tmp/fortune-icon-1024.png --out "$BUILT_PRODUCTS_DIR/$PRODUCT_NAME.app/icon-180.png" >/dev/null
           sips -z 120 120 /tmp/fortune-icon-1024.png --out "$BUILT_PRODUCTS_DIR/$PRODUCT_NAME.app/icon-120.png" >/dev/null
+          mkdir -p "$BUILT_PRODUCTS_DIR/$PRODUCT_NAME.app/art"
+          cp "$SRCROOT/Resources/art/"*.b64 "$BUILT_PRODUCTS_DIR/$PRODUCT_NAME.app/art/"
+          ls "$BUILT_PRODUCTS_DIR/$PRODUCT_NAME.app/art" | wc -l
     info:
       path: Sources/Info.plist
       properties:

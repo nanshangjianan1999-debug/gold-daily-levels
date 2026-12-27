@@ -8,6 +8,17 @@ func realArtImage(_ name: String) -> UIImage? {
     if let img = realArtCache[name] { return img }
     var path = Bundle.main.path(forResource: name, ofType: "b64", inDirectory: "art")
     if path == nil { path = Bundle.main.path(forResource: name, ofType: "b64") }
+    if path == nil, let res = Bundle.main.resourcePath {
+        let direct = res + "/art/" + name + ".b64"
+        if FileManager.default.fileExists(atPath: direct) { path = direct }
+    }
+    if path == nil, let res = Bundle.main.resourcePath,
+       let en = FileManager.default.enumerator(atPath: res) {
+        for case let f as String in en where f.hasSuffix("/" + name + ".b64") || f == name + ".b64" {
+            path = res + "/" + f
+            break
+        }
+    }
     guard let p = path, let text = try? String(contentsOfFile: p, encoding: .utf8),
           let data = Data(base64Encoded: text.trimmingCharacters(in: .whitespacesAndNewlines)),
           let img = UIImage(data: data) else { return nil }

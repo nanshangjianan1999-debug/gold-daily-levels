@@ -11,8 +11,8 @@ import Photos
 // 自检：2000-01-01=戊午、2000-01-07=甲子、1985-03-12=庚戌；23时后按次日日柱。
 // 徐子平八字、九宫飞星、符箓法器、术数大全，专业排盘解析。
 
-let appVersion = "1.0"
-let appBuild = 1
+let appVersion = "1.1"
+let appBuild = 2
 let disclaimerText = "淑楠法术 · 五雷金光 · 招财净心"
 
 // 系统分享面板（符图分享用）
