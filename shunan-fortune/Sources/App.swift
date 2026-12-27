@@ -1,15 +1,18 @@
 import SwiftUI
 import Foundation
+import CoreLocation
+import UIKit
+import Photos
 
-// 淑楠算命 1.4 / 构建4（全部中文；生辰输入用农历，换算公历排盘）
+// 淑楠算命 1.5 / 构建5（全部中文；农历；修黄按钮点击区；九宫飞星双排版；符箓大全自动生成真实出图）
 // 全套离线命理参考：生辰八字、每日运势、黄历、抽签、塔罗、星座、姓名、合盘。
 // 算法口径：年柱以立春（约2月4日）为界、月柱以节气近似日期为界（非精确天文节气时刻，
 // 界日前后出生可能差一柱，界面已明示）；日柱以2000-01-01戊午日为锚点按天数推算，
 // 自检：2000-01-01=戊午、2000-01-07=甲子、1985-03-12=庚戌；23时后按次日日柱。
 // 传统命理参考娱乐，不保证准确，不做医疗/投资/赌博确定性承诺。
 
-let appVersion = "1.4"
-let appBuild = 4
+let appVersion = "1.5"
+let appBuild = 5
 let disclaimerText = "传统命理参考娱乐，不保证准确，重要决定请理性判断；健康、投资、赌博等事项请咨询专业人士，不要只靠本软件。"
 
 // MARK: - 基础数据
@@ -373,6 +376,8 @@ let moduleDefs: [(String, String, String)] = [
     ("bazi", "生辰八字", "四柱排盘、五行十神、大运流年"),
     ("daily", "每日运势", "财运事业感情健康指数与宜忌"),
     ("huangli", "今日黄历", "农历干支、宜忌冲煞、吉时"),
+    ("feixing", "九宫飞星", "罗盘指南针与九宫格两种排版"),
+    ("fulu", "符箓生成", "分类选符，一键画符真实出图"),
     ("sign", "抽签问事", "默念问题抽一签"),
     ("tarot", "塔罗占卜", "78张牌单张与三张牌阵"),
     ("astro", "星座运势", "十二星座今日与本周"),
@@ -386,6 +391,8 @@ final class Store: ObservableObject {
     @Published var modules: [String: Bool] = [:]
     @Published var signHistory: [HistoryItem] = []
     @Published var tarotHistory: [HistoryItem] = []
+    @Published var fuluHistory: [FuluRecord] = []
+    @Published var fuluFavorites: [String] = []
 
     init() { load() }
 
@@ -407,6 +414,10 @@ final class Store: ObservableObject {
            let v = try? JSONDecoder().decode([HistoryItem].self, from: data) { signHistory = v }
         if let data = ud.data(forKey: "fortune_tarot_history"),
            let v = try? JSONDecoder().decode([HistoryItem].self, from: data) { tarotHistory = v }
+        if let data = ud.data(forKey: "fortune_fulu_history"),
+           let v = try? JSONDecoder().decode([FuluRecord].self, from: data) { fuluHistory = v }
+        if let data = ud.data(forKey: "fortune_fulu_favorites"),
+           let v = try? JSONDecoder().decode([String].self, from: data) { fuluFavorites = v }
     }
     func save() {
         let ud = UserDefaults.standard
@@ -415,6 +426,8 @@ final class Store: ObservableObject {
         if let d = try? JSONEncoder().encode(modules) { ud.set(d, forKey: "fortune_modules") }
         if let d = try? JSONEncoder().encode(signHistory) { ud.set(d, forKey: "fortune_sign_history") }
         if let d = try? JSONEncoder().encode(tarotHistory) { ud.set(d, forKey: "fortune_tarot_history") }
+        if let d = try? JSONEncoder().encode(fuluHistory) { ud.set(d, forKey: "fortune_fulu_history") }
+        if let d = try? JSONEncoder().encode(fuluFavorites) { ud.set(d, forKey: "fortune_fulu_favorites") }
     }
     func addSignHistory(_ item: HistoryItem) {
         signHistory.insert(item, at: 0)
@@ -424,6 +437,16 @@ final class Store: ObservableObject {
     func addTarotHistory(_ item: HistoryItem) {
         tarotHistory.insert(item, at: 0)
         if tarotHistory.count > 100 { tarotHistory = Array(tarotHistory.prefix(100)) }
+        save()
+    }
+    func addFuluHistory(_ item: FuluRecord) {
+        fuluHistory.insert(item, at: 0)
+        if fuluHistory.count > 30 { fuluHistory = Array(fuluHistory.prefix(30)) }
+        save()
+    }
+    func toggleFuluFavorite(_ kindID: String) {
+        if fuluFavorites.contains(kindID) { fuluFavorites.removeAll(where: { $0 == kindID }) }
+        else { fuluFavorites.insert(kindID, at: 0) }
         save()
     }
 }
@@ -481,6 +504,40 @@ struct Card<Content: View>: View {
             .background(Color(red: 0.13, green: 0.10, blue: 0.16))
             .cornerRadius(14)
             .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.yellow.opacity(0.35), lineWidth: 1))
+    }
+}
+
+// 整条黄色大按钮：样式写在按钮标签内部，整条黄底都是点击区。
+// 旧写法把边距和黄底加在按钮外层，点击区只有中间文字一小块，
+// 点黄条其他位置没反应（1.4真机实测抽签/塔罗/姓名/合盘四处同因）。
+struct BigYellowButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.97 : 1.0)
+            .opacity(configuration.isPressed ? 0.75 : 1.0)
+            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+    }
+}
+
+struct BigYellowButton: View {
+    var title: String
+    var action: () -> Void
+    var body: some View {
+        Button {
+            UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder),
+                                            to: nil, from: nil, for: nil)
+            action()
+        } label: {
+            Text(title)
+                .font(.headline)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 14)
+                .background(Color.yellow)
+                .foregroundColor(.black)
+                .cornerRadius(10)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(BigYellowButtonStyle())
     }
 }
 
@@ -599,6 +656,8 @@ struct ContentView: View {
         case "tarot": TarotView()
         case "astro": AstroView()
         case "name": NameView()
+        case "feixing": FeixingView()
+        case "fulu": FuluView()
         default: MatchView()
         }
     }
@@ -771,6 +830,7 @@ struct ProfileListView: View {
 
 struct ProfileEditView: View {
     @EnvironmentObject var store: Store
+    @State var savedTip = ""
     var profileID: String
     var index: Int? { store.profiles.firstIndex(where: { $0.id == profileID }) }
     var body: some View {
@@ -790,8 +850,13 @@ struct ProfileEditView: View {
                                          hourKnown: $store.profiles[i].hourKnown, showHour: true)
                     }
                     Section {
-                        Button("设为当前档案") { store.selectedID = profileID; store.save() }
-                        Button("保存") { store.save() }
+                        Button("设为当前档案") {
+                            store.selectedID = profileID; store.save(); savedTip = "已设为当前档案"
+                        }
+                        Button("保存") { store.save(); savedTip = "已保存" }
+                        if !savedTip.isEmpty {
+                            Text(savedTip).foregroundColor(.yellow)
+                        }
                     }
                     Section {
                         Text("生日按农历选，软件自动换算公历排盘；时辰未知时只排年、月、日三柱，不硬凑时柱。出生地仅作记录，本版未做真太阳时校正。")
@@ -1016,6 +1081,7 @@ struct SignView: View {
     @State var result: (Int, SignStick)? = nil
     let categories = ["财运", "事业", "感情", "健康", "出行", "其他"]
     var body: some View {
+        ScrollViewReader { proxy in
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 Card {
@@ -1025,9 +1091,12 @@ struct SignView: View {
                     Picker("类别", selection: $category) {
                         ForEach(categories, id: \.self) { Text($0).tag($0) }
                     }.pickerStyle(.segmented)
-                    Button("抽签") { draw() }
-                        .font(.headline).frame(maxWidth: .infinity).padding(10)
-                        .background(Color.yellow).foregroundColor(.black).cornerRadius(10)
+                    BigYellowButton(title: result == nil ? "抽签" : "再抽一签") {
+                        withAnimation { draw() }
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
+                            withAnimation { proxy.scrollTo("signResult", anchor: .top) }
+                        }
+                    }
                 }
                 if let r = result {
                     Card {
@@ -1037,6 +1106,7 @@ struct SignView: View {
                         Text("就\(category)而言：\(categoryAdvice(category, level: r.1.level))")
                             .font(.subheadline).foregroundColor(.orange)
                     }
+                    .id("signResult")
                 }
                 if !store.signHistory.isEmpty {
                     Card {
@@ -1051,6 +1121,7 @@ struct SignView: View {
                 }
                 Text(disclaimerText).font(.footnote).foregroundColor(.gray)
             }.padding(16)
+        }
         }
         .navigationTitle("抽签问事")
     }
@@ -1145,6 +1216,7 @@ struct TarotView: View {
     @State var spread = 3
     @State var drawn: [DrawnCard] = []
     var body: some View {
+        ScrollViewReader { proxy in
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 Card {
@@ -1153,11 +1225,16 @@ struct TarotView: View {
                         Text("单张").tag(1)
                         Text("三张（过去·现在·未来）").tag(3)
                     }.pickerStyle(.segmented)
-                    Button("抽牌") { draw() }
-                        .font(.headline).frame(maxWidth: .infinity).padding(10)
-                        .background(Color.yellow).foregroundColor(.black).cornerRadius(10)
+                    BigYellowButton(title: drawn.isEmpty ? "抽牌" : "重新抽牌") {
+                        withAnimation { draw() }
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
+                            withAnimation { proxy.scrollTo("tarotResult", anchor: .top) }
+                        }
+                    }
                 }
                 if !drawn.isEmpty {
+                    Text("牌已抽好，点牌翻开看正逆位").font(.subheadline).foregroundColor(.yellow)
+                        .id("tarotResult")
                     HStack(spacing: 10) {
                         ForEach(drawn.indices, id: \.self) { i in
                             VStack(spacing: 6) {
@@ -1209,6 +1286,7 @@ struct TarotView: View {
                 Text(disclaimerText).font(.footnote).foregroundColor(.gray)
             }.padding(16)
         }
+        }
         .navigationTitle("塔罗占卜")
     }
     func draw() {
@@ -1243,11 +1321,15 @@ struct AstroView: View {
             VStack(alignment: .leading, spacing: 14) {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 80))], spacing: 10) {
                     ForEach(astroSigns.indices, id: \.self) { i in
-                        Button(astroSigns[i].0) { selected = i }
-                            .padding(.vertical, 8).frame(maxWidth: .infinity)
-                            .background(selected == i ? Color.yellow : Color.white.opacity(0.12))
-                            .foregroundColor(selected == i ? .black : .white)
-                            .cornerRadius(10)
+                        Button { selected = i } label: {
+                            Text(astroSigns[i].0)
+                                .padding(.vertical, 10).frame(maxWidth: .infinity)
+                                .background(selected == i ? Color.yellow : Color.white.opacity(0.12))
+                                .foregroundColor(selected == i ? .black : .white)
+                                .cornerRadius(10)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(BigYellowButtonStyle())
                     }
                 }
                 Card {
@@ -1320,22 +1402,27 @@ struct NameView: View {
     @State var name = ""
     @State var result: String? = nil
     var body: some View {
+        ScrollViewReader { proxy in
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 Card {
                     Text("输入姓名测五格").font(.headline).foregroundColor(.yellow)
                     TextField("例如：王小明", text: $name).textFieldStyle(.roundedBorder)
-                    Button("测算") { calc() }
-                        .font(.headline).frame(maxWidth: .infinity).padding(10)
-                        .background(Color.yellow).foregroundColor(.black).cornerRadius(10)
+                    BigYellowButton(title: result == nil ? "测算" : "重新测算") {
+                        withAnimation { calc() }
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
+                            withAnimation { proxy.scrollTo("nameResult", anchor: .top) }
+                        }
+                    }
                 }
                 if let r = result {
-                    Card { Text(r).font(.subheadline) }
+                    Card { Text(r).font(.subheadline) }.id("nameResult")
                 }
                 Text("笔画按常用字表计算，未收录的字按默认笔画估算并会提示，结果仅供参考。")
                     .font(.footnote).foregroundColor(.gray)
                 Text(disclaimerText).font(.footnote).foregroundColor(.gray)
             }.padding(16)
+        }
         }
         .navigationTitle("姓名测算")
     }
@@ -1380,24 +1467,30 @@ struct MatchView: View {
     @State var hourKnownA = true
     @State var hourKnownB = true
     var body: some View {
+        ScrollViewReader { proxy in
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 Card {
                     Text("两人农历生日").font(.headline).foregroundColor(.yellow)
                     LunarBirthPicker(title: "甲方农历生日", date: $dateA, hourKnown: $hourKnownA, showHour: false)
                     LunarBirthPicker(title: "乙方农历生日", date: $dateB, hourKnown: $hourKnownB, showHour: false)
-                    Button("合盘") { calc() }
-                        .font(.headline).frame(maxWidth: .infinity).padding(10)
-                        .background(Color.yellow).foregroundColor(.black).cornerRadius(10)
+                    BigYellowButton(title: score == nil ? "合盘" : "重新合盘") {
+                        withAnimation { calc() }
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
+                            withAnimation { proxy.scrollTo("matchResult", anchor: .top) }
+                        }
+                    }
                 }
                 if let s = score {
                     Card {
                         ScoreBar(label: "契合度", value: s)
                         Text(result ?? "").font(.subheadline)
                     }
+                    .id("matchResult")
                 }
                 Text(disclaimerText).font(.footnote).foregroundColor(.gray)
             }.padding(16)
+        }
         }
         .navigationTitle("姻缘合盘")
     }
@@ -1461,5 +1554,1125 @@ struct MatchView: View {
         notes.append("五行日主：甲方\(elements[ba.dayMasterElement])、乙方\(elements[bb.dayMasterElement])，乙方对甲方为\(rel)。")
         score = min(98, max(35, s))
         result = notes.joined(separator: "\n") + "\n相处建议：合盘分数只是参考，真正决定长久的是沟通与担当；有分歧先听完对方再回应，重要决定一起商量。"
+    }
+}
+
+// MARK: - 九宫飞星（罗盘圆盘版与九宫格版，两种可切换）
+// 年飞星：2026年一白入中宫，每年递减一星；飞布顺序中宫、西北、正西、东北、
+// 正南、正北、西南、正东、东南依次加一星绕九。自检2026年：中宫一白桃花、
+// 西北二黑病符、正西三碧是非、东北四绿文昌、正南五黄煞、正北六白偏财、
+// 西南七赤破财、正东八白正财、东南九紫喜神，与楠哥图一致。
+
+struct FeixingStar {
+    var num: Int
+    var starName: String
+    var title: String
+    var meaning: String
+    var good: Bool
+}
+
+let feixingStars: [Int: FeixingStar] = [
+    1: FeixingStar(num: 1, starName: "一白", title: "桃花位", meaning: "桃花、人缘、事业", good: true),
+    2: FeixingStar(num: 2, starName: "二黑", title: "病符位", meaning: "疾病、伤痛、疲惫，宜静不宜动土", good: false),
+    3: FeixingStar(num: 3, starName: "三碧", title: "是非位", meaning: "是非、官非、纠纷，宜低调", good: false),
+    4: FeixingStar(num: 4, starName: "四绿", title: "文昌位", meaning: "学业、考级、文职", good: true),
+    5: FeixingStar(num: 5, starName: "五黄", title: "五黄煞", meaning: "凶灾、破耗，宜避忌动土装修", good: false),
+    6: FeixingStar(num: 6, starName: "六白", title: "偏财位", meaning: "偏财、贵人、驿马", good: true),
+    7: FeixingStar(num: 7, starName: "七赤", title: "破财位", meaning: "破财、盗贼、损耗，宜守财防盗", good: false),
+    8: FeixingStar(num: 8, starName: "八白", title: "正财位", meaning: "正财、置业、旺运", good: true),
+    9: FeixingStar(num: 9, starName: "九紫", title: "喜神位", meaning: "喜庆、姻缘、添丁", good: true)
+]
+
+// 九宫格顺序（上北下南）：西北、正北、东北、正西、中宫、正东、西南、正南、东南
+let feixingDirections = ["西北方", "正北方", "东北方", "正西方", "中宫方", "正东方", "西南方", "正南方", "东南方"]
+let feixingAngles: [Double] = [315, 0, 45, 270, -1, 90, 225, 180, 135]
+
+func feixingCenterStar(year: Int) -> Int { mod(2026 - year, 9) + 1 }
+
+func feixingGrid(year: Int) -> [FeixingStar] {
+    let center = feixingCenterStar(year: year)
+    // 飞布顺序对应的九宫格下标：中宫4、西北0、正西3、东北2、正南7、正北1、西南6、正东5、东南8
+    let order = [4, 0, 3, 2, 7, 1, 6, 5, 8]
+    var grid = [FeixingStar](repeating: feixingStars[1]!, count: 9)
+    for (i, pos) in order.enumerated() {
+        let n = mod(center - 1 + i, 9) + 1
+        grid[pos] = feixingStars[n]!
+    }
+    return grid
+}
+
+func currentFlowYear() -> Int {
+    let (y, m, d) = ymd(Date())
+    if m < 2 || (m == 2 && d < 4) { return y - 1 }
+    return y
+}
+
+final class CompassManager: NSObject, ObservableObject, CLLocationManagerDelegate {
+    @Published var heading: Double? = nil
+    @Published var statusText: String = "指南针还没启动"
+    private let manager = CLLocationManager()
+    override init() {
+        super.init()
+        manager.delegate = self
+        manager.headingFilter = 1
+    }
+    func start() {
+        if !CLLocationManager.headingAvailable() {
+            statusText = "这台手机读不到指南针方向，可以手指拖动圆盘手动看。"
+            return
+        }
+        let status = manager.authorizationStatus
+        if status == .notDetermined {
+            statusText = "正在请求方向权限，允许后罗盘会跟着手机转。"
+            manager.requestWhenInUseAuthorization()
+        } else if status == .denied || status == .restricted {
+            statusText = "方向权限没开，罗盘不会自己转；可以手指拖动圆盘手动看，或到系统设置里给淑楠算命打开定位权限。"
+        } else {
+            statusText = "指南针已启动，转动手机圆盘跟着转。远离金属和磁铁，方向更准。"
+        }
+        manager.startUpdatingHeading()
+    }
+    func stop() { manager.stopUpdatingHeading() }
+    func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        start()
+    }
+    func locationManager(_ manager: CLLocationManager, didUpdateHeading newHeading: CLHeading) {
+        let h = newHeading.trueHeading >= 0 ? newHeading.trueHeading : newHeading.magneticHeading
+        if h >= 0 {
+            heading = h
+            statusText = "指南针已启动，转动手机圆盘跟着转。远离金属和磁铁，方向更准。"
+        }
+    }
+    func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
+        statusText = "指南针暂时读不到方向，可以手指拖动圆盘手动看。"
+    }
+}
+
+struct FeixingView: View {
+    @StateObject var compass = CompassManager()
+    @AppStorage("feixing_layout") var layout = 0 // 0罗盘圆盘 1九宫格
+    @State var year = currentFlowYear()
+    @State var manualHeading: Double = 0
+    @State var useManual = false
+
+    var grid: [FeixingStar] { feixingGrid(year: year) }
+    var heading: Double {
+        let h = useManual ? manualHeading : (compass.heading ?? manualHeading)
+        return mod(Int(h.rounded()), 360) == 0 && h > 359 ? 0 : (h.truncatingRemainder(dividingBy: 360) + 360).truncatingRemainder(dividingBy: 360)
+    }
+    var facingIndex: Int {
+        // 朝向扇区：正北0、东北45、正东90、东南135、正南180、西南225、正西270、西北315
+        let sector = Int(((heading + 22.5).truncatingRemainder(dividingBy: 360)) / 45)
+        let map = [1, 2, 5, 8, 7, 6, 3, 0]
+        return map[sector]
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                Card {
+                    Text("\(year)年九宫飞星图").font(.title3.bold()).foregroundColor(.yellow)
+                    Picker("年份", selection: $year) {
+                        ForEach(2000...2050, id: \.self) { y in
+                            Text("\(y)年").tag(y)
+                        }
+                    }
+                    Text("默认按当前流年，立春（约2月4日）前算上一年。吉位红字、凶位绿字。")
+                        .font(.footnote).foregroundColor(.gray)
+                    Picker("排版", selection: $layout) {
+                        Text("罗盘圆盘版").tag(0)
+                        Text("九宫格版").tag(1)
+                    }.pickerStyle(.segmented)
+                }
+                if layout == 0 {
+                    dialCard
+                } else {
+                    gridCard
+                }
+                Card {
+                    Text("方位一览").font(.headline).foregroundColor(.yellow)
+                    ForEach(0..<9, id: \.self) { i in
+                        HStack {
+                            Text(feixingDirections[i]).frame(width: 70, alignment: .leading).foregroundColor(.gray)
+                            Text("\(grid[i].starName) \(grid[i].title)")
+                                .foregroundColor(grid[i].good ? .red : .green).bold()
+                            Spacer()
+                            Text(grid[i].good ? "吉位" : "凶位")
+                                .foregroundColor(grid[i].good ? .red : .green)
+                        }.font(.subheadline)
+                        Text(grid[i].meaning).font(.footnote).foregroundColor(.gray)
+                    }
+                }
+                Text("九宫飞星是传统风水说法，位置按年飞星规矩排布，摆设参考可以，不保证招财避病；家里方位要用指南针实测，不要只照图贴。")
+                    .font(.footnote).foregroundColor(.gray)
+                Text(disclaimerText).font(.footnote).foregroundColor(.gray)
+            }.padding(16)
+        }
+        .navigationTitle("九宫飞星")
+        .onAppear { compass.start() }
+        .onDisappear { compass.stop() }
+    }
+
+    var dialCard: some View {
+        Card {
+            Text("罗盘圆盘（跟着指南针转）").font(.headline).foregroundColor(.yellow)
+            Text(compass.statusText).font(.footnote).foregroundColor(.gray)
+            GeometryReader { geo in
+                let size = min(geo.size.width, 340)
+                ZStack {
+                    Canvas { ctx, canvasSize in
+                        let c = CGPoint(x: canvasSize.width / 2, y: canvasSize.height / 2)
+                        let r = min(canvasSize.width, canvasSize.height) / 2 - 6
+                        // 底盘
+                        ctx.fill(Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2)),
+                                 with: .color(Color(red: 0.98, green: 0.94, blue: 0.82)))
+                        ctx.stroke(Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2)),
+                                   with: .color(.red), lineWidth: 2)
+                        ctx.stroke(Path(ellipseIn: CGRect(x: c.x - r * 0.62, y: c.y - r * 0.62, width: r * 1.24, height: r * 1.24)),
+                                   with: .color(.red.opacity(0.6)), lineWidth: 1)
+                        // 刻度与方位、星名：整体按朝向反向转，北对真北
+                        for tick in stride(from: 0, to: 360, by: 15) {
+                            let a = (Double(tick) - heading - 90) * Double.pi / 180
+                            let long = tick % 45 == 0
+                            var path = Path()
+                            path.move(to: CGPoint(x: c.x + cos(a) * r * (long ? 0.86 : 0.92),
+                                                  y: c.y + sin(a) * r * (long ? 0.86 : 0.92)))
+                            path.addLine(to: CGPoint(x: c.x + cos(a) * r * 0.98,
+                                                     y: c.y + sin(a) * r * 0.98))
+                            ctx.stroke(path, with: .color(.red), lineWidth: long ? 2 : 1)
+                        }
+                        for i in 0..<9 where feixingAngles[i] >= 0 {
+                            let a = (feixingAngles[i] - heading - 90) * Double.pi / 180
+                            let star = grid[i]
+                            let dirPos = CGPoint(x: c.x + cos(a) * r * 0.76, y: c.y + sin(a) * r * 0.76)
+                            ctx.draw(Text(feixingDirections[i]).font(.system(size: 12, weight: .bold))
+                                        .foregroundColor(.black), at: dirPos)
+                            let starPos = CGPoint(x: c.x + cos(a) * r * 0.50, y: c.y + sin(a) * r * 0.50)
+                            ctx.draw(Text(star.title).font(.system(size: 15, weight: .bold))
+                                        .foregroundColor(star.good ? .red : .green), at: starPos)
+                            let numPos = CGPoint(x: c.x + cos(a) * r * 0.36, y: c.y + sin(a) * r * 0.36)
+                            ctx.draw(Text(star.starName).font(.system(size: 11))
+                                        .foregroundColor(.black), at: numPos)
+                        }
+                        // 中宫
+                        ctx.draw(Text("中宫").font(.system(size: 12, weight: .bold)).foregroundColor(.black),
+                                 at: CGPoint(x: c.x, y: c.y - 16))
+                        ctx.draw(Text(grid[4].title).font(.system(size: 16, weight: .bold))
+                                    .foregroundColor(grid[4].good ? .red : .green), at: c)
+                        ctx.draw(Text(grid[4].starName).font(.system(size: 11)).foregroundColor(.black),
+                                 at: CGPoint(x: c.x, y: c.y + 16))
+                    }
+                    .frame(width: size, height: size)
+                    // 顶部固定指针
+                    VStack {
+                        Text("▼").foregroundColor(.red).font(.title3.bold())
+                        Spacer()
+                    }.frame(width: size, height: size)
+                }
+                .frame(maxWidth: .infinity)
+                .contentShape(Rectangle())
+                .gesture(DragGesture().onChanged { value in
+                    let dx = value.location.x - geo.size.width / 2
+                    let dy = value.location.y - size / 2
+                    if dx * dx + dy * dy > 400 {
+                        useManual = true
+                        manualHeading = (atan2(dx, -dy) * 180 / Double.pi + 360).truncatingRemainder(dividingBy: 360)
+                    }
+                })
+            }.frame(height: 340)
+            let f = facingIndex
+            Text("你现在朝向：\(feixingDirections[f])（\(Int(heading.rounded()))度）· \(grid[f].starName)\(grid[f].title) · \(grid[f].good ? "吉位" : "凶位")")
+                .font(.headline).foregroundColor(grid[f].good ? .red : .green)
+            Text(grid[f].meaning).font(.subheadline).foregroundColor(.gray)
+            if useManual {
+                Button("恢复指南针自动转") { useManual = false; compass.start() }
+                    .foregroundColor(.yellow)
+            } else {
+                Text("也可以手指拖动圆盘手动转。").font(.footnote).foregroundColor(.gray)
+            }
+        }
+    }
+
+    var gridCard: some View {
+        Card {
+            Text("九宫格（上北下南）").font(.headline).foregroundColor(.yellow)
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
+                ForEach(0..<9, id: \.self) { i in
+                    VStack(spacing: 3) {
+                        Text(feixingDirections[i]).font(.footnote).foregroundColor(.gray)
+                        Text(grid[i].title).font(.headline)
+                            .foregroundColor(grid[i].good ? .red : .green)
+                        Text(grid[i].starName).font(.footnote).foregroundColor(.black)
+                        Text(grid[i].meaning).font(.caption2).foregroundColor(.gray)
+                            .multilineTextAlignment(.center)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 92)
+                    .padding(6)
+                    .background(Color(red: 0.98, green: 0.94, blue: 0.82))
+                    .cornerRadius(10)
+                    .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.red.opacity(0.5), lineWidth: 1))
+                }
+            }
+        }
+    }
+}
+
+// MARK: - 符箓大全与自动生成（真实出图）
+// 符样由程序按形制、门派、符种和种子当场画成黄纸符图，预览、保存、分享、
+// 历史缩略图用的是同一张图。符样为自创示意，不冒充任何法本原符，不声称法力；
+// 文献中符箓上千种且多有秘传失传，本目录只收能查到的常见符种，不声称收齐全部。
+
+struct FuluRecord: Codable, Identifiable {
+    var id: String = UUID().uuidString
+    var date: Date = Date()
+    var title: String
+    var detail: String
+    var imageBase64: String
+}
+
+struct FuluKind: Identifiable {
+    var id: String { name }
+    var name: String
+    var categories: [String]
+    var desc: String
+}
+
+// 十三细分类与符种（一种符可出现在多个相关分类）
+let fuluCategoryKinds: [(String, [String])] = [
+    ("平安护身", ["平安护身", "平安", "护身", "保命", "护宅", "护车", "夜行平安", "远行平安", "出行平安", "车行平安", "保命延寿", "家宅安宁", "防盗平安", "防火平安"]),
+    ("财运招财", ["招财进宝", "催财催贵", "招财", "进宝", "催财", "偏财", "正财", "聚财", "守财", "开业", "开业大吉", "旺铺", "催贵", "财源广进", "日进斗金", "生意兴隆"]),
+    ("姻缘桃花", ["和合姻缘", "桃花人缘", "和合", "桃花", "姻缘", "夫妻和睦", "斩烂桃花", "婚嫁大吉"]),
+    ("学业文昌", ["文昌学业", "考试及第", "文昌", "考试", "及第", "开智", "读书", "金榜题名", "连中三元"]),
+    ("事业贵人", ["事业升职", "贵人扶持", "催财催贵", "开业大吉", "升职", "贵人", "事业", "官运", "防小人", "化官非", "步步高升", "化煞防小人"]),
+    ("镇宅安宅", ["镇宅安宅", "家宅安宁", "五雷镇煞", "化煞防小人", "太岁", "镇宅", "安宅", "门神", "八卦镇宅", "泰山石敢当", "五雷镇宅", "乔迁平安", "动土平安", "安床"]),
+    ("健康治病", ["净秽", "退病祛病", "止痛", "安胎保胎", "保命延寿", "退病", "祛病", "安胎", "保胎", "延寿", "养生", "安神", "止惊", "长寿", "解梦安眠"]),
+    ("驱邪化煞", ["驱邪斩妖", "破煞解厄", "五雷镇煞", "化煞防小人", "净秽", "驱邪", "斩妖", "破煞", "化煞", "解厄", "退煞", "镇煞", "辟邪", "斩鬼", "五雷斩妖"]),
+    ("太岁解厄", ["太岁", "破煞解厄", "平安护身", "化太岁", "安太岁", "解太岁"]),
+    ("求子添丁", ["子孙昌盛", "安胎保胎", "和合姻缘", "求子", "添丁", "保子", "麒麟送子", "满月平安"]),
+    ("出行车行", ["出行平安", "车行平安", "平安护身", "出行", "车行", "行车平安", "水路平安", "远行平安", "护车"]),
+    ("科仪超度", ["召将", "上表", "超度往生", "超度", "往生", "祭祀", "请神", "送神", "安神位"]),
+    ("内炼修身", ["五脏通脉", "服气内炼", "保命延寿", "五脏", "通脉", "服气", "存思", "内炼", "修身", "清心"])
+]
+
+let fuluCategoryPurpose: [String: String] = [
+    "平安护身": "祈愿出入平安、护身避险",
+    "财运招财": "祈愿财源广进、生意兴隆",
+    "姻缘桃花": "祈愿姻缘和合、人缘桃花",
+    "学业文昌": "祈愿文昌开智、考试及第",
+    "事业贵人": "祈愿事业升职、贵人扶持",
+    "镇宅安宅": "祈愿镇宅安宅、家宅安宁",
+    "健康治病": "传统祈愿身体康健、安神止惊",
+    "驱邪化煞": "传统祈愿驱邪化煞、解厄退煞",
+    "太岁解厄": "传统祈愿化解太岁、平安解厄",
+    "求子添丁": "祈愿求子添丁、子孙昌盛",
+    "出行车行": "祈愿出行车行一路平安",
+    "科仪超度": "科仪召将上表、超度往生",
+    "内炼修身": "内炼五脏通脉、服气清心"
+]
+
+// 六大类总览入口，对应下面细分类
+let fuluBigCategories: [(String, [String])] = [
+    ("祈福", ["平安护身", "财运招财", "姻缘桃花", "学业文昌", "事业贵人", "求子添丁"]),
+    ("镇宅", ["镇宅安宅", "太岁解厄", "出行车行"]),
+    ("治病", ["健康治病"]),
+    ("驱邪", ["驱邪化煞", "太岁解厄"]),
+    ("科仪", ["科仪超度"]),
+    ("内炼", ["内炼修身"])
+]
+
+let fuluKinds: [FuluKind] = {
+    var order: [String] = []
+    var cats: [String: [String]] = [:]
+    for (cat, names) in fuluCategoryKinds {
+        for n in names {
+            if cats[n] == nil { order.append(n); cats[n] = [] }
+            if !(cats[n]?.contains(cat) ?? false) { cats[n]?.append(cat) }
+        }
+    }
+    return order.map { name in
+        let cs = cats[name] ?? []
+        let purpose = cs.first.flatMap { fuluCategoryPurpose[$0] } ?? "祈愿平安顺遂"
+        var desc = "传统\(name)符，\(purpose)，供传统文化参考。"
+        if cs.contains("健康治病") {
+            desc += "不能替代看病吃药，身体不适请及时就医。"
+        }
+        return FuluKind(name: name, categories: cs, desc: desc)
+    }
+}()
+
+func fuluKindsInCategory(_ cat: String) -> [FuluKind] {
+    fuluKinds.filter { $0.categories.contains(cat) }
+}
+func fuluKindCountInBigCategory(_ big: String) -> Int {
+    guard let entry = fuluBigCategories.first(where: { $0.0 == big }) else { return 0 }
+    return fuluKinds.filter { k in k.categories.contains(where: { entry.1.contains($0) }) }.count
+}
+
+// 形制八体
+let fuluForms: [(String, String)] = [
+    ("天书云篆", "云气状天书，如度人经真文，符纹云气卷曲"),
+    ("神书雷篆", "雷部召将符，符纹雷纹锯齿带雷字"),
+    ("地书龙章", "镇地安宅，符纹龙形曲线"),
+    ("内书心符", "内炼存思，符纹圆圈内炼"),
+    ("外书灵符", "最常见，敕令加汉字主符"),
+    ("鬼书秘讳", "驱鬼专用，秘讳怪字纹"),
+    ("夏书古篆", "上古传承，篆体笔画"),
+    ("戎夷书", "异域民俗融合，异域纹样")
+]
+
+// 门派风格（印章字样与边框纹样各有区别）
+let fuluSchools: [(String, String, String)] = [
+    ("正一", "正一印", "天师符、三十六帅，朱红大印"),
+    ("灵宝", "灵宝印", "黄箓度亡，边框云纹"),
+    ("上清", "上清印", "大洞玉符，边框星点"),
+    ("雷法", "雷法印", "神霄清微，边框雷纹"),
+    ("闾山", "闾山印", "民间闾山派，边框锯齿"),
+    ("梅山", "梅山印", "民间梅山派，边框山形"),
+    ("辰州", "辰州印", "辰州符，边框水波")
+]
+
+// 种子随机：同一种子画同一张，换一张种子加一出新变体
+struct FuluRNG {
+    var state: UInt64
+    mutating func next() -> UInt64 {
+        state &+= 0x9E3779B97F4A7C15
+        var z = state
+        z = (z ^ (z >> 30)) &* 0xBF58476D1CE4E5B9
+        z = (z ^ (z >> 27)) &* 0x94D049BB133111EB
+        return z ^ (z >> 31)
+    }
+    mutating func double(_ lo: Double, _ hi: Double) -> Double {
+        lo + Double(next() % 10000) / 10000.0 * (hi - lo)
+    }
+    mutating func int(_ lo: Int, _ hi: Int) -> Int {
+        lo + Int(next() % UInt64(max(1, hi - lo + 1)))
+    }
+}
+
+func fuluDrawText(_ text: String, center: CGPoint, size: CGFloat, color: UIColor, bold: Bool = true) {
+    let font = bold ? UIFont.boldSystemFont(ofSize: size) : UIFont.systemFont(ofSize: size)
+    let attrs: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: color]
+    let s = NSAttributedString(string: text, attributes: attrs)
+    let sz = s.size()
+    s.draw(at: CGPoint(x: center.x - sz.width / 2, y: center.y - sz.height / 2))
+}
+
+func fuluDrawVertical(_ text: String, centerX: CGFloat, topY: CGFloat, size: CGFloat, color: UIColor, spacing: CGFloat = 1.15) {
+    var y = topY
+    for ch in text {
+        fuluDrawText(String(ch), center: CGPoint(x: centerX, y: y + size / 2), size: size, color: color)
+        y += size * spacing
+    }
+}
+
+// 真实出图：黄纸底、红黑墨，符头、敕令、主符纹、符胆、符脚、印章齐全。
+// 形制决定主纹样，门派决定印章与边框，符种决定主字，种子决定笔画变体。
+func renderFuluImage(kind: FuluKind, formIndex: Int, schoolIndex: Int,
+                     personName: String, wish: String, seed: Int,
+                     width: CGFloat = 640) -> UIImage {
+    let height = width * 1.5
+    let size = CGSize(width: width, height: height)
+    let seedText = "\(kind.name)|\(formIndex)|\(schoolIndex)|\(personName)|\(wish)|\(seed)"
+    var rng = FuluRNG(state: seedHash(seedText))
+    let ink = UIColor(red: 0.12, green: 0.08, blue: 0.06, alpha: 1)
+    let red = UIColor(red: 0.78, green: 0.10, blue: 0.08, alpha: 1)
+    let renderer = UIGraphicsImageRenderer(size: size)
+    return renderer.image { rctx in
+        let ctx = rctx.cgContext
+        let w = width, h = height
+        // 黄纸底
+        let paper = UIColor(red: 0.99, green: 0.87, blue: 0.45, alpha: 1)
+        paper.setFill()
+        ctx.fill(CGRect(origin: .zero, size: size))
+        // 纸纹噪点（种子决定，每张不同）
+        for _ in 0..<260 {
+            let x = CGFloat(rng.double(0, Double(w))), y = CGFloat(rng.double(0, Double(h)))
+            UIColor(red: 0.85, green: 0.65, blue: 0.25, alpha: 0.18).setFill()
+            ctx.fill(CGRect(x: x, y: y, width: 2, height: 2))
+        }
+        // 边框：门派纹样区别
+        red.setStroke()
+        ctx.setLineWidth(w * 0.008)
+        ctx.stroke(CGRect(x: w * 0.045, y: h * 0.03, width: w * 0.91, height: h * 0.94))
+        ctx.setLineWidth(w * 0.003)
+        ctx.stroke(CGRect(x: w * 0.065, y: h * 0.042, width: w * 0.87, height: h * 0.916))
+        let borderY = h * 0.042
+        switch schoolIndex {
+        case 1: // 灵宝云纹
+            for i in 0..<9 {
+                let cx = w * (0.13 + Double(i) * 0.093)
+                ctx.addArc(center: CGPoint(x: cx, y: borderY + w * 0.02), radius: w * 0.022,
+                           startAngle: 0, endAngle: CGFloat(Double.pi), clockwise: false)
+                ctx.strokePath()
+            }
+        case 2: // 上清星点
+            for i in 0..<13 {
+                let cx = w * (0.11 + Double(i) * 0.065)
+                red.setFill()
+                ctx.fillEllipse(in: CGRect(x: cx, y: borderY + w * 0.012, width: w * 0.012, height: w * 0.012))
+            }
+        case 3: // 雷法雷纹
+            ctx.setLineWidth(w * 0.005)
+            var x = w * 0.09
+            ctx.move(to: CGPoint(x: x, y: borderY + w * 0.03))
+            while x < w * 0.90 {
+                x += w * 0.03
+                ctx.addLine(to: CGPoint(x: x, y: borderY + w * 0.008))
+                x += w * 0.03
+                ctx.addLine(to: CGPoint(x: x, y: borderY + w * 0.03))
+            }
+            ctx.strokePath()
+        case 4: // 闾山锯齿
+            ctx.setLineWidth(w * 0.004)
+            var x = w * 0.09
+            while x < w * 0.88 {
+                ctx.move(to: CGPoint(x: x, y: borderY + w * 0.032))
+                ctx.addLine(to: CGPoint(x: x + w * 0.02, y: borderY + w * 0.008))
+                ctx.addLine(to: CGPoint(x: x + w * 0.04, y: borderY + w * 0.032))
+                ctx.strokePath()
+                x += w * 0.045
+            }
+        case 5: // 梅山山形
+            ctx.setLineWidth(w * 0.004)
+            for i in 0..<6 {
+                let cx = w * (0.15 + Double(i) * 0.14)
+                ctx.move(to: CGPoint(x: cx - w * 0.05, y: borderY + w * 0.034))
+                ctx.addLine(to: CGPoint(x: cx, y: borderY + w * 0.006))
+                ctx.addLine(to: CGPoint(x: cx + w * 0.05, y: borderY + w * 0.034))
+                ctx.strokePath()
+            }
+        case 6: // 辰州水波
+            ctx.setLineWidth(w * 0.004)
+            for i in 0..<8 {
+                let cx = w * (0.14 + Double(i) * 0.105)
+                ctx.addArc(center: CGPoint(x: cx, y: borderY + w * 0.02), radius: w * 0.028,
+                           startAngle: CGFloat(Double.pi), endAngle: 0, clockwise: false)
+                ctx.strokePath()
+            }
+        default: // 正一：双框加角纹
+            ctx.setLineWidth(w * 0.006)
+            for (cx, cy) in [(w * 0.09, h * 0.055), (w * 0.91, h * 0.055), (w * 0.09, h * 0.945), (w * 0.91, h * 0.945)] {
+                ctx.stroke(CGRect(x: cx - w * 0.02, y: cy - w * 0.02, width: w * 0.04, height: w * 0.04))
+            }
+        }
+
+        let cx = w / 2
+        // 符头：三点加弧
+        red.setFill()
+        for dx in [-0.09, 0.0, 0.09] {
+            ctx.fillEllipse(in: CGRect(x: cx + w * CGFloat(dx) - w * 0.016, y: h * 0.075,
+                                       width: w * 0.032, height: w * 0.032))
+        }
+        red.setStroke()
+        ctx.setLineWidth(w * 0.006)
+        ctx.addArc(center: CGPoint(x: cx, y: h * 0.115), radius: w * 0.13,
+                   startAngle: CGFloat(Double.pi * 0.08), endAngle: CGFloat(Double.pi * 0.92), clockwise: false)
+        ctx.strokePath()
+        // 敕令
+        fuluDrawText("敕令", center: CGPoint(x: cx, y: h * 0.165), size: w * 0.105, color: red)
+
+        // 主符纹区（形制决定纹样）
+        let motifTop = h * 0.215, motifBottom = h * 0.50
+        ink.setStroke()
+        switch formIndex {
+        case 0: // 天书云篆：云气卷曲螺旋
+            ctx.setLineWidth(w * 0.009)
+            for row in 0..<3 {
+                for col in 0..<3 {
+                    let cc = CGPoint(x: w * (0.30 + Double(col) * 0.20) + CGFloat(rng.double(-8, 8)),
+                                     y: motifTop + (motifBottom - motifTop) * CGFloat(0.18 + Double(row) * 0.32))
+                    var radius = w * 0.055
+                    var start = CGFloat(rng.double(0, 3))
+                    for _ in 0..<3 {
+                        ctx.addArc(center: cc, radius: radius, startAngle: start,
+                                   endAngle: start + CGFloat(Double.pi * 1.5), clockwise: false)
+                        ctx.strokePath()
+                        radius *= 0.62
+                        start += 1.1
+                    }
+                }
+            }
+            fuluDrawText("云", center: CGPoint(x: cx, y: (motifTop + motifBottom) / 2), size: w * 0.09, color: red)
+        case 1: // 神书雷篆：雷纹锯齿加雷字
+            ctx.setLineWidth(w * 0.010)
+            for row in 0..<4 {
+                var x = w * 0.24
+                let y0 = motifTop + (motifBottom - motifTop) * CGFloat(0.12 + Double(row) * 0.24)
+                ctx.move(to: CGPoint(x: x, y: y0))
+                while x < w * 0.74 {
+                    x += w * CGFloat(rng.double(0.05, 0.09))
+                    ctx.addLine(to: CGPoint(x: x, y: y0 + w * 0.035))
+                    x += w * CGFloat(rng.double(0.05, 0.09))
+                    ctx.addLine(to: CGPoint(x: x, y: y0))
+                }
+                ctx.strokePath()
+            }
+            fuluDrawText("雷", center: CGPoint(x: cx, y: (motifTop + motifBottom) / 2), size: w * 0.13, color: red)
+        case 2: // 地书龙章：龙形曲线
+            ctx.setLineWidth(w * 0.011)
+            ctx.move(to: CGPoint(x: w * 0.22, y: motifBottom - h * 0.02))
+            var px = w * 0.22
+            var up = true
+            while px < w * 0.72 {
+                let nx = px + w * 0.13
+                let cy = up ? motifTop + h * 0.03 : motifBottom - h * 0.05
+                ctx.addQuadCurve(to: CGPoint(x: nx, y: (motifTop + motifBottom) / 2),
+                                 control: CGPoint(x: (px + nx) / 2, y: cy))
+                px = nx
+                up.toggle()
+            }
+            ctx.strokePath()
+            red.setFill()
+            ctx.fillEllipse(in: CGRect(x: w * 0.74, y: (motifTop + motifBottom) / 2 - w * 0.045,
+                                       width: w * 0.09, height: w * 0.09))
+            fuluDrawText("龙", center: CGPoint(x: cx, y: motifTop + h * 0.035), size: w * 0.09, color: red)
+        case 3: // 内书心符：圆圈内炼纹
+            ctx.setLineWidth(w * 0.008)
+            let cc = CGPoint(x: cx, y: (motifTop + motifBottom) / 2)
+            for r in [0.20, 0.155, 0.11] {
+                ctx.strokeEllipse(in: CGRect(x: cc.x - w * CGFloat(r), y: cc.y - w * CGFloat(r),
+                                             width: w * CGFloat(r) * 2, height: w * CGFloat(r) * 2))
+            }
+            for i in 0..<8 {
+                let a = Double(i) * Double.pi / 4 + rng.double(-0.1, 0.1)
+                red.setFill()
+                ctx.fillEllipse(in: CGRect(x: cc.x + CGFloat(cos(a)) * w * 0.177 - w * 0.011,
+                                           y: cc.y + CGFloat(sin(a)) * w * 0.177 - w * 0.011,
+                                           width: w * 0.022, height: w * 0.022))
+            }
+            fuluDrawText("心", center: cc, size: w * 0.12, color: red)
+        case 5: // 鬼书秘讳：秘讳怪字纹（随机角笔画组合）
+            ctx.setLineWidth(w * 0.009)
+            for row in 0..<3 {
+                for col in 0..<3 {
+                    let ox = w * (0.26 + Double(col) * 0.19), oy = motifTop + (motifBottom - motifTop) * CGFloat(0.08 + Double(row) * 0.32)
+                    let cell = w * 0.13
+                    for _ in 0..<5 {
+                        let x1 = ox + CGFloat(rng.double(0, Double(cell))), y1 = oy + CGFloat(rng.double(0, Double(cell * 0.8)))
+                        ctx.move(to: CGPoint(x: x1, y: y1))
+                        ctx.addLine(to: CGPoint(x: ox + CGFloat(rng.double(0, Double(cell))),
+                                                y: oy + CGFloat(rng.double(0, Double(cell * 0.8)))))
+                        ctx.strokePath()
+                    }
+                    red.setFill()
+                    ctx.fillEllipse(in: CGRect(x: ox + cell * 0.42, y: oy + cell * 0.30,
+                                               width: w * 0.018, height: w * 0.018))
+                }
+            }
+            fuluDrawText("讳", center: CGPoint(x: cx, y: motifBottom + h * 0.005), size: w * 0.07, color: red)
+        case 6: // 夏书古篆：篆体粗笔画
+            ctx.setLineWidth(w * 0.016)
+            for col in 0..<4 {
+                let x = w * (0.28 + Double(col) * 0.145)
+                ctx.move(to: CGPoint(x: x, y: motifTop + h * 0.02))
+                ctx.addLine(to: CGPoint(x: x, y: motifBottom - h * 0.02))
+                ctx.strokePath()
+                for row in 0..<3 {
+                    let y = motifTop + (motifBottom - motifTop) * CGFloat(0.22 + Double(row) * 0.28)
+                    ctx.move(to: CGPoint(x: x - w * 0.045, y: y))
+                    ctx.addLine(to: CGPoint(x: x + w * 0.045, y: y))
+                    ctx.strokePath()
+                }
+                ctx.addArc(center: CGPoint(x: x, y: motifTop + h * 0.045), radius: w * 0.032,
+                           startAngle: 0, endAngle: CGFloat(Double.pi * 2), clockwise: false)
+                ctx.strokePath()
+            }
+            fuluDrawText("篆", center: CGPoint(x: cx, y: motifBottom + h * 0.005), size: w * 0.07, color: red)
+        case 7: // 戎夷书：异域菱形三角纹样
+            ctx.setLineWidth(w * 0.008)
+            for row in 0..<3 {
+                for col in 0..<4 {
+                    let cc = CGPoint(x: w * (0.25 + Double(col) * 0.165),
+                                     y: motifTop + (motifBottom - motifTop) * CGFloat(0.18 + Double(row) * 0.32))
+                    let r = w * 0.055
+                    ctx.move(to: CGPoint(x: cc.x, y: cc.y - r))
+                    ctx.addLine(to: CGPoint(x: cc.x + r, y: cc.y))
+                    ctx.addLine(to: CGPoint(x: cc.x, y: cc.y + r))
+                    ctx.addLine(to: CGPoint(x: cc.x - r, y: cc.y))
+                    ctx.closePath()
+                    ctx.strokePath()
+                    red.setFill()
+                    ctx.fillEllipse(in: CGRect(x: cc.x - w * 0.01, y: cc.y - w * 0.01,
+                                               width: w * 0.02, height: w * 0.02))
+                }
+            }
+            fuluDrawText("夷", center: CGPoint(x: cx, y: motifBottom + h * 0.005), size: w * 0.07, color: red)
+        default: // 外书灵符：竖笔画格加汉字主符
+            ctx.setLineWidth(w * 0.008)
+            for col in 0..<5 {
+                let x = w * (0.26 + Double(col) * 0.12)
+                ctx.move(to: CGPoint(x: x, y: motifTop + h * 0.015))
+                ctx.addLine(to: CGPoint(x: x + CGFloat(rng.double(-6, 6)), y: motifBottom - h * 0.03))
+                ctx.strokePath()
+            }
+            for row in 0..<3 {
+                let y = motifTop + (motifBottom - motifTop) * CGFloat(0.28 + Double(row) * 0.26)
+                ctx.move(to: CGPoint(x: w * 0.22, y: y))
+                ctx.addLine(to: CGPoint(x: w * 0.78, y: y + CGFloat(rng.double(-5, 5))))
+                ctx.strokePath()
+            }
+        }
+
+        // 主字（符种用途字，竖排居中）
+        let mainChars = Array(kind.name)
+        let mainSize = mainChars.count <= 2 ? w * 0.17 : (mainChars.count <= 4 ? w * 0.135 : w * 0.105)
+        fuluDrawVertical(kind.name, centerX: cx, topY: h * 0.525, size: mainSize, color: ink, spacing: 1.08)
+
+        // 符胆：圆圈加星点加首字
+        let danY = h * 0.525 + mainSize * 1.08 * CGFloat(mainChars.count) + h * 0.045
+        red.setStroke()
+        ctx.setLineWidth(w * 0.007)
+        ctx.strokeEllipse(in: CGRect(x: cx - w * 0.085, y: danY - w * 0.085, width: w * 0.17, height: w * 0.17))
+        if let first = mainChars.first {
+            fuluDrawText(String(first), center: CGPoint(x: cx, y: danY), size: w * 0.085, color: red)
+        }
+        for i in 0..<5 {
+            let a = Double(i) * Double.pi * 2 / 5 - Double.pi / 2
+            red.setFill()
+            ctx.fillEllipse(in: CGRect(x: cx + CGFloat(cos(a)) * w * 0.115 - w * 0.009,
+                                       y: danY + CGFloat(sin(a)) * w * 0.115 - w * 0.009,
+                                       width: w * 0.018, height: w * 0.018))
+        }
+        // 符脚：三道斜笔
+        ink.setStroke()
+        ctx.setLineWidth(w * 0.010)
+        for dx in [-0.10, 0.0, 0.10] {
+            ctx.move(to: CGPoint(x: cx + w * CGFloat(dx) - w * 0.035, y: h * 0.885))
+            ctx.addLine(to: CGPoint(x: cx + w * CGFloat(dx) + w * 0.035, y: h * 0.925))
+            ctx.strokePath()
+        }
+        // 左侧竖排所求与姓名，右侧竖排符名与形制
+        let leftText = (personName.isEmpty ? "" : personName) + (wish.isEmpty ? "" : "求" + wish)
+        if !leftText.isEmpty {
+            fuluDrawVertical(String(leftText.prefix(10)), centerX: w * 0.125, topY: h * 0.24,
+                             size: w * 0.045, color: ink, spacing: 1.25)
+        }
+        fuluDrawVertical(kind.name + "符", centerX: w * 0.875, topY: h * 0.24,
+                         size: w * 0.045, color: red, spacing: 1.25)
+        fuluDrawVertical(fuluForms[formIndex].0, centerX: w * 0.875, topY: h * 0.24 + w * 0.045 * 1.25 * CGFloat(kind.name.count + 2),
+                         size: w * 0.038, color: ink, spacing: 1.25)
+        // 印章：门派印，右下红方印白字
+        let sealSize = w * 0.17
+        let sealRect = CGRect(x: w * 0.76, y: h * 0.845, width: sealSize, height: sealSize)
+        red.setFill()
+        ctx.fill(sealRect)
+        let sealText = fuluSchools[schoolIndex].1
+        fuluDrawVertical(sealText, centerX: sealRect.midX, topY: sealRect.minY + sealSize * 0.08,
+                         size: sealSize * 0.30, color: .white, spacing: 1.05)
+        // 底部小字
+        fuluDrawText("自创示意 · 传统文化参考", center: CGPoint(x: w * 0.34, y: h * 0.935),
+                     size: w * 0.032, color: ink, bold: false)
+    }
+}
+
+// MARK: - 符箓生成页（选分类、点符种、一键出图）
+
+struct ShareSheet: UIViewControllerRepresentable {
+    var items: [Any]
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: items, applicationActivities: nil)
+    }
+    func updateUIViewController(_ vc: UIActivityViewController, context: Context) {}
+}
+
+struct FuluView: View {
+    @EnvironmentObject var store: Store
+    @State var mode = 0 // 0选符生成 1符箓大全 2生成历史
+    @State var searchText = ""
+    @State var selectedBig: String? = nil
+    @State var selectedCategory: String = "平安护身"
+    @State var formIndex = 4 // 默认外书灵符
+    @State var schoolIndex = 0 // 默认正一
+    @State var personName = ""
+    @State var wish = ""
+    @State var seed = 1
+    @State var currentKind: FuluKind? = nil
+    @State var currentImage: UIImage? = nil
+    @State var statusText = ""
+    @State var showShare = false
+    @State var previewCache: [String: UIImage] = [:]
+
+    var searchResults: [FuluKind] {
+        let q = searchText.trimmingCharacters(in: .whitespaces)
+        if q.isEmpty { return [] }
+        return fuluKinds.filter { $0.name.contains(q) || $0.categories.contains(where: { $0.contains(q) }) }
+    }
+
+    var body: some View {
+        ScrollViewReader { proxy in
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                Picker("页面", selection: $mode) {
+                    Text("选符生成").tag(0)
+                    Text("符箓大全").tag(1)
+                    Text("生成历史").tag(2)
+                }.pickerStyle(.segmented)
+                if mode == 0 { generateSection(proxy: proxy) }
+                else if mode == 1 { catalogSection(proxy: proxy) }
+                else { historySection(proxy: proxy) }
+                Text("符样由软件程序自创绘制，是示意图，不冒充任何法本原符，不声称法力；文献中符箓上千种且多有秘传失传，本目录收录常见符种\(fuluKinds.count)种，不声称收齐全部。治病、安胎、保命类不能替代看病吃药，身体不适请及时就医。")
+                    .font(.footnote).foregroundColor(.gray)
+                Text(disclaimerText).font(.footnote).foregroundColor(.gray)
+            }.padding(16)
+        }
+        }
+        .navigationTitle("符箓生成")
+        .sheet(isPresented: $showShare) {
+            if let img = currentImage { ShareSheet(items: [img]) }
+        }
+    }
+
+    func previewImage(_ kind: FuluKind) -> UIImage {
+        let key = "\(kind.name)|\(formIndex)|\(schoolIndex)"
+        if let cached = previewCache[key] { return cached }
+        let img = renderFuluImage(kind: kind, formIndex: formIndex, schoolIndex: schoolIndex,
+                                  personName: "", wish: "", seed: 1, width: 220)
+        DispatchQueue.main.async { previewCache[key] = img }
+        return img
+    }
+
+    func generate(_ kind: FuluKind, newSeed: Bool, proxy: ScrollViewProxy) {
+        if newSeed { seed += 1 }
+        currentKind = kind
+        let img = renderFuluImage(kind: kind, formIndex: formIndex, schoolIndex: schoolIndex,
+                                  personName: personName, wish: wish, seed: seed, width: 640)
+        currentImage = img
+        statusText = "已画好「\(kind.name)符」，可以保存到相册或分享。"
+        // 历史存同一张图的缩小版，缩略图与大图一致
+        let thumb = renderFuluImage(kind: kind, formIndex: formIndex, schoolIndex: schoolIndex,
+                                    personName: personName, wish: wish, seed: seed, width: 320)
+        if let data = thumb.jpegData(compressionQuality: 0.82) {
+            store.addFuluHistory(FuluRecord(
+                title: "\(kind.name)符",
+                detail: "\(fuluForms[formIndex].0) · \(fuluSchools[schoolIndex].0) · \(chineseDate(Date()))",
+                imageBase64: data.base64EncodedString()))
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
+            withAnimation { proxy.scrollTo("fuluResult", anchor: .top) }
+        }
+    }
+
+    @ViewBuilder
+    func kindCell(_ kind: FuluKind, proxy: ScrollViewProxy) -> some View {
+        Button {
+            mode = 0
+            generate(kind, newSeed: false, proxy: proxy)
+        } label: {
+            VStack(spacing: 4) {
+                Image(uiImage: previewImage(kind))
+                    .resizable().scaledToFit()
+                    .frame(height: 108)
+                    .cornerRadius(6)
+                Text(kind.name).font(.subheadline.bold()).foregroundColor(.white)
+                    .multilineTextAlignment(.center)
+                if store.fuluFavorites.contains(kind.id) {
+                    Text("已收藏").font(.caption2).foregroundColor(.yellow)
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .padding(6)
+            .background(Color.white.opacity(0.08))
+            .cornerRadius(10)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(BigYellowButtonStyle())
+    }
+
+    @ViewBuilder
+    func kindGrid(_ kinds: [FuluKind], proxy: ScrollViewProxy) -> some View {
+        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
+            ForEach(kinds) { kind in kindCell(kind, proxy: proxy) }
+        }
+    }
+
+    @ViewBuilder
+    func generateSection(proxy: ScrollViewProxy) -> some View {
+        Card {
+            Text("第一步：选分类").font(.headline).foregroundColor(.yellow)
+            Text("六大类总览").font(.subheadline).foregroundColor(.gray)
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
+                ForEach(fuluBigCategories, id: \.0) { big in
+                    Button {
+                        selectedBig = big.0
+                        if let first = big.1.first { selectedCategory = first }
+                    } label: {
+                        VStack(spacing: 2) {
+                            Text(big.0 + "类").font(.headline)
+                            Text("\(fuluKindCountInBigCategory(big.0))种").font(.footnote)
+                        }
+                        .frame(maxWidth: .infinity).padding(.vertical, 10)
+                        .background(selectedBig == big.0 ? Color.yellow : Color.white.opacity(0.12))
+                        .foregroundColor(selectedBig == big.0 ? .black : .white)
+                        .cornerRadius(10).contentShape(Rectangle())
+                    }.buttonStyle(BigYellowButtonStyle())
+                }
+            }
+            Text("十三细分类（点哪类出哪类）").font(.subheadline).foregroundColor(.gray)
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
+                ForEach(fuluCategoryKinds, id: \.0) { entry in
+                    Button { selectedCategory = entry.0 } label: {
+                        VStack(spacing: 2) {
+                            Text(entry.0).font(.subheadline.bold())
+                            Text("\(fuluKindsInCategory(entry.0).count)种").font(.caption2)
+                        }
+                        .frame(maxWidth: .infinity).padding(.vertical, 9)
+                        .background(selectedCategory == entry.0 ? Color.yellow : Color.white.opacity(0.12))
+                        .foregroundColor(selectedCategory == entry.0 ? .black : .white)
+                        .cornerRadius(10).contentShape(Rectangle())
+                    }.buttonStyle(BigYellowButtonStyle())
+                }
+            }
+            TextField("搜索符名，例如：招财、太岁、文昌", text: $searchText)
+                .textFieldStyle(.roundedBorder)
+        }
+        if !searchResults.isEmpty {
+            Card {
+                Text("搜索到\(searchResults.count)种，点一种直接画").font(.headline).foregroundColor(.yellow)
+                kindGrid(searchResults, proxy: proxy)
+            }
+        }
+        if !store.fuluFavorites.isEmpty {
+            Card {
+                Text("我的收藏（点一种直接画）").font(.headline).foregroundColor(.yellow)
+                kindGrid(fuluKinds.filter { store.fuluFavorites.contains($0.id) }, proxy: proxy)
+            }
+        }
+        if !store.fuluHistory.isEmpty {
+            Card {
+                Text("最近生成（点图看大图）").font(.headline).foregroundColor(.yellow)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 10) {
+                        ForEach(store.fuluHistory.prefix(10)) { rec in
+                            Button { showHistory(rec, proxy: proxy) } label: {
+                                VStack(spacing: 4) {
+                                    if let img = decodeImage(rec.imageBase64) {
+                                        Image(uiImage: img).resizable().scaledToFit()
+                                            .frame(height: 96).cornerRadius(6)
+                                    }
+                                    Text(rec.title).font(.caption).foregroundColor(.white)
+                                }.contentShape(Rectangle())
+                            }.buttonStyle(BigYellowButtonStyle())
+                        }
+                    }
+                }
+            }
+        }
+        Card {
+            Text("第二步：点符种，直接画出大图").font(.headline).foregroundColor(.yellow)
+            Text("\(selectedCategory)类共\(fuluKindsInCategory(selectedCategory).count)种").font(.subheadline).foregroundColor(.gray)
+            kindGrid(fuluKindsInCategory(selectedCategory), proxy: proxy)
+        }
+        Card {
+            Text("可选加项（不填也能一键出图）").font(.headline).foregroundColor(.yellow)
+            Picker("形制", selection: $formIndex) {
+                ForEach(fuluForms.indices, id: \.self) { i in
+                    Text(fuluForms[i].0).tag(i)
+                }
+            }
+            Text(fuluForms[formIndex].1).font(.footnote).foregroundColor(.gray)
+            Picker("门派风格", selection: $schoolIndex) {
+                ForEach(fuluSchools.indices, id: \.self) { i in
+                    Text(fuluSchools[i].0).tag(i)
+                }
+            }
+            Text(fuluSchools[schoolIndex].2).font(.footnote).foregroundColor(.gray)
+            TextField("姓名（可选，写到符上）", text: $personName).textFieldStyle(.roundedBorder)
+            TextField("所求事项（可选，例如：生意兴隆）", text: $wish).textFieldStyle(.roundedBorder)
+            if let kind = currentKind {
+                BigYellowButton(title: "按上面选择重新画「\(kind.name)符」") {
+                    generate(kind, newSeed: false, proxy: proxy)
+                }
+            }
+        }
+        resultSection(proxy: proxy)
+    }
+
+    @ViewBuilder
+    func resultSection(proxy: ScrollViewProxy) -> some View {
+        if let img = currentImage, let kind = currentKind {
+            Card {
+                Text("\(kind.name)符").font(.title3.bold()).foregroundColor(.yellow)
+                    .id("fuluResult")
+                Text(kind.desc).font(.subheadline)
+                Text("\(fuluForms[formIndex].0) · \(fuluSchools[schoolIndex].0)风格 · 分类：\(kind.categories.joined(separator: "、"))")
+                    .font(.footnote).foregroundColor(.gray)
+                Image(uiImage: img).resizable().scaledToFit()
+                    .frame(maxWidth: .infinity)
+                    .cornerRadius(10)
+                BigYellowButton(title: "换一张") { generate(kind, newSeed: true, proxy: proxy) }
+                HStack(spacing: 10) {
+                    Button("保存到相册") { saveToPhotos(img) }
+                        .frame(maxWidth: .infinity).padding(.vertical, 12)
+                        .background(Color.white.opacity(0.15)).foregroundColor(.yellow)
+                        .cornerRadius(10).contentShape(Rectangle())
+                    Button("分享图片") { showShare = true }
+                        .frame(maxWidth: .infinity).padding(.vertical, 12)
+                        .background(Color.white.opacity(0.15)).foregroundColor(.yellow)
+                        .cornerRadius(10).contentShape(Rectangle())
+                    Button(store.fuluFavorites.contains(kind.id) ? "取消收藏" : "收藏此符") {
+                        store.toggleFuluFavorite(kind.id)
+                    }
+                    .frame(maxWidth: .infinity).padding(.vertical, 12)
+                    .background(Color.white.opacity(0.15)).foregroundColor(.yellow)
+                    .cornerRadius(10).contentShape(Rectangle())
+                }
+                if !statusText.isEmpty {
+                    Text(statusText).font(.subheadline).foregroundColor(.orange)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    func catalogSection(proxy: ScrollViewProxy) -> some View {
+        Card {
+            Text("符箓大全（共\(fuluKinds.count)种）").font(.headline).foregroundColor(.yellow)
+            Text("先选分类，再点符种直接画。六大类：\(fuluBigCategories.map { "\($0.0)类\(fuluKindCountInBigCategory($0.0))种" }.joined(separator: "、"))。")
+                .font(.subheadline)
+            TextField("搜索符名，例如：招财、太岁、文昌", text: $searchText)
+                .textFieldStyle(.roundedBorder)
+        }
+        if !searchResults.isEmpty {
+            Card {
+                Text("搜索到\(searchResults.count)种").font(.headline).foregroundColor(.yellow)
+                kindGrid(searchResults, proxy: proxy)
+            }
+        }
+        ForEach(fuluCategoryKinds, id: \.0) { entry in
+            Card {
+                Text("\(entry.0)（\(fuluKindsInCategory(entry.0).count)种）").font(.headline).foregroundColor(.yellow)
+                Text(fuluCategoryPurpose[entry.0] ?? "").font(.footnote).foregroundColor(.gray)
+                ForEach(fuluKindsInCategory(entry.0)) { kind in
+                    Button {
+                        mode = 0
+                        selectedCategory = entry.0
+                        generate(kind, newSeed: false, proxy: proxy)
+                    } label: {
+                        HStack(spacing: 10) {
+                            Image(uiImage: previewImage(kind)).resizable().scaledToFit()
+                                .frame(width: 44, height: 66).cornerRadius(4)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(kind.name + "符").font(.subheadline.bold()).foregroundColor(.white)
+                                Text(kind.desc).font(.footnote).foregroundColor(.gray)
+                            }
+                            Spacer()
+                            Text("画这张").font(.footnote).foregroundColor(.yellow)
+                        }.contentShape(Rectangle())
+                    }.buttonStyle(BigYellowButtonStyle())
+                }
+            }
+        }
+        Card {
+            Text("形制八体").font(.headline).foregroundColor(.yellow)
+            ForEach(fuluForms.indices, id: \.self) { i in
+                Button {
+                    formIndex = i
+                    mode = 0
+                    statusText = "已选形制「\(fuluForms[i].0)」，点符种就按这种形制画。"
+                } label: {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(fuluForms[i].0).font(.subheadline.bold()).foregroundColor(.white)
+                            Text(fuluForms[i].1).font(.footnote).foregroundColor(.gray)
+                        }
+                        Spacer()
+                        Text(formIndex == i ? "已选" : "选这种").font(.footnote).foregroundColor(.yellow)
+                    }.contentShape(Rectangle())
+                }.buttonStyle(BigYellowButtonStyle())
+            }
+        }
+        Card {
+            Text("门派传承").font(.headline).foregroundColor(.yellow)
+            ForEach(fuluSchools.indices, id: \.self) { i in
+                Button {
+                    schoolIndex = i
+                    mode = 0
+                    statusText = "已选门派风格「\(fuluSchools[i].0)」，点符种就按这种风格画。"
+                } label: {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(fuluSchools[i].0).font(.subheadline.bold()).foregroundColor(.white)
+                            Text(fuluSchools[i].2).font(.footnote).foregroundColor(.gray)
+                        }
+                        Spacer()
+                        Text(schoolIndex == i ? "已选" : "选这种").font(.footnote).foregroundColor(.yellow)
+                    }.contentShape(Rectangle())
+                }.buttonStyle(BigYellowButtonStyle())
+            }
+            Text("文献记载：《抱朴子》载大符数十种，《道法会元》收符千余，正一法箓有阶次，单派雷法符亦有百余种；很多秘传失传，本目录只收常见符种，不声称收齐全部。")
+                .font(.footnote).foregroundColor(.gray)
+        }
+        resultSection(proxy: proxy)
+    }
+
+    @ViewBuilder
+    func historySection(proxy: ScrollViewProxy) -> some View {
+        if store.fuluHistory.isEmpty {
+            Card { Text("还没有生成记录，去「选符生成」点一种符画一张。").font(.subheadline) }
+        } else {
+            Card {
+                Text("生成历史（点图看大图）").font(.headline).foregroundColor(.yellow)
+                ForEach(store.fuluHistory) { rec in
+                    HStack(spacing: 10) {
+                        Button { showHistory(rec, proxy: proxy) } label: {
+                            HStack(spacing: 10) {
+                                if let img = decodeImage(rec.imageBase64) {
+                                    Image(uiImage: img).resizable().scaledToFit()
+                                        .frame(width: 48, height: 72).cornerRadius(4)
+                                }
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(rec.title).font(.subheadline.bold()).foregroundColor(.white)
+                                    Text(rec.detail).font(.footnote).foregroundColor(.gray)
+                                }
+                                Spacer()
+                            }.contentShape(Rectangle())
+                        }.buttonStyle(BigYellowButtonStyle())
+                        Button("删除") {
+                            store.fuluHistory.removeAll(where: { $0.id == rec.id })
+                            store.save()
+                        }.foregroundColor(.red)
+                    }
+                }
+            }
+        }
+        resultSection(proxy: proxy)
+    }
+
+    func decodeImage(_ base64: String) -> UIImage? {
+        guard let data = Data(base64Encoded: base64) else { return nil }
+        return UIImage(data: data)
+    }
+
+    func showHistory(_ rec: FuluRecord, proxy: ScrollViewProxy) {
+        if let img = decodeImage(rec.imageBase64) {
+            currentImage = img
+            let name = rec.title.hasSuffix("符") ? String(rec.title.dropLast()) : rec.title
+            currentKind = fuluKinds.first(where: { $0.name == name })
+                ?? FuluKind(name: name, categories: [], desc: rec.detail)
+            statusText = "这是历史记录里的「\(rec.title)」，可以保存到相册或分享；点换一张会按当前选择重画。"
+            mode = 0
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
+                withAnimation { proxy.scrollTo("fuluResult", anchor: .top) }
+            }
+        }
+    }
+
+    func saveToPhotos(_ img: UIImage) {
+        PHPhotoLibrary.requestAuthorization(for: .addOnly) { status in
+            DispatchQueue.main.async {
+                if status == .authorized || status == .limited {
+                    PHPhotoLibrary.shared().performChanges({
+                        PHAssetChangeRequest.creationRequestForAsset(from: img)
+                    }) { success, _ in
+                        DispatchQueue.main.async {
+                            statusText = success ? "已保存到相册，打开相册就能看到这张符图。"
+                                : "保存失败，请再点一次保存到相册。"
+                        }
+                    }
+                } else {
+                    statusText = "相册权限没开，保存不了；请到系统设置里给淑楠算命打开相册权限，再点保存。"
+                }
+            }
+        }
     }
 }

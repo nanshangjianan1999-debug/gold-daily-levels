@@ -14,8 +14,8 @@ targets:
         INFOPLIST_KEY_CFBundleDisplayName: "淑楠算命"
         GENERATE_INFOPLIST_FILE: true
         TARGETED_DEVICE_FAMILY: "1"
-        MARKETING_VERSION: "1.4"
-        CURRENT_PROJECT_VERSION: "4"
+        MARKETING_VERSION: "1.5"
+        CURRENT_PROJECT_VERSION: "5"
     preBuildScripts:
       - name: MakeIcon
         script: |
@@ -32,6 +32,8 @@ targets:
         CFBundleDevelopmentRegion: "zh-Hans"
         CFBundleLocalizations: ["zh-Hans"]
         UILaunchScreen: {}
+        NSLocationWhenInUseUsageDescription: "淑楠算命要用手机指南针方向，让九宫飞星罗盘跟着手机转动显示朝向方位。"
+        NSPhotoLibraryAddUsageDescription: "淑楠算命要把你生成的符箓图片保存到相册。"
         CFBundleIcons:
           CFBundlePrimaryIcon:
             CFBundleIconFiles: [icon-120, icon-180, icon-1024]
