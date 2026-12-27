@@ -133,8 +133,8 @@ jobs:
           command: |
             set -e
             cd shunan-wifi-band-lock
-            grep -q 'CURRENT_PROJECT_VERSION: "6"' project.yml
-            grep -q 'MARKETING_VERSION: "1.6"' project.yml
+            grep -q 'CURRENT_PROJECT_VERSION: "7"' project.yml
+            grep -q 'MARKETING_VERSION: "1.7"' project.yml
             grep -q 'PRODUCT_BUNDLE_IDENTIFIER: com.li.wifibandlock' project.yml
             grep -q 'AT\*BAND?' Sources/App.swift
             grep -q '8090' Sources/App.swift
@@ -147,7 +147,7 @@ jobs:
             cd shunan-wifi-band-lock
             xcodegen generate
       - run:
-          name: Archive wifi band lock unsigned IPA (build 6)
+          name: Archive wifi band lock unsigned IPA (build 7)
           command: |
             set -e
             cd shunan-wifi-band-lock
@@ -165,9 +165,9 @@ jobs:
             cp -R build/ShunanWifiBandLock.xcarchive/Products/Applications/ShunanWifiBandLock.app Payload/
             test -f Payload/ShunanWifiBandLock.app/Info.plist
             /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' Payload/ShunanWifiBandLock.app/Info.plist | tee wifi-ipa-build-number.txt
-            grep -qx '6' wifi-ipa-build-number.txt
+            grep -qx '7' wifi-ipa-build-number.txt
             /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Payload/ShunanWifiBandLock.app/Info.plist | tee wifi-ipa-version.txt
-            grep -qx '1.6' wifi-ipa-version.txt
+            grep -qx '1.7' wifi-ipa-version.txt
             /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' Payload/ShunanWifiBandLock.app/Info.plist | tee wifi-ipa-bundle-id.txt
             grep -qx 'com.li.wifibandlock' wifi-ipa-bundle-id.txt
             zip -qry ShunanWifiBandLock-unsigned.ipa Payload

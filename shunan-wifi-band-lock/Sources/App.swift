@@ -2,7 +2,16 @@ import SwiftUI
 import Network
 import CryptoKit
 
-// 淑楠随身WiFi锁频 1.6 / 构建6
+// 淑楠随身WiFi锁频 1.7 / 构建7
+// 1.7：多路只读探测。1.6真机日志扒出callJSON定义：jsonName="json_"+名字，
+// url=xml_action.cgi?method=get&module=duster&file=json_<名字>+时间戳(无分隔符)。
+// 1.6试的file=engineering_info少了json_前缀所以全404/400。本版一次查多路：
+// ①正确地址file=json_engineering_info(带/不带时间戳)读工程信息全字段；
+// ②其余17个*_info动作同样json_前缀逐个只读(绝不调用device_restart/
+// device_restore_factory)；③base.js写侧扫描method=set的file清单+锁频关键词
+// (net_advace_set/wan_choose_net/app_fun_support_list只在JS里出现才只读GET)；
+// ④首页其他JS逐个扫写侧/锁频关键词。全只读不写入、不发set。
+// 1.6：engineering_info接口。1.5真机日志：全部xml无AT命令字段，但base.js里有
 // 1.6：engineering_info接口。1.5真机日志：全部xml无AT命令字段，但base.js里有
 // callJSON("engineering_info")返回json.lte.band/ECGI/ulEuArfcn，另有callJSON动作
 // device_restore_factory(危险，绝不调用)。本版扒callJSON定义+全部动作名清单，
@@ -777,6 +786,140 @@ final class Model: ObservableObject {
         }
     }
 
+
+    // MARK: 1.7 多路只读探测（json_正确地址 + 全部info + 写侧扫描）
+    func probeV17() async {
+        busy = true; defer { busy = false }
+        status = "正在1.7多路只读探测…"
+        let c = DusterClient(host: ip, user: adminUser, password: adminPass)
+        func masked(_ k: String, _ v: String) -> String {
+            ["imei","imsi","iccid","password","passwd","psk","serial","mac"]
+                .contains { k.lowercased().contains($0) } ? "***" : v
+        }
+        func dumpJSON(_ label: String, _ body: String, all: Bool) -> Bool {
+            let t = body.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard t.hasPrefix("{") || t.hasPrefix("["),
+                  let data = t.data(using: .utf8),
+                  let obj = try? JSONSerialization.jsonObject(with: data) else { return false }
+            let leaves = Self.jsonLeaves(obj)
+            let keys = ["band","earfcn","cell","rsrp","rsrq","sinr","mode","mcc","mnc",
+                        "tac","ecgi","freq","pci","lock","rat","lte","nr","channel"]
+            let show = all ? leaves : leaves.filter { leaf in
+                keys.contains { leaf.0.lowercased().contains($0) }
+            }
+            addLog("\(label) JSON字段\(leaves.count)个，显示\(show.count)个：")
+            for (k, v) in show.prefix(80) { addLog("  \(k)=\(masked(k, v))") }
+            return leaves.contains { $0.0.lowercased().contains("band") }
+        }
+        do {
+            let kind = try await c.login()
+            addLog("后台登录成功，类型\(kind)")
+            let ms = Int(Date().timeIntervalSince1970 * 1000)
+            // ① 正确地址：file=json_engineering_info（1.6少了json_前缀）
+            var engOK = false
+            for path in [
+                "/xml_action.cgi?method=get&module=duster&file=json_engineering_info",
+                "/xml_action.cgi?method=get&module=duster&file=json_engineering_info\(ms)",
+                "/xml_action.cgi?method=get&module=duster&file=json_engineering_info&\(ms)",
+            ] {
+                guard let (code, body) = try? await c.rawGetStatus(path) else {
+                    addLog("试 \(path)：请求失败"); continue
+                }
+                addLog("试 \(path)：HTTP\(code) \(body.count)字节 前缀\(Self.redact(String(body.trimmingCharacters(in: .whitespacesAndNewlines).prefix(160))))")
+                if code == 200 && dumpJSON("json_engineering_info", body, all: true) { engOK = true }
+                if engOK { break }
+            }
+            // ② 其余 *_info 动作逐个只读（不调用 restart / restore_factory）
+            let infos = ["account_management_info","custom_fw_info","device_management_info",
+                         "dhcp_info","firmware_info","homepage_info","login_info","mss_status",
+                         "mss_support_info","status_info","wan_apn_profile_info","wan_info",
+                         "wan_pdp_context_info","wlan_info","wlan_mac_filters_info",
+                         "wlan_security_info","wlan_wps_info"]
+            for a in infos {
+                let path = "/xml_action.cgi?method=get&module=duster&file=json_\(a)"
+                guard let (code, body) = try? await c.rawGetStatus(path) else {
+                    addLog("json_\(a)：请求失败"); continue
+                }
+                addLog("json_\(a)：HTTP\(code) \(body.count)字节")
+                if code == 200 { _ = dumpJSON("json_\(a)", body, all: false) }
+            }
+            // ③ base.js 写侧扫描：method=set 的 file 清单 + 锁频关键词
+            var jsAll = ""
+            if let js = try? await c.rawGet("/js/base.js"), js.count > 1000 {
+                jsAll = js
+                addLog("base.js \(js.count)字节，写侧扫描：")
+                var setFiles = Set<String>()
+                var start = js.startIndex; var shown = 0
+                while let r = js.range(of: "method=set", range: start..<js.endIndex) {
+                    let a = js.index(r.lowerBound, offsetBy: -80, limitedBy: js.startIndex) ?? js.startIndex
+                    let b = js.index(r.upperBound, offsetBy: 120, limitedBy: js.endIndex) ?? js.endIndex
+                    let ctxText = String(js[a..<b])
+                    if let re = try? NSRegularExpression(pattern: "file=([A-Za-z0-9_\\-]+)") {
+                        let ns = ctxText as NSString
+                        for m in re.matches(in: ctxText, range: NSRange(location: 0, length: ns.length)) {
+                            setFiles.insert(ns.substring(with: m.range(at: 1)))
+                        }
+                    }
+                    if shown < 12 {
+                        addLog("base.js[method=set] …\(ctxText.replacingOccurrences(of: "\n", with: " "))…")
+                        shown += 1
+                    }
+                    start = r.upperBound
+                }
+                addLog("base.js写侧file清单：\(setFiles.sorted().joined(separator: "、"))")
+                for kw in ["net_advace_set","wan_choose_net","app_fun_support_list",
+                           "engineering_set","band_lock","lock_band","lock_cell",
+                           "at_cmd","AT*BAND","callXML","super"] {
+                    addLog("base.js关键词 \(kw)：\(js.contains(kw) ? "有" : "无")")
+                }
+                // 同族高级网络文件：只在他自己JS里出现才只读GET
+                for f in ["net_advace_set","wan_choose_net","app_fun_support_list"] where js.contains(f) {
+                    let path = "/xml_action.cgi?method=get&module=duster&file=\(f)"
+                    if let (code, body) = try? await c.rawGetStatus(path) {
+                        addLog("只读GET \(f)：HTTP\(code) \(body.count)字节 前缀\(Self.redact(String(body.trimmingCharacters(in: .whitespacesAndNewlines).prefix(200))))")
+                        if code == 200 {
+                            _ = dumpJSON(f, body, all: true)
+                            if body.contains("<RGW>") {
+                                for (t, v) in Self.xmlLeaves(body).prefix(60) {
+                                    addLog("  \(f).\(t)=\(masked(t, v))")
+                                }
+                            }
+                        }
+                    }
+                }
+            } else {
+                addLog("base.js没读到，跳过写侧扫描")
+            }
+            // ④ 首页其他JS逐个扫写侧/锁频关键词
+            if let home = try? await c.rawGet("/") {
+                var srcs = Set<String>()
+                if let re = try? NSRegularExpression(pattern: "src=[\"']([^\"']+\\.js)[\"']") {
+                    let ns = home as NSString
+                    for m in re.matches(in: home, range: NSRange(location: 0, length: ns.length)) {
+                        srcs.insert(ns.substring(with: m.range(at: 1)))
+                    }
+                }
+                addLog("首页JS共\(srcs.count)个：\(srcs.sorted().joined(separator: "、"))")
+                for src in srcs.sorted().prefix(10) where !src.contains("base.js") {
+                    let path = src.hasPrefix("/") ? src : "/" + src
+                    guard let js = try? await c.rawGet(path), js.count > 100 else { continue }
+                    let hits = ["method=set","band_lock","lock_band","lock_cell","at_cmd",
+                                "AT*BAND","net_advace","wan_choose","engineering"]
+                        .filter { js.contains($0) }
+                    addLog("\(src) \(js.count)字节 命中：\(hits.isEmpty ? "无" : hits.joined(separator: "、"))")
+                    jsAll += js
+                }
+            }
+            status = engOK
+                ? "1.7探测完：json_engineering_info通了读回band，日志截图发我定版"
+                : "1.7探测完：日志截图发我，看写侧清单里有没有锁频入口"
+            addLog(status)
+        } catch {
+            status = error.localizedDescription
+            addLog(status)
+        }
+    }
+
     // 只在真找到空命令字段时，透传一条只读AT*BAND?查询
     func atPassthroughQuery() async {
         guard let (file, field) = atCmdField else {
@@ -955,7 +1098,7 @@ struct ContentView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     Text("淑楠随身WiFi锁频").font(.title2).bold()
-                    Text("版本1.6 构建6 · 连上随身WiFi就能锁，不用电脑")
+                    Text("版本1.7 构建7 · 连上随身WiFi就能锁，不用电脑")
                         .font(.footnote).foregroundColor(.secondary)
 
                     GroupBox(label: Text("连接")) {
@@ -1051,6 +1194,10 @@ struct ContentView: View {
                             .buttonStyle(.borderedProminent).disabled(m.busy)
                             Button("engineering_info接口探测（只读）") {
                                 Task { await m.probeEngineeringInfo() }
+                            }
+                            .buttonStyle(.borderedProminent).disabled(m.busy)
+                            Button("1.7多路只读探测（json_正确地址+写侧）") {
+                                Task { await m.probeV17() }
                             }
                             .buttonStyle(.borderedProminent).disabled(m.busy)
                             Button("透传查询频段 AT*BAND?") {
