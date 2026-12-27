@@ -11,8 +11,8 @@ import Photos
 // 自检：2000-01-01=戊午、2000-01-07=甲子、1985-03-12=庚戌；23时后按次日日柱。
 // 徐子平八字、九宫飞星、符箓法器、术数大全，专业排盘解析。
 
-let appVersion = "1.1"
-let appBuild = 2
+let appVersion = "1.2"
+let appBuild = 3
 let disclaimerText = "淑楠符箓法器 · 符箓 · 法器 · 术数罗盘"
 
 // 系统分享面板（符图分享用）
@@ -707,172 +707,9 @@ struct FortuneApp: App {
 // 首页模块真图：每卡对应器物场景，木纹铜边金光
 struct ModuleArt: View {
     var key: String
-    var body: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 10)
-                .fill(LinearGradient(colors: [Color(red: 0.30, green: 0.18, blue: 0.07),
-                                              Color(red: 0.16, green: 0.09, blue: 0.03)],
-                                     startPoint: .topLeading, endPoint: .bottomTrailing))
-            Canvas { ctx, size in
-                let w = size.width, h = size.height, cx = w / 2, cy = h / 2
-                let gold = Color(red: 0.96, green: 0.76, blue: 0.30)
-                let red = Color(red: 0.82, green: 0.14, blue: 0.07)
-                let cream = Color(red: 0.98, green: 0.90, blue: 0.68)
-                func line(_ pts: [CGPoint], _ c: Color, _ lw: CGFloat) {
-                    var p = Path(); p.move(to: pts[0])
-                    for q in pts.dropFirst() { p.addLine(to: q) }
-                    ctx.stroke(p, with: .color(c), lineWidth: lw)
-                }
-                func circ(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat, _ c: Color, fill: Bool = true) {
-                    let rect = CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2)
-                    if fill { ctx.fill(Path(ellipseIn: rect), with: .color(c)) }
-                    else { ctx.stroke(Path(ellipseIn: rect), with: .color(c), lineWidth: 2) }
-                }
-                func star(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat, _ c: Color) {
-                    line([CGPoint(x: x - r, y: y), CGPoint(x: x + r, y: y)], c, 1.6)
-                    line([CGPoint(x: x, y: y - r), CGPoint(x: x, y: y + r)], c, 1.6)
-                    circ(x, y, r * 0.32, c)
-                }
-                switch key {
-                case "bazi":
-                    ctx.fill(Path(roundedRect: CGRect(x: w*0.14, y: h*0.14, width: w*0.72, height: h*0.72), cornerRadius: 4), with: .color(cream))
-                    for i in 0..<5 { line([CGPoint(x: w*(0.14+0.18*CGFloat(i)), y: h*0.14), CGPoint(x: w*(0.14+0.18*CGFloat(i)), y: h*0.86)], red.opacity(0.7), 1.4) }
-                    line([CGPoint(x: w*0.14, y: h*0.38), CGPoint(x: w*0.86, y: h*0.38)], red.opacity(0.7), 1.4)
-                    line([CGPoint(x: w*0.14, y: h*0.62), CGPoint(x: w*0.86, y: h*0.62)], red.opacity(0.7), 1.4)
-                    circ(cx, cy, w*0.10, red, fill: false)
-                case "daily":
-                    ctx.fill(Path(roundedRect: CGRect(x: w*0.10, y: h*0.12, width: w*0.80, height: h*0.76), cornerRadius: 8), with: .color(Color(red: 0.08, green: 0.10, blue: 0.28)))
-                    circ(w*0.70, h*0.32, w*0.13, gold); circ(w*0.76, h*0.28, w*0.11, Color(red: 0.08, green: 0.10, blue: 0.28))
-                    for (x, y) in [(0.24,0.28),(0.38,0.20),(0.30,0.48),(0.55,0.55),(0.72,0.62)] { star(w*CGFloat(x), h*CGFloat(y), 5, gold) }
-                    line([CGPoint(x: w*0.18, y: h*0.78), CGPoint(x: w*0.38, y: h*0.64), CGPoint(x: w*0.56, y: h*0.72), CGPoint(x: w*0.82, y: h*0.50)], gold, 3)
-                case "huangli":
-                    ctx.fill(Path(roundedRect: CGRect(x: w*0.18, y: h*0.14, width: w*0.64, height: h*0.74), cornerRadius: 5), with: .color(cream))
-                    ctx.fill(Path(CGRect(x: w*0.18, y: h*0.14, width: w*0.64, height: h*0.20)), with: .color(red))
-                    circ(w*0.30, h*0.14, 4, gold); circ(w*0.70, h*0.14, 4, gold)
-                    for i in 0..<3 { line([CGPoint(x: w*0.28, y: h*(0.52+0.13*CGFloat(i))), CGPoint(x: w*0.72, y: h*(0.52+0.13*CGFloat(i)))], Color(red: 0.35, green: 0.22, blue: 0.10), 2.4) }
-                case "feixing":
-                    circ(cx, cy, w*0.40, Color(red: 0.88, green: 0.66, blue: 0.30))
-                    circ(cx, cy, w*0.40, Color(red: 0.40, green: 0.24, blue: 0.06), fill: false)
-                    circ(cx, cy, w*0.28, Color(red: 0.40, green: 0.24, blue: 0.06), fill: false)
-                    circ(cx, cy, w*0.15, cream)
-                    var p = Path(); p.move(to: CGPoint(x: cx, y: cy - w*0.14)); p.addLine(to: CGPoint(x: cx - 5, y: cy)); p.addLine(to: CGPoint(x: cx + 5, y: cy)); p.closeSubpath()
-                    ctx.fill(p, with: .color(red))
-                    for k in 0..<8 {
-                        let a = Double(k) * Double.pi / 4
-                        circ(cx + cos(a)*w*0.34, cy + sin(a)*w*0.34, 2.4, Color(red: 0.30, green: 0.18, blue: 0.05))
-                    }
-                case "fulu":
-                    ctx.fill(Path(CGRect(x: w*0.32, y: h*0.08, width: w*0.36, height: h*0.84)), with: .color(Color(red: 0.98, green: 0.82, blue: 0.38)))
-                    ctx.stroke(Path(CGRect(x: w*0.36, y: h*0.12, width: w*0.28, height: h*0.76)), with: .color(red), lineWidth: 1.6)
-                    line([CGPoint(x: cx-9, y: h*0.24), CGPoint(x: cx+9, y: h*0.24), CGPoint(x: cx, y: h*0.36), CGPoint(x: cx-8, y: h*0.50), CGPoint(x: cx+8, y: h*0.50), CGPoint(x: cx, y: h*0.66)], red, 3)
-                    ctx.fill(Path(CGRect(x: w*0.56, y: h*0.72, width: w*0.14, height: w*0.14)), with: .color(red))
-                case "shushu":
-                    for i in 0..<3 {
-                        let y = h * (0.62 - 0.17 * CGFloat(i))
-                        ctx.fill(Path(roundedRect: CGRect(x: w*(0.18+0.05*CGFloat(i)), y: y, width: w*0.62, height: h*0.15), cornerRadius: 3),
-                                 with: .color([Color(red: 0.45, green: 0.16, blue: 0.10), Color(red: 0.16, green: 0.28, blue: 0.42), Color(red: 0.20, green: 0.36, blue: 0.22)][i]))
-                        line([CGPoint(x: w*(0.30+0.05*CGFloat(i)), y: y), CGPoint(x: w*(0.30+0.05*CGFloat(i)), y: y + h*0.15)], cream, 2)
-                    }
-                    for r in 0..<3 { line([CGPoint(x: w*0.68, y: h*(0.16+0.09*CGFloat(r))), CGPoint(x: w*0.86, y: h*(0.16+0.09*CGFloat(r)))], gold, 3) }
-                case "faqi":
-                    line([CGPoint(x: w*0.26, y: h*0.82), CGPoint(x: w*0.66, y: h*0.24)], gold, 5)
-                    line([CGPoint(x: w*0.66, y: h*0.24), CGPoint(x: w*0.76, y: h*0.14), CGPoint(x: w*0.70, y: h*0.30)], cream, 3)
-                    line([CGPoint(x: w*0.22, y: h*0.74), CGPoint(x: w*0.34, y: h*0.86)], red, 4)
-                    circ(w*0.70, h*0.68, w*0.16, Color(red: 0.85, green: 0.62, blue: 0.20))
-                    circ(w*0.70, h*0.68, w*0.09, Color(red: 0.55, green: 0.36, blue: 0.10), fill: false)
-                    circ(w*0.70, h*0.68, 3, red)
-                case "sign":
-                    for i in 0..<7 {
-                        let x = w * (0.30 + 0.065 * CGFloat(i))
-                        line([CGPoint(x: x, y: h*0.52), CGPoint(x: x + CGFloat(i-3)*2.2, y: h*0.14)], cream, 4)
-                        circ(x + CGFloat(i-3)*2.2, h*0.14, 3, red)
-                    }
-                    var p = Path()
-                    p.move(to: CGPoint(x: w*0.24, y: h*0.48)); p.addLine(to: CGPoint(x: w*0.76, y: h*0.48))
-                    p.addLine(to: CGPoint(x: w*0.70, y: h*0.88)); p.addLine(to: CGPoint(x: w*0.30, y: h*0.88)); p.closeSubpath()
-                    ctx.fill(p, with: .color(Color(red: 0.52, green: 0.30, blue: 0.10)))
-                    line([CGPoint(x: w*0.24, y: h*0.48), CGPoint(x: w*0.76, y: h*0.48)], gold, 4)
-                    circ(cx, h*0.68, w*0.10, gold, fill: false)
-                case "tarot":
-                    for (dx, ang, c) in [(-0.16, -14.0, Color(red: 0.16, green: 0.14, blue: 0.42)), (0.0, 0.0, Color(red: 0.42, green: 0.12, blue: 0.30)), (0.16, 14.0, Color(red: 0.10, green: 0.30, blue: 0.34))] {
-                        var t = ctx
-                        t.translateBy(x: cx + w*CGFloat(dx), y: cy)
-                        t.rotate(by: .degrees(ang))
-                        t.fill(Path(roundedRect: CGRect(x: -w*0.17, y: -h*0.36, width: w*0.34, height: h*0.72), cornerRadius: 5), with: .color(c))
-                        t.stroke(Path(roundedRect: CGRect(x: -w*0.17, y: -h*0.36, width: w*0.34, height: h*0.72), cornerRadius: 5), with: .color(gold), lineWidth: 1.8)
-                    }
-                    circ(cx, cy - h*0.08, w*0.11, gold)
-                    for k in 0..<8 {
-                        let a = Double(k) * Double.pi / 4
-                        line([CGPoint(x: cx + cos(a)*w*0.14, y: cy - h*0.08 + sin(a)*w*0.14),
-                              CGPoint(x: cx + cos(a)*w*0.19, y: cy - h*0.08 + sin(a)*w*0.19)], gold, 2.2)
-                    }
-                case "astro":
-                    circ(cx, cy, w*0.40, Color(red: 0.10, green: 0.12, blue: 0.34))
-                    circ(cx, cy, w*0.40, gold, fill: false); circ(cx, cy, w*0.26, gold.opacity(0.7), fill: false)
-                    for k in 0..<12 {
-                        let a = Double(k) * Double.pi / 6
-                        star(cx + cos(a)*w*0.33, cy + sin(a)*w*0.33, 4, gold)
-                    }
-                    circ(cx, cy, w*0.10, gold)
-                case "name":
-                    ctx.fill(Path(roundedRect: CGRect(x: w*0.20, y: h*0.12, width: w*0.52, height: h*0.76), cornerRadius: 4), with: .color(cream))
-                    ctx.stroke(Path(CGRect(x: w*0.28, y: h*0.22, width: w*0.36, height: h*0.36)), with: .color(red.opacity(0.75)), lineWidth: 1.6)
-                    line([CGPoint(x: w*0.28, y: h*0.40), CGPoint(x: w*0.64, y: h*0.40)], red.opacity(0.5), 1.2)
-                    line([CGPoint(x: w*0.46, y: h*0.22), CGPoint(x: w*0.46, y: h*0.58)], red.opacity(0.5), 1.2)
-                    line([CGPoint(x: w*0.82, y: h*0.16), CGPoint(x: w*0.62, y: h*0.62)], Color(red: 0.25, green: 0.14, blue: 0.06), 6)
-                    var p = Path(); p.move(to: CGPoint(x: w*0.62, y: h*0.62)); p.addLine(to: CGPoint(x: w*0.56, y: h*0.78)); p.addLine(to: CGPoint(x: w*0.70, y: h*0.68)); p.closeSubpath()
-                    ctx.fill(p, with: .color(Color(red: 0.12, green: 0.08, blue: 0.05)))
-                default:
-                    circ(w*0.36, cy, w*0.17, red, fill: false); circ(w*0.64, cy, w*0.17, gold, fill: false)
-                    var p = Path()
-                    p.move(to: CGPoint(x: w*0.20, y: h*0.78))
-                    p.addCurve(to: CGPoint(x: w*0.80, y: h*0.78), control1: CGPoint(x: w*0.38, y: h*0.52), control2: CGPoint(x: w*0.62, y: h*0.52))
-                    ctx.stroke(p, with: .color(red), lineWidth: 3)
-                    circ(cx, h*0.30, 6, red)
-                }
-            }
-            Text(moduleArtGlyph(key))
-                .font(.system(size: key == "bazi" || key == "huangli" || key == "name" ? 15 : 13, weight: .bold))
-                .foregroundColor(moduleArtGlyphColor(key))
-                .offset(y: moduleArtGlyphOffset(key))
-        }
-        .overlay(RoundedRectangle(cornerRadius: 10)
-            .stroke(LinearGradient(colors: [Color(red: 0.96, green: 0.76, blue: 0.30),
-                                            Color(red: 0.58, green: 0.38, blue: 0.12)],
-                                   startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1.8))
-        .shadow(color: Color(red: 0.95, green: 0.72, blue: 0.20).opacity(0.45), radius: 5)
-    }
-}
-func moduleArtGlyph(_ key: String) -> String {
-    switch key {
-    case "bazi": return "年 月 日 时"
-    case "huangli": return "宜"
-    case "fulu": return "敕"
-    case "shushu": return "卦"
-    case "sign": return "签"
-    case "name": return "名"
-    case "match": return "缘"
-    default: return ""
-    }
-}
-func moduleArtGlyphColor(_ key: String) -> Color {
-    key == "fulu" || key == "huangli" ? Color(red: 0.82, green: 0.14, blue: 0.07)
-        : (key == "sign" ? Color(red: 0.98, green: 0.84, blue: 0.42) : Color(red: 0.35, green: 0.20, blue: 0.07))
-}
-func moduleArtGlyphOffset(_ key: String) -> CGFloat {
-    switch key {
-    case "bazi": return -24
-    case "huangli": return 8
-    case "fulu": return -18
-    case "shushu": return -26
-    case "sign": return 16
-    case "name": return -8
-    default: return 0
-    }
+    var body: some View { RealArt(name: moduleArtName(key)) }
 }
 
-// 签筒图：竹筒加签条
 struct SignArt: View {
     var body: some View { ModuleArt(key: "sign") }
 }
