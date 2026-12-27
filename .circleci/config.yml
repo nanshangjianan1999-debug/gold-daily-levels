@@ -1,5 +1,6 @@
 # 黄金每日点位 iOS 未签名 IPA（CircleCI 免费额度，m4pro.medium）
 # 主源中转 > Pages 兜底 > raw 兜底；构建号硬校验，升构建号必须同步改 project.yml 与本文件。
+# 第二个 job spot-trade-unsigned-ipa 构建 spot-gold-silver-trade/ 子目录现货金银交易 IPA（构建1，com.li.spottrading，中转 trade.json），与每日点位 job 各自校验、同时跑。
 version: 2.1
 jobs:
   ios-unsigned-ipa:
@@ -58,10 +59,77 @@ jobs:
           path: ipa-bundle-id.txt
       - store_artifacts:
           path: ipa-sha256.txt
+  spot-trade-unsigned-ipa:
+    macos:
+      xcode: 27.2.0
+    resource_class: m4pro.medium
+    steps:
+      - checkout
+      - run:
+          name: Verify spot trade bundle id, build number and trade relay URL
+          command: |
+            set -e
+            cd spot-gold-silver-trade
+            grep -q 'CURRENT_PROJECT_VERSION: "1"' project.yml
+            grep -q 'PRODUCT_BUNDLE_IDENTIFIER: com.li.spottrading' project.yml
+            grep -q 'INFOPLIST_KEY_CFBundleDisplayName: "现货金银交易"' project.yml
+            grep -q 'let tradeURLString = "https://gold-levels.shunan.workers.dev/trade.json"' Sources/App.swift
+            grep -q 'autoRefreshSeconds: UInt64 = 15' Sources/App.swift
+            grep -q '"principal"' Sources/App.swift
+            grep -q '"todayPnl"' Sources/App.swift
+            grep -q '"dailyTarget"' Sources/App.swift
+            ! grep -Eiq 'api[_-]?key|secret|password|bearer |authorization' Sources/App.swift project.yml
+      - run:
+          name: Install XcodeGen (spot trade)
+          command: brew install xcodegen
+      - run:
+          name: Generate spot trade project
+          command: |
+            cd spot-gold-silver-trade
+            xcodegen generate
+      - run:
+          name: Archive spot trade unsigned IPA (build 1)
+          command: |
+            set -e
+            cd spot-gold-silver-trade
+            xcodebuild archive \
+              -project SpotGoldSilverTrade.xcodeproj \
+              -scheme SpotGoldSilverTrade \
+              -configuration Release \
+              -sdk iphoneos \
+              -archivePath build/SpotGoldSilverTrade.xcarchive \
+              CODE_SIGNING_ALLOWED=NO \
+              CODE_SIGNING_REQUIRED=NO \
+              SWIFT_COMPILATION_MODE=singlefile SWIFT_WHOLE_MODULE_OPTIMIZATION=NO SWIFT_OPTIMIZATION_LEVEL=-Osize DEBUG_INFORMATION_FORMAT=dwarf
+            rm -rf Payload SpotGoldSilverTrade-unsigned.ipa
+            mkdir -p Payload
+            cp -R build/SpotGoldSilverTrade.xcarchive/Products/Applications/SpotGoldSilverTrade.app Payload/
+            test -f Payload/SpotGoldSilverTrade.app/Info.plist
+            /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' Payload/SpotGoldSilverTrade.app/Info.plist | tee spot-ipa-build-number.txt
+            grep -qx '1' spot-ipa-build-number.txt
+            /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' Payload/SpotGoldSilverTrade.app/Info.plist | tee spot-ipa-bundle-id.txt
+            grep -qx 'com.li.spottrading' spot-ipa-bundle-id.txt
+            zip -qry SpotGoldSilverTrade-unsigned.ipa Payload
+            unzip -l SpotGoldSilverTrade-unsigned.ipa > spot-ipa-list.txt
+            grep -q 'Payload/SpotGoldSilverTrade.app/Info.plist' spot-ipa-list.txt
+            ls -lh SpotGoldSilverTrade-unsigned.ipa
+            shasum -a 256 SpotGoldSilverTrade-unsigned.ipa | tee spot-ipa-sha256.txt
+      - store_artifacts:
+          path: spot-gold-silver-trade/SpotGoldSilverTrade-unsigned.ipa
+      - store_artifacts:
+          path: spot-gold-silver-trade/spot-ipa-build-number.txt
+      - store_artifacts:
+          path: spot-gold-silver-trade/spot-ipa-bundle-id.txt
+      - store_artifacts:
+          path: spot-gold-silver-trade/spot-ipa-sha256.txt
 workflows:
   build-ipa:
     jobs:
       - ios-unsigned-ipa:
+          filters:
+            branches:
+              only: main
+      - spot-trade-unsigned-ipa:
           filters:
             branches:
               only: main
