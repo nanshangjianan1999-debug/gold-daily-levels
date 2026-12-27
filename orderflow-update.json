@@ -1,23 +1,23 @@
 {
-  "version": 159,
-  "versionCode": 159,
-  "versionName": "1.159",
-  "marketingVersion": "1.159",
-  "apkVersionName": "1.159",
-  "exeVersion": "1.159",
-  "build": 159,
-  "buildNumber": 159,
-  "notes": "真159：版本号1.159构建159，更新自动弹出不用手动检测，装完不再重复推送",
-  "releaseNotes": "真158：版本号1.158构建158，全部客户端更新自动弹出不用手动检测，装完不再重复推送",
+  "version": 160,
+  "versionCode": 160,
+  "versionName": "1.160",
+  "marketingVersion": "1.160",
+  "apkVersionName": "1.160",
+  "exeVersion": "1.160",
+  "build": 160,
+  "buildNumber": 160,
+  "notes": "真160测试：版本号1.160构建160，全部客户端更新自动弹出不用手动检测，装完不再重复推送",
+  "releaseNotes": "真160测试：版本号1.160构建160，全部客户端更新自动弹出不用手动检测，装完不再重复推送",
   "downloads": {
-    "ipa": "https://muse.ai/files/1526880180507078/1647986616586617/aeyo56uula0ga1hugewj4p0v/FabuOrderFlow-unsigned.ipa",
-    "apk": "https://muse.ai/files/1526880180507078/4678639409075036/6y6wot7m6qf0s7f7pxg6tec1/fabu-orderflow.apk",
-    "exe": "https://muse.ai/files/1526880180507078/2721714701581538/0rbhdo8zdj3e2ve3a1r8y9hf/_____.exe"
+    "ipa": "https://muse.ai/files/1526880180507078/1701513225106681/4xcsgbhw6w0kfajv2htgj9fc/FabuOrderFlow-unsigned.ipa",
+    "apk": "https://muse.ai/files/1526880180507078/1511690306991061/6l3vtlfyzeo6t3xxyyh7k2yo/fabu-orderflow.apk",
+    "exe": "https://muse.ai/files/1526880180507078/1183948761297712/vgm58u6o40e8r6l0u8yrocjh/_____.exe"
   },
-  "ipaUrl": "https://muse.ai/files/1526880180507078/1513719346759392/962i9mv4b9az2zovt4vwlb8o/FabuOrderFlow-unsigned.ipa",
-  "apkUrl": "https://muse.ai/files/1526880180507078/1740605557689230/dg0dl3ocs7i0n1mtsm7wf6ng/fabu-orderflow.apk",
-  "exeUrl": "https://muse.ai/files/1526880180507078/2284501805463226/wmrjjen8684u34ekzv8iinwr/_____.exe",
+  "ipaUrl": "https://muse.ai/files/1526880180507078/1701513225106681/4xcsgbhw6w0kfajv2htgj9fc/FabuOrderFlow-unsigned.ipa",
+  "apkUrl": "https://muse.ai/files/1526880180507078/1511690306991061/6l3vtlfyzeo6t3xxyyh7k2yo/fabu-orderflow.apk",
+  "exeUrl": "https://muse.ai/files/1526880180507078/1183948761297712/vgm58u6o40e8r6l0u8yrocjh/_____.exe",
   "downloadPending": false,
-  "updatedAt": "2026-12-27T08:06:00Z",
-  "generatedAt": "2026-12-27T08:06:00Z"
+  "updatedAt": "2026-12-27T08:12:08Z",
+  "generatedAt": "2026-12-27T08:12:08Z"
 }
