@@ -1,15 +1,15 @@
 import SwiftUI
 import Foundation
 
-// 淑楠算命 1.2 / 构建2
+// 淑楠算命 1.3 / 构建3（全部中文：界面文案与系统控件都中文显示）
 // 全套离线命理参考：生辰八字、每日运势、黄历、抽签、塔罗、星座、姓名、合盘。
 // 算法口径：年柱以立春（约2月4日）为界、月柱以节气近似日期为界（非精确天文节气时刻，
 // 界日前后出生可能差一柱，界面已明示）；日柱以2000-01-01戊午日为锚点按天数推算，
 // 自检：2000-01-01=戊午、2000-01-07=甲子、1985-03-12=庚戌；23时后按次日日柱。
 // 传统命理参考娱乐，不保证准确，不做医疗/投资/赌博确定性承诺。
 
-let appVersion = "1.2"
-let appBuild = 2
+let appVersion = "1.3"
+let appBuild = 3
 let disclaimerText = "传统命理参考娱乐，不保证准确，重要决定请理性判断；健康、投资、赌博等事项请咨询专业人士，不要只靠本软件。"
 
 // MARK: - 基础数据
@@ -188,6 +188,19 @@ func dateKey(_ d: Date) -> String {
     let c = Calendar(identifier: .gregorian).dateComponents([.year, .month, .day], from: d)
     return "\(c.year ?? 0)-\(c.month ?? 0)-\(c.day ?? 0)"
 }
+// 界面日期一律中文显示，不用英文式年月日写法
+func chineseDate(_ d: Date) -> String {
+    let c = Calendar(identifier: .gregorian).dateComponents([.year, .month, .day], from: d)
+    return "\(c.year ?? 0)年\(c.month ?? 0)月\(c.day ?? 0)日"
+}
+// 旧历史记录里存的是数字日期，显示时转成中文日期
+func displayHistoryDetail(_ detail: String) -> String {
+    let parts = detail.split(separator: " ", maxSplits: 1)
+    guard parts.count == 2 else { return detail }
+    let nums = parts[0].split(separator: "-")
+    guard nums.count == 3, nums.allSatisfy({ Int($0) != nil }) else { return detail }
+    return "\(nums[0])年\(nums[1])月\(nums[2])日 \(parts[1])"
+}
 func ymd(_ d: Date) -> (Int, Int, Int) {
     let c = Calendar(identifier: .gregorian).dateComponents([.year, .month, .day], from: d)
     return (c.year ?? 2000, c.month ?? 1, c.day ?? 1)
@@ -360,6 +373,7 @@ struct FortuneApp: App {
                 .environmentObject(store)
                 .environmentObject(updater)
                 .preferredColorScheme(.dark)
+                .environment(\.locale, Locale(identifier: "zh-Hans"))
         }
     }
 }
@@ -465,14 +479,16 @@ struct ProfileListView: View {
                         Text("\(ymd(p.birth).0)年").foregroundColor(.gray)
                     }
                 }
-            }
-            .onDelete { idx in
-                for i in idx { store.profiles.remove(at: i) }
-                if store.profiles.isEmpty { store.profiles = [Profile(name: "本人")] }
-                if !store.profiles.contains(where: { $0.id == store.selectedID }) {
-                    store.selectedID = store.profiles[0].id
+                .swipeActions(edge: .trailing) {
+                    Button(role: .destructive) {
+                        store.profiles.removeAll(where: { $0.id == p.id })
+                        if store.profiles.isEmpty { store.profiles = [Profile(name: "本人")] }
+                        if !store.profiles.contains(where: { $0.id == store.selectedID }) {
+                            store.selectedID = store.profiles[0].id
+                        }
+                        store.save()
+                    } label: { Text("删除") }
                 }
-                store.save()
             }
             Button("新增档案") {
                 let p = Profile(name: "新档案")
@@ -501,6 +517,7 @@ struct ProfileEditView: View {
                         }.pickerStyle(.segmented)
                         DatePicker("出生日期时间（公历）", selection: $store.profiles[i].birth,
                                    displayedComponents: [.date, .hourAndMinute])
+                            .environment(\.locale, Locale(identifier: "zh-Hans"))
                         Toggle("知道出生时辰", isOn: $store.profiles[i].hourKnown)
                         TextField("出生地（可选）", text: $store.profiles[i].place)
                     }
@@ -755,7 +772,7 @@ struct SignView: View {
                         ForEach(store.signHistory.prefix(10)) { h in
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(h.title).font(.subheadline.bold())
-                                Text(h.detail).font(.footnote).foregroundColor(.gray)
+                                Text(displayHistoryDetail(h.detail)).font(.footnote).foregroundColor(.gray)
                             }
                         }
                     }
@@ -772,7 +789,7 @@ struct SignView: View {
         let q = question.isEmpty ? category : question
         store.addSignHistory(HistoryItem(
             title: "第\(idx + 1)签 \(stick.level) · \(q)",
-            detail: "\(dateKey(Date())) \(stick.poem) — \(stick.meaning)"))
+            detail: "\(chineseDate(Date()))，\(stick.poem)。\(stick.meaning)"))
     }
     func categoryAdvice(_ c: String, level: String) -> String {
         let good = level.hasPrefix("上")
@@ -912,7 +929,7 @@ struct TarotView: View {
                         ForEach(store.tarotHistory.prefix(10)) { h in
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(h.title).font(.subheadline.bold())
-                                Text(h.detail).font(.footnote).foregroundColor(.gray)
+                                Text(displayHistoryDetail(h.detail)).font(.footnote).foregroundColor(.gray)
                             }
                         }
                     }
@@ -928,19 +945,19 @@ struct TarotView: View {
         drawn = positions.map { pos in
             DrawnCard(card: deck.removeFirst(), reversed: Bool.random(), position: pos)
         }
-        let summary = drawn.map { "\($0.position):\($0.card.name)\($0.reversed ? "逆" : "正")" }.joined(separator: " ")
+        let summary = drawn.map { "\($0.position)：\($0.card.name)（\($0.reversed ? "逆位" : "正位")）" }.joined(separator: "；")
         store.addTarotHistory(HistoryItem(title: spread == 1 ? "单张牌" : "三张牌阵",
-                                          detail: "\(dateKey(Date())) \(summary)"))
+                                          detail: "\(chineseDate(Date()))，\(summary)"))
     }
 }
 
 // MARK: - 星座运势
 
 let astroSigns: [(String, String, String)] = [
-    ("白羊座", "3.21–4.19", "火"), ("金牛座", "4.20–5.20", "土"), ("双子座", "5.21–6.21", "风"),
-    ("巨蟹座", "6.22–7.22", "水"), ("狮子座", "7.23–8.22", "火"), ("处女座", "8.23–9.22", "土"),
-    ("天秤座", "9.23–10.23", "风"), ("天蝎座", "10.24–11.22", "水"), ("射手座", "11.23–12.21", "火"),
-    ("摩羯座", "12.22–1.19", "土"), ("水瓶座", "1.20–2.18", "风"), ("双鱼座", "2.19–3.20", "水")
+    ("白羊座", "3月21日到4月19日", "火"), ("金牛座", "4月20日到5月20日", "土"), ("双子座", "5月21日到6月21日", "风"),
+    ("巨蟹座", "6月22日到7月22日", "水"), ("狮子座", "7月23日到8月22日", "火"), ("处女座", "8月23日到9月22日", "土"),
+    ("天秤座", "9月23日到10月23日", "风"), ("天蝎座", "10月24日到11月22日", "水"), ("射手座", "11月23日到12月21日", "火"),
+    ("摩羯座", "12月22日到1月19日", "土"), ("水瓶座", "1月20日到2月18日", "风"), ("双鱼座", "2月19日到3月20日", "水")
 ]
 
 struct AstroView: View {
@@ -1094,7 +1111,9 @@ struct MatchView: View {
                 Card {
                     Text("两人出生日期").font(.headline).foregroundColor(.yellow)
                     DatePicker("甲方", selection: $dateA, displayedComponents: .date)
+                        .environment(\.locale, Locale(identifier: "zh-Hans"))
                     DatePicker("乙方", selection: $dateB, displayedComponents: .date)
+                        .environment(\.locale, Locale(identifier: "zh-Hans"))
                     Button("合盘") { calc() }
                         .font(.headline).frame(maxWidth: .infinity).padding(10)
                         .background(Color.yellow).foregroundColor(.black).cornerRadius(10)
