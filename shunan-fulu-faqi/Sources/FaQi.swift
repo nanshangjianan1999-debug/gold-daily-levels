@@ -421,12 +421,12 @@ struct FaQiArt: View {
             let cream = Color(red: 0.99, green: 0.93, blue: 0.76)
             func line(_ a: CGPoint, _ b: CGPoint, _ color: Color, _ lw: CGFloat) {
                 var p = Path(); p.move(to: a); p.addLine(to: b)
-                ctx.stroke(p, with: .color(color), lineWidth: lw, style: StrokeStyle(lineCap: .round))
+                ctx.stroke(p, with: .color(color), style: StrokeStyle(lineWidth: lw, lineCap: .round))
             }
             func curve(_ pts: [CGPoint], _ color: Color, _ lw: CGFloat) {
                 var p = Path()
                 for (i, pt) in pts.enumerated() { if i == 0 { p.move(to: pt) } else { p.addLine(to: pt) } }
-                ctx.stroke(p, with: .color(color), lineWidth: lw, style: StrokeStyle(lineCap: .round, lineJoin: .round))
+                ctx.stroke(p, with: .color(color), style: StrokeStyle(lineWidth: lw, lineCap: .round, lineJoin: .round))
             }
             func fillPath(_ pts: [CGPoint], _ color: Color) {
                 var p = Path()
