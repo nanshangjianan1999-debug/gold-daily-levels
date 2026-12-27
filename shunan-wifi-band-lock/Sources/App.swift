@@ -1,7 +1,12 @@
 import SwiftUI
 import Network
+import CryptoKit
 
-// 淑楠随身WiFi锁频 1.3 / 构建3
+// 淑楠随身WiFi锁频 1.4 / 构建4
+// 1.4：xml_action接口锁频。1.3探测确认这台是Marvell duster后台：
+// /login.cgi Digest登录(realm Highwmg) + /xml_action.cgi?method=get/set&module=duster&file=wan/status1。
+// 登录后读status1当前频段与wan全部字段；只写wan里设备自己报出的频段字段
+// (逗号频段表/逐频段开关)，格式不明绝不乱写，字段全记日志截图定版。
 // 1.3：后台接口工厂探测（全只读GET，不写入）：扒后台首页与JS找
 // goform/cgi/api/工厂/调试接口路径，试隐藏页，扫常用端口找AT/ADB通道。
 // 工厂模式本身是AT指令AT*PROD=1，没有AT通道进不去，先找后台接口。
@@ -150,11 +155,112 @@ final class ATSession {
     }
 }
 
+
+// MARK: - Marvell duster xml_action 接口
+final class DusterClient {
+    let host: String; let user: String; let password: String
+    private var realm = "Highwmg"; private var nonce = ""; private var qop = "auth"
+    private var nc = 0
+    init(host: String, user: String, password: String) {
+        self.host = host; self.user = user; self.password = password
+    }
+    static func md5(_ s: String) -> String {
+        Insecure.MD5.hash(data: Data(s.utf8)).map { String(format: "%02x", $0) }.joined()
+    }
+    private func cnonce() -> String {
+        String(Self.md5("\(Int.random(in: 0...100000))\(Int(Date().timeIntervalSince1970 * 1000))").prefix(16))
+    }
+    private func authHeader(_ method: String) -> String {
+        nc += 1
+        let ncs = String(format: "%08X", nc)
+        let cn = cnonce()
+        let ha1 = Self.md5("\(user):\(realm):\(password)")
+        let ha2 = Self.md5("\(method):/cgi/xml_action.cgi")
+        let resp = Self.md5("\(ha1):\(nonce):\(ncs):\(cn):\(qop):\(ha2)")
+        return "Digest username=\"\(user)\", realm=\"\(realm)\", nonce=\"\(nonce)\", uri=\"/cgi/xml_action.cgi\", response=\"\(resp)\", qop=\(qop), nc=\(ncs), cnonce=\"\(cn)\""
+    }
+    private func http(_ path: String, method: String = "GET", body: String? = nil,
+                      auth: Bool = false) async throws -> (Int, [String: String], String) {
+        guard let url = URL(string: "http://\(host)\(path)") else {
+            throw ATError.failed("地址不对")
+        }
+        var req = URLRequest(url: url); req.timeoutInterval = 8
+        req.httpMethod = method
+        req.setValue("http://\(host)/", forHTTPHeaderField: "Referer")
+        if auth { req.setValue(authHeader(method), forHTTPHeaderField: "Authorization") }
+        if let body {
+            req.httpBody = body.data(using: .utf8)
+            req.setValue("application/xml", forHTTPHeaderField: "Content-Type")
+        }
+        let (data, resp) = try await URLSession.shared.data(for: req)
+        let http = resp as? HTTPURLResponse
+        var headers: [String: String] = [:]
+        for (k, v) in http?.allHeaderFields ?? [:] {
+            headers[String(describing: k).lowercased()] = String(describing: v)
+        }
+        return (http?.statusCode ?? 0, headers,
+                String(data: data.prefix(524288), encoding: .utf8) ?? "")
+    }
+    func login() async throws -> String {
+        let (_, headers, _) = try await http("/login.cgi")
+        let wa = headers["www-authenticate"] ?? ""
+        guard wa.contains("Digest") else {
+            throw ATError.failed("后台没给Digest登录挑战，返回头：\(wa.isEmpty ? "无" : wa)")
+        }
+        for part in wa.replacingOccurrences(of: "Digest ", with: "").split(separator: ",") {
+            let kv = part.split(separator: "=", maxSplits: 1)
+            guard kv.count == 2 else { continue }
+            let k = kv[0].trimmingCharacters(in: .whitespaces)
+            let v = kv[1].trimmingCharacters(in: CharacterSet(charactersIn: " \""))
+            if k == "realm" { realm = v }
+            if k == "nonce" { nonce = v }
+            if k == "qop" { qop = v }
+        }
+        guard !nonce.isEmpty else { throw ATError.failed("登录挑战里没nonce") }
+        let cn = cnonce()
+        let ha1 = Self.md5("\(user):\(realm):\(password)")
+        let ha2 = Self.md5("GET:/cgi/protected.cgi")
+        let resp = Self.md5("\(ha1):\(nonce):00000001:\(cn):\(qop):\(ha2)")
+        let q = "/login.cgi?Action=Digest&username=\(user)&realm=\(realm)&nonce=\(nonce)&response=\(resp)&qop=\(qop)&cnonce=\(cn)&temp=marvell&client=APP"
+        let (_, _, body) = try await http(q, auth: true)
+        guard body.contains("200 OK") else {
+            throw ATError.failed("后台登录被拒：账号密码不对？后台返回：\(body.trimmingCharacters(in: .whitespacesAndNewlines).prefix(120))")
+        }
+        return body.lowercased().contains("super") ? "super" : "normal"
+    }
+    func get(_ file: String) async throws -> String {
+        let (_, _, body) = try await http(
+            "/xml_action.cgi?method=get&module=duster&file=\(file)", auth: true)
+        if body.contains("UNAUTHORIZED") {
+            throw ATError.failed("读\(file)未授权，登录可能被后台踢了，再点一次")
+        }
+        return body
+    }
+    func set(_ file: String, _ xml: String) async throws -> String {
+        let body = "<?xml version=\"1.0\" encoding=\"US-ASCII\"?> " + xml
+        let (_, _, resp) = try await http(
+            "/xml_action.cgi?method=set&module=duster&file=\(file)",
+            method: "POST", body: body, auth: true)
+        if resp.contains("UNAUTHORIZED") {
+            throw ATError.failed("写\(file)未授权，登录可能被后台踢了，再点一次")
+        }
+        return resp
+    }
+    func rawGet(_ path: String) async throws -> String {
+        let (_, _, body) = try await http(path, auth: true)
+        return body
+    }
+}
+
 @MainActor
 final class Model: ObservableObject {
     @AppStorage("gatewayIP") var ip: String = "192.168.0.1"
     @AppStorage("atPort") var portText: String = "8090"
     @AppStorage("originalBand") var originalBand: String = ""
+    @AppStorage("adminUser") var adminUser: String = "admin"
+    @AppStorage("adminPass") var adminPass: String = "admin"
+    @Published var xmlBandFields: [(String, String)] = []
+    @Published var xmlReady = false
     @Published var busy = false
     @Published var status = "先连上随身WiFi，再点查询"
     @Published var currentParams: [Int] = []
@@ -372,6 +478,157 @@ final class Model: ObservableObject {
         addLog(status)
     }
 
+
+    // MARK: xml_action 接口锁频
+    static func xmlLeaves(_ xml: String) -> [(String, String)] {
+        guard let re = try? NSRegularExpression(
+            pattern: "<([A-Za-z0-9_\\-]+)>([^<>]*)</\\1>") else { return [] }
+        let ns = xml as NSString
+        return re.matches(in: xml, range: NSRange(location: 0, length: ns.length)).map {
+            (ns.substring(with: $0.range(at: 1)),
+             ns.substring(with: $0.range(at: 2)).trimmingCharacters(in: .whitespacesAndNewlines))
+        }
+    }
+    static func redact(_ xml: String) -> String {
+        var out = xml
+        for tag in ["IMEI", "IMSI", "ICCID", "imei", "imsi", "iccid",
+                    "password", "passwd", "wifi_key", "psk", "key"] {
+            if let re = try? NSRegularExpression(
+                pattern: "(<\(tag)>)[^<>]*(</\(tag)>)", options: .caseInsensitive) {
+                out = re.stringByReplacingMatches(
+                    in: out, range: NSRange(location: 0, length: (out as NSString).length),
+                    withTemplate: "$1***$2")
+            }
+        }
+        return out
+    }
+
+    func xmlQuery() async {
+        busy = true; defer { busy = false }
+        status = "正在登录后台读xml_action…"
+        let c = DusterClient(host: ip, user: adminUser, password: adminPass)
+        do {
+            let kind = try await c.login()
+            addLog("后台登录成功，类型\(kind)")
+            let st = try await c.get("status1")
+            let stLeaves = Self.xmlLeaves(st)
+            func pick(_ tag: String) -> String {
+                stLeaves.first { $0.0.lowercased() == tag }?.1 ?? ""
+            }
+            addLog("当前频段band=\(pick("band")) sys_mode=\(pick("sys_mode")) rsrp=\(pick("rsrp")) 运营商=\(pick("network_name"))")
+            let wan = try await c.get("wan")
+            let leaves = Self.xmlLeaves(wan)
+            addLog("wan字段共\(leaves.count)个")
+            let keys = ["band", "mode", "net", "lte", "rat", "freq", "lock", "cell"]
+            xmlBandFields = leaves.filter { leaf in
+                keys.contains { leaf.0.lowercased().contains($0) }
+            }
+            for (t, v) in xmlBandFields { addLog("wan字段 \(t)=\(v)") }
+            // 全字段记日志（脱敏、分段），截图发回定版
+            let safe = Self.redact(wan).replacingOccurrences(of: "\n", with: "")
+            var idx = safe.startIndex
+            var part = 1
+            while idx < safe.endIndex {
+                let end = safe.index(idx, offsetBy: 900, limitedBy: safe.endIndex) ?? safe.endIndex
+                addLog("wan原文\(part)：\(safe[idx..<end])")
+                idx = end; part += 1
+                if part > 8 { break }
+            }
+            // 登录后扒base.js里的file=与页面名，找网络设置入口
+            if let js = try? await c.rawGet("/js/base.js") {
+                var names = Set<String>()
+                if let re = try? NSRegularExpression(
+                    pattern: "file=([A-Za-z0-9_\\-]+)|([A-Za-z0-9_\\-]+\\.html)") {
+                    let ns = js as NSString
+                    for m in re.matches(in: js, range: NSRange(location: 0, length: ns.length)) {
+                        for g in 1...2 where m.range(at: g).location != NSNotFound {
+                            names.insert(ns.substring(with: m.range(at: g)))
+                        }
+                    }
+                }
+                let hits = names.filter { n in
+                    ["wan", "net", "band", "mode", "smart", "cell", "lte"]
+                        .contains { n.lowercased().contains($0) }
+                }.sorted()
+                addLog("base.js网络相关入口：\(hits.joined(separator: "、"))")
+            }
+            xmlReady = true
+            let writable = xmlWritableField()
+            if let w = writable {
+                status = "xml接口通了，找到可写频段字段\(w.0)=\(w.1)，下面选频段点xml锁频"
+            } else {
+                status = "xml接口通了，当前band=\(pick("band"))，但wan里没认出可写频段字段，日志截图发我定版"
+            }
+            addLog(status)
+        } catch {
+            status = error.localizedDescription
+            addLog(status)
+        }
+    }
+
+    // 只认两种明确格式：逗号频段表(如1,3,8) / 逐频段开关(band1=1)
+    func xmlWritableField() -> (String, String)? {
+        for (t, v) in xmlBandFields {
+            let low = t.lowercased()
+            guard low.contains("band") else { continue }
+            let parts = v.split(separator: ",").map {
+                $0.trimmingCharacters(in: .whitespaces)
+            }
+            if parts.count >= 2, parts.allSatisfy({ Int($0) != nil }) {
+                return (t, v)
+            }
+        }
+        return nil
+    }
+    func xmlPerBandFields() -> [(String, String)] {
+        xmlBandFields.filter { leaf in
+            let low = leaf.0.lowercased()
+            return low.contains("band") &&
+                allBands.contains { low.contains($0.name.lowercased()) } &&
+                (leaf.1 == "0" || leaf.1 == "1")
+        }
+    }
+
+    func xmlApply(selectedBands: Set<String>, label: String) async {
+        busy = true; defer { busy = false }
+        let c = DusterClient(host: ip, user: adminUser, password: adminPass)
+        do {
+            _ = try await c.login()
+            if let w = xmlWritableField() {
+                let nums = selectedBands.map { String($0.dropFirst()) }
+                    .sorted { (Int($0) ?? 0) < (Int($1) ?? 0) }
+                let xml = "<RGW><wan><\(w.0)>\(nums.joined(separator: ","))</\(w.0)></wan></RGW>"
+                addLog("xml写入 \(xml)")
+                let resp = try await c.set("wan", xml)
+                addLog("xml写入回应：\(Self.redact(resp).prefix(300))")
+            } else if !xmlPerBandFields().isEmpty {
+                var inner = ""
+                for (t, _) in xmlPerBandFields() {
+                    let on = allBands.contains {
+                        t.lowercased().contains($0.name.lowercased()) &&
+                        selectedBands.contains($0.name)
+                    }
+                    inner += "<\(t)>\(on ? 1 : 0)</\(t)>"
+                }
+                let xml = "<RGW><wan>\(inner)</wan></RGW>"
+                addLog("xml写入 \(xml)")
+                let resp = try await c.set("wan", xml)
+                addLog("xml写入回应：\(Self.redact(resp).prefix(300))")
+            } else {
+                status = "没认出可写频段字段，不乱写。先点xml查询，日志截图发我"
+                addLog(status); return
+            }
+            try? await Task.sleep(nanoseconds: 3_000_000_000)
+            let st = try await c.get("status1")
+            let band = Self.xmlLeaves(st).first { $0.0.lowercased() == "band" }?.1 ?? "?"
+            status = "\(label)已写入，复查当前band=\(band)。等1分钟测速，没生效截图日志"
+            addLog(status)
+        } catch {
+            status = error.localizedDescription
+            addLog(status)
+        }
+    }
+
     func apply(selectedBands: Set<String>, label: String) async {
         guard currentParams.count == 8 else {
             status = "先查询当前频段，查到才能锁"
@@ -454,7 +711,7 @@ struct ContentView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     Text("淑楠随身WiFi锁频").font(.title2).bold()
-                    Text("版本1.3 构建3 · 连上随身WiFi就能锁，不用电脑")
+                    Text("版本1.4 构建4 · 连上随身WiFi就能锁，不用电脑")
                         .font(.footnote).foregroundColor(.secondary)
 
                     GroupBox(label: Text("连接")) {
@@ -498,6 +755,44 @@ struct ContentView: View {
                             Button("后台接口工厂探测（只读）") { Task { await m.probeBackend() } }
                                 .buttonStyle(.borderedProminent).disabled(m.busy)
                             Text(m.status).font(.callout)
+                        }
+                    }
+
+
+                    GroupBox(label: Text("xml接口锁频（后台）")) {
+                        VStack(alignment: .leading, spacing: 10) {
+                            HStack {
+                                Text("后台账号")
+                                TextField("admin", text: $m.adminUser)
+                                    .textFieldStyle(.roundedBorder)
+                                    .autocapitalization(.none)
+                            }
+                            HStack {
+                                Text("后台密码")
+                                SecureField("后台密码", text: $m.adminPass)
+                                    .textFieldStyle(.roundedBorder)
+                            }
+                            Text("密码是随身WiFi后台登录密码（常在机身贴纸上，改过填改的）。先点xml查询读当前频段和wan字段，认出可写字段才能锁，认不出不乱写。")
+                                .font(.caption).foregroundColor(.secondary)
+                            HStack {
+                                Button("xml查询频段") { Task { await m.xmlQuery() } }
+                                    .buttonStyle(.borderedProminent).disabled(m.busy)
+                                Button("xml锁自选频段") {
+                                    let sel = m.selected
+                                    confirm = ("xml锁定 \(sel.sorted().joined(separator: "、"))？", {
+                                        Task { await m.xmlApply(selectedBands: sel, label: "xml锁频") }
+                                    })
+                                }
+                                .buttonStyle(.borderedProminent)
+                                .disabled(m.busy || !m.xmlReady || m.selected.isEmpty)
+                            }
+                            Button("xml只锁B3") {
+                                confirm = ("xml只锁B3？", {
+                                    Task { await m.xmlApply(selectedBands: ["B3"], label: "xml只锁B3") }
+                                })
+                            }
+                            .buttonStyle(.bordered)
+                            .disabled(m.busy || !m.xmlReady)
                         }
                     }
 
