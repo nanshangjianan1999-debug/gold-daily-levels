@@ -198,7 +198,7 @@ func parseSnapshot(_ root: [String: Any]) -> TradeSnapshot {
     if s.marketOpen == nil, let closed = boolVal(root, ["marketClosed", "isClosed", "closed"]) {
         s.marketOpen = !closed
     }
-    if s.nextOpen == nil { s.nextOpen = str(root, ["nextOpen", "nextTradingDay"]) }
+    if s.nextOpen == nil { s.nextOpen = str(root, ["nextOpen", "nextTradingDay", "nextOpenAt"]) }
     if s.marketOpen == nil { s.marketOpen = boolVal(account, ["marketOpen", "isMarketOpen", "isOpen", "trading"]) }
     if s.marketOpen == nil { s.marketOpen = boolVal(dailySummary, ["marketOpen", "isMarketOpen", "isOpen", "trading"]) }
     if s.marketText == nil { s.marketText = str(account, ["marketStatus", "marketText"]) ?? str(dailySummary, ["marketStatus", "marketText", "statusText"]) }
@@ -391,20 +391,25 @@ final class TradeStore: ObservableObject {
     @Published var lastFetchAt: Date? = nil
     @Published var cacheSavedAt: Date? = nil
     @Published var refreshCount: Int = 0
+    @Published var hasRealData: Bool = false
 
     private var inFlight = false
 
     private static let session: URLSession = {
         let config = URLSessionConfiguration.ephemeral
-        config.waitsForConnectivity = true
-        config.timeoutIntervalForRequest = 20
-        config.timeoutIntervalForResource = 30
+        config.waitsForConnectivity = false
+        config.timeoutIntervalForRequest = 6
+        config.timeoutIntervalForResource = 8
         config.requestCachePolicy = .reloadIgnoringLocalCacheData
         return URLSession(configuration: config)
     }()
 
     init() {
         loadCache()
+        if snapshot == nil {
+            // 无缓存也先显示骨架（固定本金/目标为已知规则，其余 -- 不编数），不等网络
+            snapshot = parseSnapshot(["account": ["principal": initialCapital, "dailyTarget": defaultDailyTarget]])
+        }
     }
 
     func loadCache() {
@@ -412,6 +417,7 @@ final class TradeStore: ObservableObject {
               let obj = try? JSONSerialization.jsonObject(with: data),
               let root = asDict(obj) else { return }
         snapshot = parseSnapshot(root)
+        hasRealData = true
         usingCache = true
         let ts = UserDefaults.standard.double(forKey: tradeCacheDateKey)
         if ts > 0 { cacheSavedAt = Date(timeIntervalSince1970: ts) }
@@ -437,9 +443,9 @@ final class TradeStore: ObservableObject {
     /// 返回是否成功。并发调用直接合并，不取消正在飞的请求。
     @discardableResult
     func refresh() async -> Bool {
-        if inFlight { return snapshot != nil && errorText == nil }
+        if inFlight { return hasRealData && errorText == nil }
         inFlight = true
-        isLoading = true
+        isLoading = !hasRealData
         defer { inFlight = false; isLoading = false }
 
         guard let url = URL(string: tradeURLString) else {
@@ -447,13 +453,13 @@ final class TradeStore: ObservableObject {
             return false
         }
         var lastError: Error?
-        for attempt in 1...3 {
+        for attempt in 1...2 {
             if Task.isCancelled { return false }
             var req = URLRequest(url: url)
             req.cachePolicy = .reloadIgnoringLocalCacheData
-            req.timeoutInterval = 20
+            req.timeoutInterval = 6
             req.setValue("application/json", forHTTPHeaderField: "Accept")
-            req.setValue("ShunanSpotTrading/3", forHTTPHeaderField: "User-Agent")
+            req.setValue("ShunanSpotTrading/4", forHTTPHeaderField: "User-Agent")
             do {
                 let (data, response) = try await Self.session.data(for: req)
                 if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
@@ -466,6 +472,7 @@ final class TradeStore: ObservableObject {
                                   userInfo: [NSLocalizedDescriptionKey: "中转数据格式不对（不是 JSON 对象）"])
                 }
                 snapshot = parseSnapshot(root)
+                hasRealData = true
                 usingCache = false
                 errorText = nil
                 lastFetchAt = Date()
@@ -482,7 +489,7 @@ final class TradeStore: ObservableObject {
                 if cancelled {
                     // 取消不算失败：不清数据、不显示错误；视图还在就立刻重试
                     if Task.isCancelled { return false }
-                    if attempt < 3 {
+                    if attempt < 2 {
                         try? await Task.sleep(nanoseconds: 300_000_000)
                         continue
                     }
@@ -494,8 +501,8 @@ final class TradeStore: ObservableObject {
                     NSURLErrorCannotConnectToHost, NSURLErrorDNSLookupFailed,
                     NSURLErrorNotConnectedToInternet
                 ].contains(ns.code)
-                if transient && attempt < 3 {
-                    try? await Task.sleep(nanoseconds: UInt64(attempt) * 1_000_000_000)
+                if transient && attempt < 2 {
+                    try? await Task.sleep(nanoseconds: 500_000_000)
                     continue
                 }
                 break
@@ -516,8 +523,8 @@ final class TradeStore: ObservableObject {
                 errorText = lastError.localizedDescription
             }
         }
-        if snapshot == nil { loadCache() }
-        if snapshot != nil { usingCache = true }
+        if !hasRealData { loadCache() }
+        if hasRealData && lastFetchAt == nil { usingCache = true }
         return false
     }
 
@@ -658,7 +665,7 @@ struct ContentView: View {
     private func errorSection(_ err: String) -> some View {
         Card(title: "拉取失败") {
             Text(err).font(.subheadline).foregroundColor(.red)
-            Text(store.snapshot == nil
+            Text(!store.hasRealData
                  ? "暂无缓存可显示，数字不会编造。检查网络后下拉刷新，或等自动重试。"
                  : "下面显示的是上次成功拉到的缓存数据，可能已过期，请勿按缓存下单。")
                 .font(.caption).foregroundColor(.secondary)
@@ -734,7 +741,7 @@ struct ContentView: View {
     private func positionSection(_ s: TradeSnapshot) -> some View {
         Card(title: "持仓（\(s.positions.count) 笔）") {
             if s.positions.isEmpty {
-                Text("当前无持仓").font(.subheadline).foregroundColor(.secondary)
+                Text(store.hasRealData ? "当前无持仓" : "正在拉取，持仓暂未确认").font(.subheadline).foregroundColor(.secondary)
             } else {
                 ForEach(s.positions) { p in
                     VStack(alignment: .leading, spacing: 5) {
@@ -796,7 +803,7 @@ struct ContentView: View {
     private func logSection(_ s: TradeSnapshot) -> some View {
         Card(title: "交易日志（\(s.logs.count) 条）") {
             if s.logs.isEmpty {
-                Text("暂无日志").font(.subheadline).foregroundColor(.secondary)
+                Text(store.hasRealData ? "暂无日志" : "正在拉取，日志暂未确认").font(.subheadline).foregroundColor(.secondary)
             } else {
                 ForEach(s.logs) { log in
                     VStack(alignment: .leading, spacing: 3) {
@@ -825,7 +832,7 @@ struct ContentView: View {
     private var footerSection: some View {
         VStack(spacing: 4) {
             Text("模拟纸面交易，不接真实券商、不下真单；红涨绿跌。")
-            Text("数据源：中转 trade.json · 包名 com.li.spottrading · 构建3")
+            Text("数据源：中转 trade.json · 包名 com.li.spottrading · 构建4")
         }
         .font(.caption2).foregroundColor(.secondary)
         .frame(maxWidth: .infinity)
