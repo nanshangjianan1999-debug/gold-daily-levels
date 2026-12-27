@@ -408,8 +408,10 @@ struct FaQiArt: View {
     var size: CGFloat = 72
     var variantSeed: Int = 0
     var body: some View {
-        RealArt(name: faqiArtName(item.name, item.category, variantSeed), label: size >= 200 ? item.name : "")
+        UniqueFaQiArt(name: item.name, category: item.category, seed: variantSeed, animated: size >= 200)
             .frame(width: size, height: size)
+            .cornerRadius(10)
+            .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color(red: 0.92, green: 0.68, blue: 0.24), lineWidth: 1.4))
     }
 }
 

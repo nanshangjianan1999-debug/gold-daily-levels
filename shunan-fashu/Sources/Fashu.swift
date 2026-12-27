@@ -47,65 +47,14 @@ let spellCategories: [String] = {
     return out
 }()
 
-// 法术特效：真图底加阵盘转动、金光粒子升腾、雷光闪烁、光圈扩散，点施展触发一轮
+// 法术特效：每种法术独图独动画，阵盘转动加分类特效
 struct SpellEffectView: View {
     var spell: SpellItem
     var casting: Bool
     var body: some View {
-        TimelineView(.animation) { timeline in
-            let t = timeline.date.timeIntervalSinceReferenceDate
-            ZStack {
-                RealArt(name: spell.art, label: spell.name)
-                Canvas { ctx, size in
-                    let w = size.width, h = size.height, cx = w / 2, cy = h / 2
-                    let gold = Color(red: 1.0, green: 0.82, blue: 0.30)
-                    // 阵盘双圈转动刻度
-                    for ring in 0..<2 {
-                        let r = min(w, h) * (ring == 0 ? 0.42 : 0.33)
-                        let dir: Double = ring == 0 ? 1 : -1
-                        for i in 0..<24 {
-                            let a = Double(i) / 24 * 2 * Double.pi + t * 0.5 * dir
-                            let p1 = CGPoint(x: cx + CGFloat(cos(a)) * r, y: cy + CGFloat(sin(a)) * r)
-                            let p2 = CGPoint(x: cx + CGFloat(cos(a)) * (r - 12), y: cy + CGFloat(sin(a)) * (r - 12))
-                            var p = Path(); p.move(to: p1); p.addLine(to: p2)
-                            ctx.stroke(p, with: .color(gold.opacity(casting ? 0.95 : 0.45)), lineWidth: 2.4)
-                        }
-                        ctx.stroke(Path(ellipseIn: CGRect(x: cx - r, y: cy - r, width: r * 2, height: r * 2)),
-                                   with: .color(gold.opacity(casting ? 0.8 : 0.35)), lineWidth: 1.6)
-                    }
-                    // 金光粒子升腾，随机飘不固定
-                    for i in 0..<42 {
-                        let seed = Double((i * 37) % 100) / 100
-                        let speed = 0.05 + seed * 0.08
-                        let prog = (t * speed + seed).truncatingRemainder(dividingBy: 1)
-                        let x = w * CGFloat(seed) + CGFloat(sin(t * 1.7 + seed * 20)) * 14
-                        let y = h * CGFloat(1 - prog)
-                        let rr: CGFloat = casting ? 3.4 : 2.0
-                        ctx.fill(Path(ellipseIn: CGRect(x: x - rr, y: y - rr, width: rr * 2, height: rr * 2)),
-                                 with: .color(gold.opacity((casting ? 0.95 : 0.5) * (1 - prog))))
-                    }
-                    // 施展时雷光金光扩散圈
-                    if casting {
-                        for k in 0..<3 {
-                            let prog = (t * 0.7 + Double(k) / 3).truncatingRemainder(dividingBy: 1)
-                            let r = min(w, h) * 0.48 * CGFloat(prog)
-                            ctx.stroke(Path(ellipseIn: CGRect(x: cx - r, y: cy - r, width: r * 2, height: r * 2)),
-                                       with: .color(gold.opacity(0.85 * (1 - prog))), lineWidth: 3)
-                        }
-                        if spell.category == "雷法" || spell.category == "驱邪" {
-                            for k in 0..<3 {
-                                let x0 = cx + CGFloat(k - 1) * w * 0.22 + CGFloat(sin(t * 13 + Double(k) * 7)) * 8
-                                var p = Path(); p.move(to: CGPoint(x: x0, y: 0))
-                                p.addLine(to: CGPoint(x: x0 - 16, y: h * 0.38))
-                                p.addLine(to: CGPoint(x: x0 + 10, y: h * 0.42))
-                                p.addLine(to: CGPoint(x: x0 - 8, y: h * 0.78))
-                                ctx.stroke(p, with: .color(Color(red: 0.75, green: 0.88, blue: 1.0).opacity(0.9)), lineWidth: 3)
-                            }
-                        }
-                    }
-                }
-            }
-        }
+        UniqueSpellArt(name: spell.name, category: spell.category, casting: casting)
+            .cornerRadius(14)
+            .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color(red: 0.92, green: 0.68, blue: 0.24), lineWidth: 2))
     }
 }
 
@@ -117,7 +66,7 @@ struct SpellDetailView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                SpellEffectView(spell: spell, casting: casting).frame(height: 420)
+                SpellEffectView(spell: spell, casting: casting).frame(height: 560)
                 Text(spell.name).font(.title2.bold()).foregroundColor(.yellow)
                 Text("\(spell.category) · \(spell.use)").font(.subheadline).foregroundColor(.gray)
                 BigYellowButton(title: casting ? "施展中，金光阵盘转动" : "施展法术") {
@@ -183,12 +132,12 @@ struct FashuView: View {
                         }
                     }
                 }
-                Text("法术基础 \(spellItems.count) 种，点法术进单独窗口施展看特效").font(.footnote).foregroundColor(.gray)
+                Text("法术大全 · 法术基础 \(spellItems.count) 种，每种独图独动画，点法术进单独窗口施展看特效").font(.footnote).foregroundColor(.gray)
                 ForEach(filtered) { s in
                     NavigationLink(destination: SpellDetailView(spell: s)) {
                         Card {
                             HStack(spacing: 12) {
-                                RealArt(name: s.art).frame(width: 84, height: 84)
+                                UniqueSpellArt(name: s.name, category: s.category, casting: false, animated: false).frame(width: 84, height: 84).cornerRadius(8)
                                 VStack(alignment: .leading, spacing: 5) {
                                     Text(s.name).font(.headline).foregroundColor(.yellow)
                                     Text("\(s.category) · \(s.use)").font(.subheadline).foregroundColor(.gray)

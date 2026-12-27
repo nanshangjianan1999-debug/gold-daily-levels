@@ -193,8 +193,8 @@ jobs:
           command: |
             set -e
             cd shunan-fortune
-            grep -q 'CURRENT_PROJECT_VERSION: "18"' project.yml
-            grep -q 'MARKETING_VERSION: "2.8"' project.yml
+            grep -q 'CURRENT_PROJECT_VERSION: "19"' project.yml
+            grep -q 'MARKETING_VERSION: "2.9"' project.yml
             grep -q 'PRODUCT_BUNDLE_IDENTIFIER: com.li.shunanfortune' project.yml
             grep -q '淑楠算命' Sources/App.swift
             grep -q 'zh-Hans' project.yml
@@ -208,7 +208,7 @@ jobs:
             cd shunan-fortune
             xcodegen generate
       - run:
-          name: Archive fortune unsigned IPA (build 18)
+          name: Archive fortune unsigned IPA (build 19)
           command: |
             set -e
             cd shunan-fortune
@@ -229,9 +229,9 @@ jobs:
             ls Payload/ShunanFortune.app/art | head
             test -f Payload/ShunanFortune.app/Info.plist
             /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' Payload/ShunanFortune.app/Info.plist | tee fortune-ipa-build-number.txt
-            grep -qx '18' fortune-ipa-build-number.txt
+            grep -qx '19' fortune-ipa-build-number.txt
             /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Payload/ShunanFortune.app/Info.plist | tee fortune-ipa-version.txt
-            grep -qx '2.8' fortune-ipa-version.txt
+            grep -qx '2.9' fortune-ipa-version.txt
             /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' Payload/ShunanFortune.app/Info.plist | tee fortune-ipa-bundle-id.txt
             grep -qx 'com.li.shunanfortune' fortune-ipa-bundle-id.txt
             zip -qry ShunanFortune-unsigned.ipa Payload
@@ -259,8 +259,8 @@ jobs:
           command: |
             set -e
             cd shunan-fulu-faqi
-            grep -q 'CURRENT_PROJECT_VERSION: "4"' project.yml
-            grep -q 'MARKETING_VERSION: "1.3"' project.yml
+            grep -q 'CURRENT_PROJECT_VERSION: "5"' project.yml
+            grep -q 'MARKETING_VERSION: "1.4"' project.yml
             grep -q 'PRODUCT_BUNDLE_IDENTIFIER: com.li.shunanfulufaqi' project.yml
             grep -q '淑楠符箓法器' Sources/App.swift
             grep -q 'zh-Hans' project.yml
@@ -274,7 +274,7 @@ jobs:
             cd shunan-fulu-faqi
             xcodegen generate
       - run:
-          name: Archive fulu faqi unsigned IPA (build 4)
+          name: Archive fulu faqi unsigned IPA (build 5)
           command: |
             set -e
             cd shunan-fulu-faqi
@@ -295,9 +295,9 @@ jobs:
             ls Payload/ShunanFuluFaqi.app/art | head
             test -f Payload/ShunanFuluFaqi.app/Info.plist
             /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' Payload/ShunanFuluFaqi.app/Info.plist | tee fulu-faqi-ipa-build-number.txt
-            grep -qx '4' fulu-faqi-ipa-build-number.txt
+            grep -qx '5' fulu-faqi-ipa-build-number.txt
             /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Payload/ShunanFuluFaqi.app/Info.plist | tee fulu-faqi-ipa-version.txt
-            grep -qx '1.3' fulu-faqi-ipa-version.txt
+            grep -qx '1.4' fulu-faqi-ipa-version.txt
             /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' Payload/ShunanFuluFaqi.app/Info.plist | tee fulu-faqi-ipa-bundle-id.txt
             grep -qx 'com.li.shunanfulufaqi' fulu-faqi-ipa-bundle-id.txt
             zip -qry ShunanFuluFaqi-unsigned.ipa Payload
@@ -325,8 +325,8 @@ jobs:
           command: |
             set -e
             cd shunan-gongfeng
-            grep -q 'CURRENT_PROJECT_VERSION: "3"' project.yml
-            grep -q 'MARKETING_VERSION: "1.2"' project.yml
+            grep -q 'CURRENT_PROJECT_VERSION: "4"' project.yml
+            grep -q 'MARKETING_VERSION: "1.3"' project.yml
             grep -q 'PRODUCT_BUNDLE_IDENTIFIER: com.li.shunangongfeng' project.yml
             grep -q '淑楠供奉' Sources/App.swift
             grep -q '神明大全' Sources/Gongfeng.swift
@@ -340,7 +340,7 @@ jobs:
             cd shunan-gongfeng
             xcodegen generate
       - run:
-          name: Archive gongfeng unsigned IPA (build 3)
+          name: Archive gongfeng unsigned IPA (build 4)
           command: |
             set -e
             cd shunan-gongfeng
@@ -361,9 +361,9 @@ jobs:
             ls Payload/ShunanGongfeng.app/art | head
             test -f Payload/ShunanGongfeng.app/Info.plist
             /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' Payload/ShunanGongfeng.app/Info.plist | tee gongfeng-ipa-build-number.txt
-            grep -qx '3' gongfeng-ipa-build-number.txt
+            grep -qx '4' gongfeng-ipa-build-number.txt
             /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Payload/ShunanGongfeng.app/Info.plist | tee gongfeng-ipa-version.txt
-            grep -qx '1.2' gongfeng-ipa-version.txt
+            grep -qx '1.3' gongfeng-ipa-version.txt
             /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' Payload/ShunanGongfeng.app/Info.plist | tee gongfeng-ipa-bundle-id.txt
             grep -qx 'com.li.shunangongfeng' gongfeng-ipa-bundle-id.txt
             zip -qry ShunanGongfeng-unsigned.ipa Payload
@@ -391,8 +391,8 @@ jobs:
           command: |
             set -e
             cd shunan-fashu
-            grep -q 'CURRENT_PROJECT_VERSION: "2"' project.yml
-            grep -q 'MARKETING_VERSION: "1.1"' project.yml
+            grep -q 'CURRENT_PROJECT_VERSION: "3"' project.yml
+            grep -q 'MARKETING_VERSION: "1.2"' project.yml
             grep -q 'PRODUCT_BUNDLE_IDENTIFIER: com.li.shunanfashu' project.yml
             grep -q '淑楠法术' Sources/App.swift
             grep -q '法术大全' Sources/Fashu.swift
@@ -406,7 +406,7 @@ jobs:
             cd shunan-fashu
             xcodegen generate
       - run:
-          name: Archive fashu unsigned IPA (build 2)
+          name: Archive fashu unsigned IPA (build 3)
           command: |
             set -e
             cd shunan-fashu
@@ -427,9 +427,9 @@ jobs:
             ls Payload/ShunanFashu.app/art | head
             test -f Payload/ShunanFashu.app/Info.plist
             /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' Payload/ShunanFashu.app/Info.plist | tee fashu-ipa-build-number.txt
-            grep -qx '2' fashu-ipa-build-number.txt
+            grep -qx '3' fashu-ipa-build-number.txt
             /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Payload/ShunanFashu.app/Info.plist | tee fashu-ipa-version.txt
-            grep -qx '1.1' fashu-ipa-version.txt
+            grep -qx '1.2' fashu-ipa-version.txt
             /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' Payload/ShunanFashu.app/Info.plist | tee fashu-ipa-bundle-id.txt
             grep -qx 'com.li.shunanfashu' fashu-ipa-bundle-id.txt
             zip -qry ShunanFashu-unsigned.ipa Payload

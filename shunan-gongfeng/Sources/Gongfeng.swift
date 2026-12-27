@@ -134,8 +134,11 @@ let incenseKinds = ["檀香","沉香","柏香","艾草香","线香","盘香","�
 struct GodArt: View {
     var god: GodItem
     var seed: Int = 0
+    var animated: Bool = true
     var body: some View {
-        RealArt(name: godArtName(god.name, god.duty, god.category, seed), label: god.name)
+        UniqueGodArt(name: god.name, duty: god.duty, category: god.category, seed: seed, animated: animated)
+            .cornerRadius(10)
+            .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color(red: 0.92, green: 0.68, blue: 0.24), lineWidth: 1.4))
     }
 }
 
@@ -148,7 +151,7 @@ struct GodDetailView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    GodArt(god: god, seed: seed).frame(height: 380)
+                    GodArt(god: god, seed: seed).frame(height: 620)
                         .cornerRadius(14)
                         .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color(red: 0.92, green: 0.68, blue: 0.24), lineWidth: 2))
                     Text(god.name).font(.title2.bold()).foregroundColor(.yellow)
@@ -156,7 +159,7 @@ struct GodDetailView: View {
                     HStack(spacing: 10) {
                         BigYellowButton(title: "换一种神像") { seed += 1 }
                         BigYellowButton(title: "分享神像") {
-                            let renderer = ImageRenderer(content: GodArt(god: god, seed: seed).frame(width: 720, height: 900))
+                            let renderer = ImageRenderer(content: GodArt(god: god, seed: seed, animated: false).frame(width: 720, height: 900))
                             if let img = renderer.uiImage { shareItems = [img] }
                         }
                     }
@@ -235,7 +238,7 @@ struct GodsView: View {
                         Button { selected = g } label: {
                             Card {
                                 HStack(spacing: 12) {
-                                    GodArt(god: g).frame(width: 72, height: 88).cornerRadius(8)
+                                    GodArt(god: g, animated: false).frame(width: 72, height: 88).cornerRadius(8)
                                     VStack(alignment: .leading, spacing: 4) {
                                         Text(g.name).font(.headline).foregroundColor(.white)
                                         Text("\(g.category) · \(g.duty)").font(.subheadline).foregroundColor(.gray)
@@ -291,7 +294,7 @@ struct OfferingView: View {
                 Text("供奉上香").font(.title2.bold()).foregroundColor(.yellow)
                 Text("供奉种类无限组合：神明\(allGods.count)位乘供品\(offeringKinds.count)种乘时辰\(offeringHours.count)乘心愿\(offeringWishes.count)种乘坛式\(altarStyles.count)种乘香型\(incenseKinds.count)种，组合\(allGods.count * offeringKinds.count * offeringHours.count * offeringWishes.count * altarStyles.count * incenseKinds.count)种起，种子无上限换一种新组合，自动起名。免费供奉，自己记功德。")
                     .font(.subheadline).foregroundColor(.gray)
-                GodArt(god: god, seed: seed).frame(height: 360)
+                GodArt(god: god, seed: seed).frame(height: 560)
                     .cornerRadius(14)
                     .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color(red: 0.92, green: 0.68, blue: 0.24), lineWidth: 2))
                 Text(comboName).font(.headline).foregroundColor(.yellow)
@@ -385,7 +388,7 @@ struct QingShenView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 Text("请神科仪").font(.title2.bold()).foregroundColor(.yellow)
-                GodArt(god: god).frame(height: 320).cornerRadius(14)
+                GodArt(god: god).frame(height: 520).cornerRadius(14)
                     .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color(red: 0.92, green: 0.68, blue: 0.24), lineWidth: 2))
                 Picker("请哪位神", selection: $godName) {
                     ForEach(allGods.prefix(120)) { g in Text(g.name).tag(g.name) }
