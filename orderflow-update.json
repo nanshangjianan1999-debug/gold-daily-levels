@@ -1,23 +1,23 @@
 {
-  "version": 161,
-  "versionCode": 161,
-  "versionName": "1.161",
-  "marketingVersion": "1.161",
-  "apkVersionName": "1.161",
-  "exeVersion": "1.161",
-  "build": 161,
-  "buildNumber": 161,
-  "notes": "真161：版本号1.161构建161，国内镜像不用VPN，更新自动弹出不用手动检测，装完不再重复推送",
-  "releaseNotes": "真161：版本号1.161构建161，国内镜像不用VPN，更新自动弹出不用手动检测，装完不再重复推送",
+  "version": 162,
+  "versionCode": 162,
+  "versionName": "1.162",
+  "marketingVersion": "1.162",
+  "apkVersionName": "1.162",
+  "exeVersion": "1.162",
+  "build": 162,
+  "buildNumber": 162,
+  "notes": "真162：版本号1.162构建162，听歌发财开关在每日发财右边，打开软件自动播放音乐，更新自动弹出不用手动检测，装完不再重复推送",
+  "releaseNotes": "真162：版本号1.162构建162，听歌发财开关在每日发财右边，打开软件自动播放音乐，更新自动弹出不用手动检测，装完不再重复推送",
   "downloads": {
-    "ipa": "https://muse.ai/files/1526880180507078/1537789364933344/uiw2sdctpwcinxf4a5sc1uwy/FabuOrderFlow-unsigned.ipa",
-    "apk": "https://muse.ai/files/1526880180507078/1167746852899919/qphbb97mulkykze7m1oebmn9/fabu-orderflow.apk",
-    "exe": "https://muse.ai/files/1526880180507078/1168391089424079/nz6eqzewywz3nrz3xximmqqu/_____.exe"
+    "ipa": "https://muse.ai/files/1526880180507078/1673667844238385/wir50gpimcjbv8b0v1umw1bc/FabuOrderFlow-unsigned.ipa",
+    "apk": "https://muse.ai/files/1526880180507078/1197031196398561/38lj5ar5fh9andprl8mi0d6y/fabu-orderflow.apk",
+    "exe": "https://muse.ai/files/1526880180507078/2964647733903894/n3ol7cuzv24xkz06onhn7fd2/_____.exe"
   },
-  "ipaUrl": "https://muse.ai/files/1526880180507078/1537789364933344/uiw2sdctpwcinxf4a5sc1uwy/FabuOrderFlow-unsigned.ipa",
-  "apkUrl": "https://muse.ai/files/1526880180507078/1167746852899919/qphbb97mulkykze7m1oebmn9/fabu-orderflow.apk",
-  "exeUrl": "https://muse.ai/files/1526880180507078/1168391089424079/nz6eqzewywz3nrz3xximmqqu/_____.exe",
+  "ipaUrl": "https://muse.ai/files/1526880180507078/1673667844238385/wir50gpimcjbv8b0v1umw1bc/FabuOrderFlow-unsigned.ipa",
+  "apkUrl": "https://muse.ai/files/1526880180507078/1197031196398561/38lj5ar5fh9andprl8mi0d6y/fabu-orderflow.apk",
+  "exeUrl": "https://muse.ai/files/1526880180507078/2964647733903894/n3ol7cuzv24xkz06onhn7fd2/_____.exe",
   "downloadPending": false,
-  "updatedAt": "2026-12-27T08:20:38Z",
-  "generatedAt": "2026-12-27T08:20:38Z"
+  "updatedAt": "2026-12-27T08:36:38Z",
+  "generatedAt": "2026-12-27T08:36:38Z"
 }
