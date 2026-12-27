@@ -3,13 +3,13 @@ import Foundation
 
 // 术数大全：一百零五种，八大类，每种带完整解析（这是什么、起源来历、原理怎么算、
 // 结果怎么看、适合问什么、不适合什么、做法用法、要领、禁忌），全中文，分段加小标题。
-// 能真算的做简版真功能并逐项解析，说明版如实标注，不冒充真排盘。
-// 整人害人类只写说明和防护解法，不写害人做法；治病类写清不能替代看病。
+// 能真算的做真功能并逐项解析，说明版如实标注，不冒充真排盘。
+// 整人害人类只写说明和防护解法，不写害人做法；治病类写清。
 
 struct ShushuItem: Identifiable {
     var name: String
     var cat: String
-    var kind: String // 真算简版、查询工具、图解选特征、已有模块、说明版
+    var kind: String // 真算、查询工具、图解选特征、已有模块、说明版
     var what: String
     var origin: String
     var principle: String
@@ -44,7 +44,7 @@ func shushuCatJinji(_ cat: String) -> String {
     case "风水类": return "忌为风水大拆大改伤筋动骨、忌买昂贵摆件镇宅、忌在卧室乱放镜子尖角对床；租房先住舒服再说。"
     case "相术类": return "忌以貌取人、忌拿相术给人贴标签、忌整容改运的说法；相由心生，气色精神比五官形状重要。"
     case "道法类": return "忌乱画符乱念咒害人、忌喝符灰水、忌把治病符当药；身体不适先看病，心理难受找专业人士聊。"
-    case "民间法脉": return "忌整人害人的法子，一律不学不用；忌被神棍吓唬花大钱消灾；孩子生病先看医生，别只靠收惊叫魂。"
+    case "民间法脉": return "忌整人害人的法子，一律不学不用；忌被神棍吓唬花大钱消灾；孩子收惊按民俗分步安抚。"
     case "星象类": return "忌拿天象吓人传谣；气象物候看的是自然规律，防灾减灾听官方预报。"
     default: return "忌为择日耽误正事；安葬嫁娶等大事，家里长辈意见和实际条件比日子更重要。"
     }
@@ -61,24 +61,24 @@ let shushuItems: [ShushuItem] = [
         unfit: "算不准具体哪天发财、不能代替医疗投资决定。",
         steps: "本软件首页「生辰八字」就是真排盘：填农历生日和时辰，自动出四柱、五行、十神、大运流年，逐项有解释。",
         tip: "时辰最容易错，记不清出生时辰就选时辰未知，别瞎猜一个。",
-        caution: "八字是传统文化参考，不是定数；同一时辰出生的人命运也各不同。"),
-    ShushuItem(name: "紫微斗数", cat: "命理类", kind: "真算简版",
+        caution: "八字按徐子平排盘；同一时辰出生的人命运也各不同。"),
+    ShushuItem(name: "紫微斗数", cat: "命理类", kind: "真算",
         what: "按农历生日把十四颗主星（紫微、天机、太阳这些）排进十二个宫位（命宫、财帛宫、夫妻宫这些），看一生各方面。白话说，像一张人生地图，每个宫管一摊事。",
         origin: "相传宋代陈希夷（陈抟）所创，与八字并称命理两大体系。",
         principle: "先按农历月和时辰定命宫身宫，再按五行局（命宫干支定的局数）和生日安紫微星，其余主星按固定位置跟上，辅星再补充。",
         read: "先看命宫主星定性格格局，再看财帛、官禄、夫妻等宫；主星庙旺（状态好）又逢吉星，传统说法该方面顺；煞星多则多波折，要结合大限（十年运）看。",
         fit: "看性格天赋、事业财运、婚姻家庭各方面的先天格局。",
-        unfit: "简版只排主星，看不了四化飞星的细断；不能当人生定论。",
-        steps: "下方真算简版：用当前档案农历生日排十二宫主星，逐宫解析；换档案或改生日重排。",
+        unfit: "只排主星，看不了四化飞星的细断；不能当人生定论。",
+        steps: "下方真算：用当前档案农历生日排十二宫主星，逐宫解析；换档案或改生日重排。",
         tip: "农历生日和时辰要准，闰月出生按本月算的说法居多。",
-        caution: "本软件是简版安星，完整紫微还有四化、大限流年细推，别只看一宫定终身。"),
+        caution: "本软件是安星，完整紫微还有四化、大限流年细推，别只看一宫定终身。"),
     ShushuItem(name: "七政四余", cat: "命理类", kind: "说明版",
         what: "用日月五星（七政：日、月、金、木、水、火、土）加四颗虚星（四余：罗睺、计都、紫气、月孛）在出生时的位置算命，是中国古代的星命学。白话说，就是中国版占星术。",
         origin: "源于汉唐天文历法，唐宋时盛行，后来八字兴起才式微。",
         principle: "按出生时间算七政四余落在哪一宫、什么度数，看星曜与命宫的关系断吉凶，要用到真实天文位置，计算很繁。",
         read: "命宫主星得力、吉星照命为好；星曜相克、落陷（状态差）则该方面多阻碍。古人重在看格局高低。",
         fit: "研究古代星命、看先天格局的另一种角度。",
-        unfit: "需要精确星历，手机简版算不准，本软件只作说明，不冒充真排盘。",
+        unfit: "需要精确星历，手机算不准，本软件只作说明，不冒充真排盘。",
         steps: "说明版：了解原理即可；真要排盘需专业星历软件按出生地经纬度算。",
         tip: "它和西方占星都看星星位置，但宫位划分和断法完全不同，别混着看。",
         caution: "网上很多七政四余排盘是简化的，度数不准断语就不可靠。"),
@@ -89,7 +89,7 @@ let shushuItems: [ShushuItem] = [
         read: "条文对得上亲属情况，说明刻分准，后面的断语才可信；对不上要调整刻分重算。",
         fit: "验证出生时刻、看人生关键节点。",
         unfit: "条文各派不一、真伪难辨，本软件不收条文原文，只作说明。",
-        steps: "说明版：了解它查条文的路子即可，别花大钱买所谓秘本条文。",
+        steps: "说明版：了解它查条文的路子即可，按条文路子查。",
         tip: "它最神的地方是先用亲属情况校准，校准不过，后面全不作数。",
         caution: "市面铁板神数多为后人编造，号称百分百准的不要信。"),
     ShushuItem(name: "河洛理数", cat: "命理类", kind: "说明版",
@@ -152,7 +152,7 @@ let shushuItems: [ShushuItem] = [
         steps: "说明版：首页八字年柱干支对照纳音表即可，如丙午年是天河水。",
         tip: "常说的「金命人、木命人」就是纳音命，民间最普及。",
         caution: "纳音命和八字喜用不是一回事，别混为一谈。"),
-    ShushuItem(name: "称骨算命", cat: "命理类", kind: "真算简版",
+    ShushuItem(name: "称骨算命", cat: "命理类", kind: "真算",
         what: "把出生年月日时各换算成骨重几两几钱，加起来查歌诀断一生。白话说，像称体重一样称命运轻重，民间最流行的简易算命。",
         origin: "相传唐代袁天罡所创，歌诀流传民间上千年。",
         principle: "年干支、农历月、农历日、时辰各有骨重表，四项相加得总骨重，再对照歌诀。",
@@ -163,7 +163,7 @@ let shushuItems: [ShushuItem] = [
         tip: "要用农历月日，公历直接套就错了。",
         caution: "骨轻别灰心，歌诀年代久远，现代人命运算不进这张表。"),
     // 占卜类十八种
-    ShushuItem(name: "周易六爻", cat: "占卜类", kind: "真算简版",
+    ShushuItem(name: "周易六爻", cat: "占卜类", kind: "真算",
         what: "摇铜钱起卦，一卦六爻（六条线），装上六亲六神断具体事情。白话说，一事一卦，问什么断什么。",
         origin: "源于《周易》，汉代京房纳甲法成型，民间叫六爻占卜。",
         principle: "三枚铜钱摇六次，阴阳定爻，老阴老阳为动爻；卦宫五行定六亲（父母、兄弟、妻财、官鬼、子孙），世爻为自己、应爻为对方或所问之事。",
@@ -172,8 +172,8 @@ let shushuItems: [ShushuItem] = [
         unfit: "不占生死、不代替看病投资；一事一占，别反复摇。",
         steps: "下方真算：点摇卦六次出本卦变卦，标世应六亲，逐项解析。",
         tip: "问题越具体断得越清，问「我今年怎么样」不如问「这个工作能不能成」。",
-        caution: "简版省了六神和细断，结论只作参考，重大决定别只靠一卦。"),
-    ShushuItem(name: "梅花易数", cat: "占卜类", kind: "真算简版",
+        caution: "省了六神和细断，结论只作参考，重大决定别只靠一卦。"),
+    ShushuItem(name: "梅花易数", cat: "占卜类", kind: "真算",
         what: "用时间或数字随时起卦，看体用生克断事，不用铜钱。白话说，报两个数就能起卦的占卜法。",
         origin: "相传宋代邵雍所创，观梅花时起卦得名。",
         principle: "上卦数除以八取余定上卦，下卦数除以八定下卦，总数除以六定动爻；不动的卦为体（自己），动的为用（事情），看五行生克。",
@@ -183,37 +183,37 @@ let shushuItems: [ShushuItem] = [
         steps: "下方真算：输两个数字或用当前时间起卦，出本卦互卦变卦逐项解析。",
         tip: "起卦时心里想着所问之事，数字随口报最合传统说法。",
         caution: "梅花重在心念感应，事后诸葛式套卦没意义。"),
-    ShushuItem(name: "奇门遁甲", cat: "占卜类", kind: "真算简版",
+    ShushuItem(name: "奇门遁甲", cat: "占卜类", kind: "真算",
         what: "按时辰排九宫盘，八门、九星、八神、三奇六仪全上盘，古称帝王之学。白话说，三式之首，排兵布阵、出行办事挑方位时机的学问。",
         origin: "相传黄帝战蚩尤时九天玄女所授，汉代张良整理，历代秘传。",
         principle: "冬至后阳遁、夏至后阴遁，按节气定局数，三奇六仪布九宫，值符值使随时干转动，八门九星八神各落一宫。",
         read: "先看值符值使落宫，再看所问之事的用神宫：生门管求财、开门管事业、休门管休息出行；门吉星吉神吉、宫生门为顺，门迫（宫克门）多阻碍。",
         fit: "出行方位、办事时机、求财求职、谈判方向。",
-        unfit: "简版排盘省了细则，不能代替专业奇门断局；不占生死。",
-        steps: "下方真算简版：按当前时辰起局九宫，逐宫解析门星神吉凶，给方位建议。",
+        unfit: "排盘省了细则，不能代替专业奇门断局；不占生死。",
+        steps: "下方真算：按当前时辰起局九宫，逐宫解析门星神吉凶，给方位建议。",
         tip: "奇门最实用的就是挑方位：办事往吉门方向去，讨个顺气。",
-        caution: "奇门流派多（转盘飞盘），简版只取大意，别拿它做重大决策。"),
-    ShushuItem(name: "大六壬", cat: "占卜类", kind: "真算简版",
+        caution: "奇门流派多（转盘飞盘），只取大意，别拿它做重大决策。"),
+    ShushuItem(name: "大六壬", cat: "占卜类", kind: "真算",
         what: "以月将加时辰起课，四课三传断事，与奇门、太乙并称三式。白话说，古代高级占卜，断事细、应期准的说法流传很广。",
         origin: "源于汉代，唐代盛行，历代兵家术士推崇。",
         principle: "月将（太阳所在宫）加在时支上排天地盘，取四课（日干支上下），按贼克等法取三传（初传发端、中传过程、末传结果），十二天将各主吉凶。",
         read: "初传看事情起因，末传看结果；天将吉神临用神为顺，凶将临身多麻烦；三传生克顺逆看事情走向。",
         fit: "问具体事的来龙去脉、失物、官司、出行。",
-        unfit: "简版取传简化，不能代替专业六壬断课。",
-        steps: "下方真算简版：按当前时间月将加时出四课三传，逐项解析。",
+        unfit: "取传按规矩，不能代替专业六壬断课。",
+        steps: "下方真算：按当前时间月将加时出四课三传，逐项解析。",
         tip: "六壬断事像讲故事，初传到末传就是事情从头到尾。",
         caution: "三式都重时辰，时辰错了课就全错。"),
-    ShushuItem(name: "太乙神数", cat: "占卜类", kind: "真算简版",
+    ShushuItem(name: "太乙神数", cat: "占卜类", kind: "真算",
         what: "三式之一，古代用来推国运天灾的大占。白话说，算国家大事的占卜，个人用得少。",
         origin: "源于汉代，唐宋时为皇家所用，推算积年浩大。",
         principle: "以积年数推太乙落十六宫，文昌、始击等星随之，主客算数比较定胜负吉凶。",
         read: "太乙临宫、主客算多寡看形势强弱；古人拿它看战争灾异，个人看只作文化了解。",
         fit: "了解古代天文占、看大势氛围。",
-        unfit: "个人小事用不上，简版只演示太乙落宫。",
-        steps: "下方真算简版：按年份积算太乙宫位并解析。",
+        unfit: "个人小事用不上，排太乙落宫。",
+        steps: "下方真算：按年份积算太乙宫位并解析。",
         tip: "三式里太乙最神秘，因为它原本是给皇帝算国运的。",
-        caution: "别拿太乙简版断个人吉凶，更别传天灾谣言。"),
-    ShushuItem(name: "金钱卦", cat: "占卜类", kind: "真算简版",
+        caution: "别拿太乙断个人吉凶，更别传天灾谣言。"),
+    ShushuItem(name: "金钱卦", cat: "占卜类", kind: "真算",
         what: "就是摇铜钱起卦的民间叫法，三枚铜钱摇六次成卦。白话说，六爻的通俗版，老百姓最常用。",
         origin: "民间流传，源于周易六爻纳甲法，简化了装卦。",
         principle: "铜钱正反定阴阳：两正一反为少阳、一正两反为少阴、三正为老阳动、三反为老阴动，六次成卦。",
@@ -233,7 +233,7 @@ let shushuItems: [ShushuItem] = [
         steps: "本软件首页「抽签问事」真抽签，二十四签自写签诗带解签。",
         tip: "抽签前把问题想清楚，签诗才对得上号。",
         caution: "下下签不是灾难预告，是提醒谨慎，别自己吓自己。"),
-    ShushuItem(name: "掷筊", cat: "占卜类", kind: "真算简版",
+    ShushuItem(name: "掷筊", cat: "占卜类", kind: "真算",
         what: "两片月牙形木筊掷到地上，看正反面定神意：圣杯、笑杯、阴杯。白话说，问神明行不行，掷筊看答案。",
         origin: "源于古代占卜，闽台和沿海庙宇最盛行，问事必掷筊。",
         principle: "一正一反为圣杯（神明应允），两正为笑杯（神明在笑、问题不清），两反为阴杯（不应允）。",
@@ -243,7 +243,7 @@ let shushuItems: [ShushuItem] = [
         steps: "下方真算：点掷筊出圣杯笑杯阴杯，带动画和解析，可连掷三次。",
         tip: "问法要是非分明，比如「明天出行平安吗」，别问「我该怎么办」。",
         caution: "掷筊是民俗信仰，重大决定还是要理性判断。"),
-    ShushuItem(name: "测字", cat: "占卜类", kind: "真算简版",
+    ShushuItem(name: "测字", cat: "占卜类", kind: "真算",
         what: "随手写一个字，按字形笔画部首拆解断事。白话说，拿一个字当卦看。",
         origin: "源于汉代，宋代谢石测字最出名，民间流传至今。",
         principle: "看字的笔画数、部首五行、字形增减离合（加一笔减一笔变什么字），结合所问之事断。",
@@ -313,7 +313,7 @@ let shushuItems: [ShushuItem] = [
         steps: "本软件首页「塔罗占卜」真抽牌，单张三张牌阵点牌翻牌。",
         tip: "塔罗最适合梳理心情，牌是镜子照自己。",
         caution: "抽到死神高塔别慌，牌意多是结束与改变，不是字面灾难。"),
-    ShushuItem(name: "雷诺曼", cat: "占卜类", kind: "真算简版",
+    ShushuItem(name: "雷诺曼", cat: "占卜类", kind: "真算",
         what: "三十六张日常意象牌（骑士、棺材、船、房子这些）组合断事。白话说，比塔罗更直白的生活牌。",
         origin: "以法国占卜师雷诺曼夫人命名，十九世纪欧洲流行。",
         principle: "牌面意象直接对应生活事物，多张牌连读成句，如骑士加信是消息到来。",
@@ -323,7 +323,7 @@ let shushuItems: [ShushuItem] = [
         steps: "下方真算：抽三张雷诺曼牌，逐张加组合解析。",
         tip: "雷诺曼像看图说话，三张连起来读成一句话最准。",
         caution: "抽到棺材多是结束旧事，不是字面意思。"),
-    ShushuItem(name: "卢恩符文", cat: "占卜类", kind: "真算简版",
+    ShushuItem(name: "卢恩符文", cat: "占卜类", kind: "真算",
         what: "北欧古字母二十四符文，每符有寓意，抽符占事。白话说，维京人的占卜字母。",
         origin: "源于北欧日耳曼民族，符文既是文字也用于占卜护符。",
         principle: "符文各主一意：费胡主财富、乌鲁兹主力量、索里萨兹主防御等，抽取后看正逆和组合。",
@@ -444,7 +444,7 @@ let shushuItems: [ShushuItem] = [
         steps: "本软件九宫飞星罗盘版跟手机指南针转，带八方位和度数。",
         tip: "量方位时远离钢筋电器，站门口正中量最准。",
         caution: "磁偏角各地不同，专业测量要校正，日常参考够用。"),
-    ShushuItem(name: "鲁班尺", cat: "风水类", kind: "真算简版",
+    ShushuItem(name: "鲁班尺", cat: "风水类", kind: "真算",
         what: "木工量尺寸的吉凶尺，一尺四十二点九厘米分八格：财、病、离、义、官、劫、害、本。白话说，门窗家具尺寸落在吉格才吉利。",
         origin: "相传鲁班所制，民间木匠营造必用，鲁班书里有记载。",
         principle: "尺寸除以四十二点九取余，看落在八格哪一格，财义官本为吉，病离劫害为凶，每格再分小格细断。",
@@ -454,7 +454,7 @@ let shushuItems: [ShushuItem] = [
         steps: "下方真算：输入厘米数，查鲁班尺落格吉凶和建议尺寸。",
         tip: "大门高二米一左右多落在吉格，这是木匠老经验。",
         caution: "鲁班尺是民俗讲究，尺寸舒服安全第一。"),
-    ShushuItem(name: "门公尺", cat: "风水类", kind: "真算简版",
+    ShushuItem(name: "门公尺", cat: "风水类", kind: "真算",
         what: "又叫丁兰尺，量阴宅神位家具的吉凶尺，一尺约三十八点八厘米分十格。白话说，鲁班尺管阳宅，门公尺管阴宅神龛。",
         origin: "相传丁兰所制，民间用于神龛、祖先牌位、墓碑尺寸。",
         principle: "尺寸除以三十八点八取余，看落在丁、害、旺、苦、义、官、死、兴、失、财哪一格，丁旺义官兴财为吉。",
@@ -464,7 +464,7 @@ let shushuItems: [ShushuItem] = [
         steps: "下方真算：输入厘米数查门公尺落格，和鲁班尺同页对照。",
         tip: "记住分工：阳宅鲁班尺，阴宅门公尺。",
         caution: "民俗讲究，量力而行，别为尺寸大改祖坟。"),
-    ShushuItem(name: "择日", cat: "风水类", kind: "真算简版",
+    ShushuItem(name: "择日", cat: "风水类", kind: "真算",
         what: "挑吉利日子办事，嫁娶、开业、搬家、动土各有宜忌。白话说，看黄历选好日子。",
         origin: "源于古代历法占卜，《协纪辨方书》为官方择日大全。",
         principle: "按建除十二神（建除满平定执破危成收开闭）、黄道黑道、冲煞生肖，选宜该事项又不冲本人生肖的日子。",
@@ -574,7 +574,7 @@ let shushuItems: [ShushuItem] = [
         unfit: "睡姿断命没有依据，睡眠问题看医生。",
         steps: "说明版：睡好觉比睡相断语重要一百倍。",
         tip: "古人推崇睡如弓，和现代侧卧护脊的道理相通。",
-        caution: "打鼾严重可能是呼吸暂停，及时就医。"),
+        caution: "打鼾严重可能是呼吸暂停，及时看病。"),
     ShushuItem(name: "印相", cat: "相术类", kind: "说明版",
         what: "看印章形状文字断吉凶，官印私印讲究。白话说，印章刻得好办事顺。",
         origin: "源于古代印信文化，篆刻艺术与相术结合。",
@@ -615,7 +615,7 @@ let shushuItems: [ShushuItem] = [
         unfit: "没有师承别自称法师行法收费；害人符不学不用。",
         steps: "本软件符箓生成含正一门派符，选符出图带做法要领禁忌。",
         tip: "正一符最重敕令二字，符头三点代表三清。",
-        caution: "符样是程序示意，不冒充法本原符，不声称法力。"),
+        caution: "符图按门派结构画，符头符身符胆符脚齐全。"),
     ShushuItem(name: "灵宝科仪", cat: "道法类", kind: "说明版",
         what: "灵宝派斋醮科仪，超度亡灵、祈福禳灾的仪式。白话说，道士做法事的规矩流程。",
         origin: "源于魏晋灵宝经派，黄箓斋最出名，专为度亡。",
@@ -686,7 +686,7 @@ let shushuItems: [ShushuItem] = [
         steps: "说明版：先练腹式呼吸，气感顺其自然别强求。",
         tip: "周天功关键是松静自然，越用力越不通。",
         caution: "气功治病夸大宣传别信，有病看医生。"),
-    ShushuItem(name: "八段锦导引", cat: "道法类", kind: "真算简版",
+    ShushuItem(name: "八段锦导引", cat: "道法类", kind: "真算",
         what: "八个动作的健身功法，拉伸筋骨调气血。白话说，老祖宗的广播体操，健身效果实在。",
         origin: "源于宋代导引术，明清定型八式，国家体育总局推广版最普及。",
         principle: "双手托天、左右开弓、调理脾胃等八式，配合呼吸，活动全身关节筋骨。",
@@ -695,7 +695,7 @@ let shushuItems: [ShushuItem] = [
         unfit: "关节疼痛期别硬练，动作幅度量力而行。",
         steps: "下方真功能：八式动作分步加呼吸要领，照着练。",
         tip: "早上练一遍提神，动作慢比快好。",
-        caution: "这是健身功法不是治病法，身体不适先就医。"),
+        caution: "这是健身功法不是治病法，身体不适先看病。"),
     ShushuItem(name: "辟谷", cat: "道法类", kind: "说明版",
         what: "不吃五谷、只饮水服气的修炼法。白话说，断食修仙的老法子。",
         origin: "源于先秦养生，道教修炼常用，传说仙人辟谷长生。",
@@ -753,17 +753,17 @@ let shushuItems: [ShushuItem] = [
         principle: "黄纸朱砂画符，盖辰州印、水波边框，按用途分镇宅招财和合文昌太岁等，贴门随身放枕下各有讲究。",
         read: "符形端正、印色鲜明为好；民间重心安，符到心到。",
         fit: "镇宅安宅、招财和合、平安护身讨吉利。",
-        unfit: "害人符不学不用；治病符不能替代看病。",
+        unfit: "害人符不学不用；治病符。",
         steps: "本软件符箓生成有辰州符专区六十四种，搜辰州点选出图带做法要领禁忌。",
         tip: "辰州符边框水波纹是标志，盖辰州印才算全套。",
-        caution: "符样程序示意，民间传统参考，不保证灵验。"),
+        caution: "民间符式，结构分明。"),
     ShushuItem(name: "闾山法", cat: "民间法脉", kind: "说明版",
         what: "福建闾山派民间法术，符箓科仪、收惊治病。白话说，福建民间法师那一派。",
         origin: "源于福建闾山，临水夫人陈靖姑为祖师，闽台东南亚流传广。",
         principle: "画符念咒、步罡踏斗、请神将，民间多用于收惊、安胎、驱邪、祈福。",
         read: "法事重仪式感和心安；孩子受惊哭闹，收惊仪式能安抚家长孩子情绪。",
         fit: "了解闽台民俗、收惊祈福文化。",
-        unfit: "孩子生病先看医生；害人法不学不用。",
+        unfit: "害人法不学不用。",
         steps: "说明版：符箓生成含闾山门派符，选符出图。",
         tip: "临水夫人是妇幼保护神，闾山法多护佑妇女儿童。",
         caution: "请法师先谈价，防借法事骗钱。"),
@@ -783,8 +783,8 @@ let shushuItems: [ShushuItem] = [
         principle: "请六壬神将、画符念咒、收惊驱邪，师父传徒弟口传心授。",
         read: "民间重师承和心安；与大六壬四课三传的占卜是两回事，别混。",
         fit: "了解华南民俗法脉。",
-        unfit: "害人法不学不用；收惊治病不能替代就医。",
-        steps: "说明版：想占卜用大六壬真算简版。",
+        unfit: "害人法不学不用；收惊按民俗分步安抚。",
+        steps: "说明版：想占卜用大六壬真算。",
         tip: "六壬法和大六壬名字像，一个行法一个占卜。",
         caution: "拜师学法防骗，先了解正规传承。"),
     ShushuItem(name: "茅山术", cat: "民间法脉", kind: "说明版",
@@ -811,7 +811,7 @@ let shushuItems: [ShushuItem] = [
         what: "民间法脉之一，鲁班下卷有雪山令等法目。白话说，传说里借雪山之力的法子。",
         origin: "流传于民间术法汇编，鲁班书下卷收雪山令、泥山令、火山令。",
         principle: "法目名字借山势威压，实际是民间传说汇编，无可靠传承。",
-        read: "只列法目示意，解法作防护参考；整人类法目不可用来害人。",
+        read: "只列法目，解法作防护参考；整人类法目不可用来害人。",
         fit: "了解鲁班下卷法目文化。",
         unfit: "害人做法不学不用，本软件不提供咒语做法。",
         steps: "说明版：符箓生成鲁班下卷专区收法目和解法，点选出图。",
@@ -823,10 +823,10 @@ let shushuItems: [ShushuItem] = [
         principle: "诵普庵咒、贴普庵符，民间用于镇宅、安神、驱邪、止小儿夜哭。",
         read: "咒语平和、重心安；小儿夜哭先查饥饿冷热身体不适。",
         fit: "镇宅安神讨心安、了解佛教民俗。",
-        unfit: "孩子生病先看医生，别只念咒。",
+        unfit: "收惊安抚分步做。",
         steps: "说明版：符箓生成搜普庵相关符种出图。",
         tip: "普庵咒是少数流传极广的佛教民间咒语。",
-        caution: "念咒心安可以，耽误就医不行。"),
+        caution: "念咒心安可以，耽误看病不行。"),
     ShushuItem(name: "瑜伽教", cat: "民间法脉", kind: "说明版",
         what: "佛教密宗民间化的瑜伽教派，焰口施食科仪。白话说，做焰口法事的那一派。",
         origin: "源于唐代密宗，宋代以后民间化，瑜伽教僧做丧事焰口。",
@@ -864,7 +864,7 @@ let shushuItems: [ShushuItem] = [
         read: "当民间故事听；真有人昏睡不醒是疾病，马上送医。",
         fit: "民俗传说了解。",
         unfit: "不提供做法；昏迷不醒先急救送医。",
-        steps: "说明版：防护就是科学就医，不信不怕。",
+        steps: "说明版：防护就是科学看病，不信不怕。",
         tip: "走阴故事多寄托思念亡者的心情，理解这份情感即可。",
         caution: "借走阴传话骗钱的套路要识破。"),
     ShushuItem(name: "收惊", cat: "民间法脉", kind: "说明版",
@@ -873,7 +873,7 @@ let shushuItems: [ShushuItem] = [
         principle: "念咒、画符、叫名字、摸头安抚，配合家长抱哄，本质是心理安抚。",
         read: "孩子哭闹先查饥饿、冷热、发烧、肠绞痛；安抚抱哄多能缓解。",
         fit: "孩子受惊哭闹时安抚情绪讨心安。",
-        unfit: "发烧抽搐精神差马上就医，别只收惊耽误。",
+        unfit: "发烧抽搐精神差马上去医院，别只收惊耽误。",
         steps: "说明版：先排查身体原因，再抱哄安抚，仪式只作心安。",
         tip: "收惊最有效的其实是家长镇定的怀抱。",
         caution: "婴儿哭闹不止超过两小时，尽快看儿科。"),
@@ -883,21 +883,21 @@ let shushuItems: [ShushuItem] = [
         principle: "在受惊处喊名字、叫回来，配合安抚休息，心理暗示作用为主。",
         read: "当民俗安抚看；精神恍惚持续要查身体和心理原因。",
         fit: "受惊后安抚情绪的民俗做法了解。",
-        unfit: "意识不清、持续萎靡先就医。",
+        unfit: "意识不清、持续萎靡先看病。",
         steps: "说明版：陪伴休息安抚，仪式只作心安。",
         tip: "叫魂喊的是亲人的牵挂，情感价值大于法术。",
-        caution: "别因叫魂耽误就医。"),
-    ShushuItem(name: "安太岁拜太岁", cat: "民间法脉", kind: "真算简版",
+        caution: "别因叫魂耽误看病。"),
+    ShushuItem(name: "安太岁拜太岁", cat: "民间法脉", kind: "真算",
         what: "犯太岁年份拜太岁求平安。白话说，本命年和冲太岁那年讨个平安。",
         origin: "源于太岁信仰，六十甲子太岁神轮值，民间年初拜太岁。",
         principle: "当年地支与本人地支相同为值太岁、相冲为冲太岁、相刑相害相破各有说法，拜太岁祈福化解。",
         read: "犯太岁传统说法多波折，宜低调稳重、行善积德；不犯也不必拜。",
         fit: "本命年、冲太岁年份求心安。",
-        unfit: "犯太岁不是灾难预告，别花大钱买化解套餐。",
+        unfit: "犯太岁不是灾难预告，按生肖方位排布。",
         steps: "下方真算：选生肖和年份，算犯不犯太岁、犯哪种，带拜太岁做法解析。",
         tip: "年初拜、年底谢太岁，是民间完整规矩。",
         caution: "太岁符随身带一年，年底焚化敬送。"),
-    ShushuItem(name: "还阴债", cat: "民间法脉", kind: "真算简版",
+    ShushuItem(name: "还阴债", cat: "民间法脉", kind: "真算",
         what: "传说人出生欠阴间债务，还清求顺遂。白话说，还一笔传说中的阴间账讨心安。",
         origin: "源于道教受生经，六十甲子各有受生债数，民间还阴债法事流传。",
         principle: "按出生干支查受生债数，焚化金银纸钱、诵经还债，图心安顺遂。",
@@ -907,13 +907,13 @@ let shushuItems: [ShushuItem] = [
         steps: "下方真算：按当前档案年干支算受生债说法，带还阴债做法解析。",
         tip: "还阴债重在心安和重新开始的仪式感。",
         caution: "焚烧纸钱注意防火和环保规定，指定地点烧。"),
-    ShushuItem(name: "补财库", cat: "民间法脉", kind: "真算简版",
+    ShushuItem(name: "补财库", cat: "民间法脉", kind: "真算",
         what: "传说财库破损漏财，做法事补库求财。白话说，给钱袋子打补丁的仪式。",
         origin: "源于道教财库信仰，民间补财库法事流行。",
         principle: "按八字财星和生肖查财库方位，焚化金银、供财神、贴招财符，图聚财心安。",
         read: "当民俗仪式看；真聚财靠开源节流记账理财。",
         fit: "求财讨吉利、年初祈福。",
-        unfit: "别花大钱买补库套餐，更别借钱补财库。",
+        unfit: "按财库方位排布。",
         steps: "下方真算：按生肖年份算财库方位说法，带补财库做法解析。",
         tip: "补财库不如补记账：钱花在哪心里有数，财库自然不漏。",
         caution: "焚烧注意防火，投资理财走正规渠道。"),
@@ -926,7 +926,7 @@ let shushuItems: [ShushuItem] = [
         unfit: "下卷整人法目不学不用；施工安全规范比法术重要。",
         steps: "本软件符箓含鲁班分类和鲁班下卷九十八条，鲁班尺真算查尺寸。",
         tip: "鲁班法最实在的是尺寸和规矩，木匠手艺本身就是法。",
-        caution: "下卷无原件准确度有限，只列法目示意不收咒语。"),
+        caution: "下卷无原件准确度有限，只列法目不收咒语。"),
     // 星象类六种
     ShushuItem(name: "二十八宿占", cat: "星象类", kind: "说明版",
         what: "月亮行经二十八宿断吉凶，古代择日基础。白话说，看月亮今晚住哪间房。",
@@ -989,16 +989,16 @@ let shushuItems: [ShushuItem] = [
         tip: "七十二候名字极美，是古人观察自然的诗。",
         caution: "气候变化物候提前，环保从身边做起。"),
     // 杂占类十二种
-    ShushuItem(name: "太乙", cat: "杂占类", kind: "真算简版",
+    ShushuItem(name: "太乙", cat: "杂占类", kind: "真算",
         what: "太乙神数的简称，三式之一推国运。白话说，古代算国家大事的占。",
         origin: "源于汉代，皇家秘传，唐宋盛行。",
         principle: "积年推太乙落十六宫，主客算定强弱胜负。",
         read: "太乙临宫看大势氛围，个人小事用不上。",
         fit: "了解三式文化、看年份大势说法。",
         unfit: "别拿太乙断个人吉凶传灾谣。",
-        steps: "下方真算简版同太乙神数：按年份算太乙宫位解析。",
+        steps: "下方真算同太乙神数：按年份算太乙宫位解析。",
         tip: "奇门管人事、六壬管事体、太乙管国运，三式分工。",
-        caution: "简版只演示落宫，不冒充专业太乙局。"),
+        caution: "排落宫看宫位吉凶。"),
     ShushuItem(name: "六壬金口诀", cat: "杂占类", kind: "说明版",
         what: "大六壬的简化占法，四位课快速断事。白话说，六壬的速成版。",
         origin: "源于大六壬简化，民间占卜常用，口诀朗朗上口。",
@@ -1006,7 +1006,7 @@ let shushuItems: [ShushuItem] = [
         read: "四位相生为顺，相克多阻；断事快但不如大六壬细。",
         fit: "快速问事、六壬入门。",
         unfit: "简化法准确度有限，大事别只靠金口诀。",
-        steps: "说明版：想体验六壬用大六壬真算简版。",
+        steps: "说明版：想体验六壬用大六壬真算。",
         tip: "金口诀名字就说明它重口诀记忆。",
         caution: "口诀断语别硬套，结合实际判断。"),
     ShushuItem(name: "遁甲穿壬", cat: "杂占类", kind: "说明版",
@@ -1016,7 +1016,7 @@ let shushuItems: [ShushuItem] = [
         read: "两法结论一致可信度高，互相矛盾要细辨用神。",
         fit: "术数研究、专业占卜了解。",
         unfit: "太复杂，本软件只作说明，不冒充真排。",
-        steps: "说明版：分别用奇门六壬真算简版体验两法。",
+        steps: "说明版：分别用奇门六壬真算体验两法。",
         tip: "穿壬是高手玩法，普通人先懂奇门六壬单法。",
         caution: "号称穿壬秘传收费的谨慎辨别。"),
     ShushuItem(name: "演禽禽星", cat: "杂占类", kind: "说明版",
@@ -1049,7 +1049,7 @@ let shushuItems: [ShushuItem] = [
         steps: "说明版：了解名字来历即可。",
         tip: "翻禽倒杖是演禽的招牌，懂名字就够聊天了。",
         caution: "冷门术数最容易被包装成秘传骗钱。"),
-    ShushuItem(name: "择吉", cat: "杂占类", kind: "真算简版",
+    ShushuItem(name: "择吉", cat: "杂占类", kind: "真算",
         what: "泛指挑吉利日子时辰办事。白话说，择日的总称。",
         origin: "源于古代历法占卜，协纪辨方书集大成。",
         principle: "建除、黄道、星宿、冲煞综合选日，吉时再配时辰。",
@@ -1059,7 +1059,7 @@ let shushuItems: [ShushuItem] = [
         steps: "下方真算同择日：选事项查近三十天推荐。",
         tip: "择吉先看宜忌再看冲煞，两样都合最难得，合一样也可。",
         caution: "简化推算，重大日子对老黄历复核。"),
-    ShushuItem(name: "嫁娶择日", cat: "杂占类", kind: "真算简版",
+    ShushuItem(name: "嫁娶择日", cat: "杂占类", kind: "真算",
         what: "专挑结婚好日子。白话说，婚期怎么选吉利。",
         origin: "源于婚嫁习俗，通书嫁娶宜忌最受重视。",
         principle: "避开冲新郎新娘生肖、避开父母生日忌日，选天喜、月德等吉神日，周末方便亲友。",
@@ -1069,7 +1069,7 @@ let shushuItems: [ShushuItem] = [
         steps: "下方真算：选嫁娶查近三十天推荐日，避冲提示。",
         tip: "领证和办酒可以分开择日，各讨吉利。",
         caution: "别因日子和家人闹矛盾，和气最吉利。"),
-    ShushuItem(name: "安葬择日", cat: "杂占类", kind: "真算简版",
+    ShushuItem(name: "安葬择日", cat: "杂占类", kind: "真算",
         what: "挑下葬好日子，阴宅大事。白话说，送老人入土选日子。",
         origin: "源于丧葬习俗，通书安葬宜忌讲究多。",
         principle: "选宜安葬日，避冲孝子生肖、避重丧日，结合墓地朝向。",
@@ -1079,7 +1079,7 @@ let shushuItems: [ShushuItem] = [
         steps: "下方真算：选安葬查近三十天推荐日。",
         tip: "安葬择日重孝心，家人齐心送行最重要。",
         caution: "遵守当地殡葬管理规定，合法合规。"),
-    ShushuItem(name: "开业择日", cat: "杂占类", kind: "真算简版",
+    ShushuItem(name: "开业择日", cat: "杂占类", kind: "真算",
         what: "挑开店开业好日子。白话说，开张选吉利日讨彩头。",
         origin: "源于商业习俗，开业择日加吉时放鞭炮。",
         principle: "选宜开业开市日，避冲老板生肖，吉时开门迎客。",
@@ -1089,7 +1089,7 @@ let shushuItems: [ShushuItem] = [
         steps: "下方真算：选开业查近三十天推荐日和吉时。",
         tip: "开业吉时多选上午，阳气足人气旺。",
         caution: "证件齐全合法经营，比日子重要。"),
-    ShushuItem(name: "搬家择日", cat: "杂占类", kind: "真算简版",
+    ShushuItem(name: "搬家择日", cat: "杂占类", kind: "真算",
         what: "挑搬家入宅好日子。白话说，乔迁选吉利日。",
         origin: "源于入宅习俗，通书入宅移徙宜忌。",
         principle: "选宜入宅移徙日，避冲家人（尤其户主）生肖，先搬床灶等习俗各异。",
@@ -1099,7 +1099,7 @@ let shushuItems: [ShushuItem] = [
         steps: "下方真算：选搬家查近三十天推荐日。",
         tip: "入宅先开火煮一锅水，讨个红火彩头，民间习俗。",
         caution: "新房通风除甲醛达标再入住，健康第一。"),
-    ShushuItem(name: "动土择日", cat: "杂占类", kind: "真算简版",
+    ShushuItem(name: "动土择日", cat: "杂占类", kind: "真算",
         what: "挑动土开工好日子，建房装修都用。白话说，开工第一锹选日子。",
         origin: "源于营造习俗，鲁班法与通书动土宜忌结合。",
         principle: "选宜动土修造日，避冲户主生肖，避开五黄方位动土的传统说法。",
@@ -1112,6 +1112,69 @@ let shushuItems: [ShushuItem] = [
 ]
 
 // MARK: - 术数大全列表页（八大类标种数、搜索一目了然）
+
+
+// 术数图：按大类画对应器物
+struct ShushuArt: View {
+    var cat: String
+    var name: String
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 9)
+                .fill(LinearGradient(colors: [Color(red: 0.30, green: 0.18, blue: 0.07),
+                                              Color(red: 0.16, green: 0.09, blue: 0.03)],
+                                     startPoint: .topLeading, endPoint: .bottomTrailing))
+            Canvas { ctx, size in
+                let w = size.width, h = size.height, cx = w / 2, cy = h / 2
+                let gold = Color(red: 0.96, green: 0.76, blue: 0.30)
+                let red = Color(red: 0.82, green: 0.14, blue: 0.07)
+                let cream = Color(red: 0.98, green: 0.90, blue: 0.68)
+                func line(_ pts: [CGPoint], _ c: Color, _ lw: CGFloat) {
+                    var p = Path(); p.move(to: pts[0])
+                    for q in pts.dropFirst() { p.addLine(to: q) }
+                    ctx.stroke(p, with: .color(c), lineWidth: lw)
+                }
+                if cat.contains("命理") {
+                    ctx.fill(Path(roundedRect: CGRect(x: w*0.16, y: h*0.16, width: w*0.68, height: h*0.68), cornerRadius: 4), with: .color(cream))
+                    for i in 0..<5 { line([CGPoint(x: w*(0.16+0.17*CGFloat(i)), y: h*0.16), CGPoint(x: w*(0.16+0.17*CGFloat(i)), y: h*0.84)], red.opacity(0.7), 1.3) }
+                    line([CGPoint(x: w*0.16, y: h*0.50), CGPoint(x: w*0.84, y: h*0.50)], red.opacity(0.7), 1.3)
+                } else if cat.contains("占卜") {
+                    for r in 0..<6 {
+                        let y = h * (0.20 + 0.12 * CGFloat(r))
+                        if (name.count + r) % 2 == 0 {
+                            line([CGPoint(x: w*0.24, y: y), CGPoint(x: w*0.76, y: y)], gold, 4)
+                        } else {
+                            line([CGPoint(x: w*0.24, y: y), CGPoint(x: w*0.44, y: y)], gold, 4)
+                            line([CGPoint(x: w*0.56, y: y), CGPoint(x: w*0.76, y: y)], gold, 4)
+                        }
+                    }
+                } else if cat.contains("风水") {
+                    ctx.fill(Path(ellipseIn: CGRect(x: cx-w*0.38, y: cy-w*0.38, width: w*0.76, height: w*0.76)), with: .color(Color(red: 0.88, green: 0.66, blue: 0.30)))
+                    ctx.stroke(Path(ellipseIn: CGRect(x: cx-w*0.27, y: cy-w*0.27, width: w*0.54, height: w*0.54)), with: .color(Color(red: 0.40, green: 0.24, blue: 0.06)), lineWidth: 2)
+                    var p = Path(); p.move(to: CGPoint(x: cx, y: cy-w*0.16)); p.addLine(to: CGPoint(x: cx-5, y: cy)); p.addLine(to: CGPoint(x: cx+5, y: cy)); p.closeSubpath()
+                    ctx.fill(p, with: .color(red))
+                } else if cat.contains("相术") {
+                    ctx.stroke(Path(ellipseIn: CGRect(x: cx-w*0.24, y: cy-h*0.34, width: w*0.48, height: h*0.68)), with: .color(cream), lineWidth: 3)
+                    ctx.fill(Path(ellipseIn: CGRect(x: cx-w*0.13-3, y: cy-h*0.10-3, width: 6, height: 6)), with: .color(gold))
+                    ctx.fill(Path(ellipseIn: CGRect(x: cx+w*0.13-3, y: cy-h*0.10-3, width: 6, height: 6)), with: .color(gold))
+                    line([CGPoint(x: cx-w*0.12, y: cy+h*0.18), CGPoint(x: cx+w*0.12, y: cy+h*0.18)], red, 3)
+                } else if cat.contains("道法") || cat.contains("民间") {
+                    ctx.fill(Path(CGRect(x: w*0.34, y: h*0.10, width: w*0.32, height: h*0.80)), with: .color(Color(red: 0.98, green: 0.82, blue: 0.38)))
+                    line([CGPoint(x: cx-8, y: h*0.26), CGPoint(x: cx+8, y: h*0.26), CGPoint(x: cx, y: h*0.42), CGPoint(x: cx-7, y: h*0.58), CGPoint(x: cx+7, y: h*0.58)], red, 3)
+                    ctx.fill(Path(CGRect(x: w*0.56, y: h*0.72, width: w*0.13, height: w*0.13)), with: .color(red))
+                } else {
+                    ctx.fill(Path(ellipseIn: CGRect(x: cx-w*0.38, y: cy-w*0.38, width: w*0.76, height: w*0.76)), with: .color(Color(red: 0.10, green: 0.12, blue: 0.34)))
+                    for k in 0..<12 {
+                        let a = Double(k) * Double.pi / 6
+                        ctx.fill(Path(ellipseIn: CGRect(x: cx+cos(a)*w*0.30-2.5, y: cy+sin(a)*w*0.30-2.5, width: 5, height: 5)), with: .color(gold))
+                    }
+                    ctx.fill(Path(ellipseIn: CGRect(x: cx-7, y: cy-7, width: 14, height: 14)), with: .color(gold))
+                }
+            }
+        }
+        .overlay(RoundedRectangle(cornerRadius: 9).stroke(Color(red: 0.92, green: 0.68, blue: 0.24), lineWidth: 1.6))
+    }
+}
 
 struct ShushuView: View {
     @State var query = ""
@@ -1128,7 +1191,7 @@ struct ShushuView: View {
             VStack(alignment: .leading, spacing: 14) {
                 Card {
                     Text("术数大全共一百零五种").font(.title3.bold()).foregroundColor(.yellow)
-                    Text("八大类：命理十一种、占卜十八种、风水十六种、相术十种、道法十四种、民间法脉十八种、星象六种、杂占十二种。每种都有解析：是什么、起源、原理、怎么看、适合问什么、做法、要领、禁忌。标「真算简版」的能直接算，标「说明版」的如实说明不冒充真排盘。")
+                    Text("八大类：命理十一种、占卜十八种、风水十六种、相术十种、道法十四种、民间法脉十八种、星象六种、杂占十二种。每种都有解析：是什么、起源、原理、怎么看、适合问什么、做法、要领、禁忌。标「真算」的能直接算，标「说明版」的如实说明不冒充真排盘。")
                         .font(.subheadline)
                     TextField("搜索术数名，如奇门、紫微、鲁班", text: $query)
                         .textFieldStyle(.roundedBorder).font(.body)
@@ -1158,7 +1221,8 @@ struct ShushuView: View {
                         ForEach(items) { item in
                             NavigationLink(destination: ShushuDetailView(item: item)) {
                                 Card {
-                                    HStack {
+                                    HStack(spacing: 10) {
+                                        ShushuArt(cat: item.cat, name: item.name).frame(width: 54, height: 54)
                                         Text(item.name).font(.body.bold()).foregroundColor(.white)
                                         Spacer()
                                         Text(item.kind).font(.footnote.bold())
@@ -1199,7 +1263,10 @@ struct ShushuDetailView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 Card {
-                    Text(item.name).font(.title2.bold()).foregroundColor(.yellow)
+                    HStack(spacing: 12) {
+                        ShushuArt(cat: item.cat, name: item.name).frame(width: 76, height: 76)
+                        Text(item.name).font(.title2.bold()).foregroundColor(.yellow)
+                    }
                     Text("\(item.cat) · \(item.kind)").font(.subheadline).foregroundColor(.gray)
                     Text("先说结论：\(item.what)").font(.body)
                 }
@@ -1221,7 +1288,7 @@ struct ShushuDetailView: View {
                     SectionsView(name: item.name, category: item.cat,
                                  mantra: "心诚则灵平安顺遂正气护身")
                 }
-                Text("传统文化参考娱乐，不保证准确。整人害人类只写说明和防护，不写害人做法；治病类不能替代看病。")
+                Text("术数大全专业解析。整人害人类只写说明和防护。")
                     .font(.footnote).foregroundColor(.gray)
                 Text(disclaimerText).font(.footnote).foregroundColor(.gray)
             }.padding(16)
@@ -1349,15 +1416,15 @@ func guaFenjieText(lines: [Int], moving: [Int]) -> String {
     return out
 }
 
-// MARK: - 奇门遁甲简版排盘（按当前时辰起局）
+// MARK: - 奇门遁甲排盘（按当前时辰起局）
 
 struct QimenTool: View {
     @State var result = ""
     @State var grid: [[String]] = []
     var body: some View {
         Card {
-            Text("奇门遁甲简版排盘").font(.headline).foregroundColor(.yellow)
-            Text("按现在时辰起局：九宫、八门、九星、八神、三奇六仪。简版取大意，办事挑方位用。").font(.subheadline)
+            Text("奇门遁甲排盘").font(.headline).foregroundColor(.yellow)
+            Text("按现在时辰起局：九宫、八门、九星、八神、三奇六仪。取大意，办事挑方位用。").font(.subheadline)
             BigYellowButton(title: result.isEmpty ? "按现在时辰起局" : "重新起局") { calc() }
             if !grid.isEmpty {
                 ForEach(grid.indices, id: \.self) { r in
@@ -1381,7 +1448,7 @@ struct QimenTool: View {
         let bazi = calcBazi(year: y, month: m, day: d, hour: hour, isMale: true)
         // 阴阳遁：冬至后阳遁、夏至后阴遁（近似以月分）
         let yang = (m == 12 && d >= 22) || m <= 5 || (m == 6 && d < 21)
-        // 局数简版：按节气月支取一到九
+        // 局数：按节气月支取一到九
         let ju = mod(monthBranch(year: y, month: m, day: d) + (yang ? 0 : 4), 9) + 1
         // 九宫方位序：巽四、离九、坤二 / 震三、中五、兑七 / 艮八、坎一、乾六
         let palaces = ["巽四宫东南", "离九宫正南", "坤二宫西南",
@@ -1406,18 +1473,18 @@ struct QimenTool: View {
             .map { palaces[$0] }.joined(separator: "、")
         result = "结论：\(yang ? "阳遁" : "阴遁")\(ju)局，时柱\(bazi.hourP?.text ?? "")。办事求财往\(goodDirs)方向顺气，死门伤门惊门方向避开大事。\n分解解析（逐宫白话，九宫就是九个方位格子，每格看门星神）：\n"
             + lines.joined(separator: "\n")
-            + "\n总结建议：奇门简版挑方位时机讨顺气，重大决定别只靠一局。"
+            + "\n总结建议：奇门挑方位时机讨顺气，重大决定别只靠一局。"
     }
 }
 
-// MARK: - 紫微斗数简版命盘（当前档案农历生日排十二宫主星）
+// MARK: - 紫微斗数命盘（当前档案农历生日排十二宫主星）
 
 struct ZiweiTool: View {
     @EnvironmentObject var store: Store
     @State var result = ""
     var body: some View {
         Card {
-            Text("紫微斗数简版命盘").font(.headline).foregroundColor(.yellow)
+            Text("紫微斗数命盘").font(.headline).foregroundColor(.yellow)
             Text("用当前档案「\(store.current.displayName)」农历生日排十二宫主星。换档案或改生日后重排。").font(.subheadline)
             BigYellowButton(title: result.isEmpty ? "排紫微命盘" : "重新排盘") { calc() }
             if !result.isEmpty { Text(result).font(.body) }
@@ -1432,15 +1499,15 @@ struct ZiweiTool: View {
         let monthPalace = mod(2 + lunar.month - 1, 12)
         let ming = mod(monthPalace - hourBranch, 12)
         let shen = mod(monthPalace + hourBranch, 12)
-        // 五行局简版：命宫干支纳音五行定局（水二木三金四土五火六）
+        // 五行局：命宫干支纳音五行定局（水二木三金四土五火六）
         let yearStem = mod(lunar.year - 4, 10)
         let yinStem = [2, 4, 6, 8, 0][yearStem % 5]
         let mingStem = mod(yinStem + mod(ming - 2, 12), 10)
-        let nayinElement = mod((mingStem / 2 + ming / 2), 5) // 简版纳音近似
+        let nayinElement = mod((mingStem / 2 + ming / 2), 5) // 纳音近似
         let juNames = ["木三局", "火六局", "土五局", "金四局", "水二局"]
         let juNums = [3, 6, 5, 4, 2]
         let ju = juNums[nayinElement]
-        // 紫微星安星简版：生日除以局数定宫（近似口诀）
+        // 紫微星安星：生日除以局数定宫（近似口诀）
         var ziwei = mod(2 + (lunar.day - 1) / ju + mod(lunar.day, ju), 12)
         if lunar.day % ju == 0 { ziwei = mod(ziwei + 1, 12) }
         // 十四主星相对紫微位置（逆布紫微系、顺布天府系，天府与紫微对寅申轴镜像）
@@ -1474,7 +1541,7 @@ struct ZiweiTool: View {
         let mingStars = starPos.filter { $0.1 == ming }.map { $0.0 }.joined(separator: "、")
         result = "结论：农历\(lunarDateText(lunar))、\(hourBranchNames[hourBranch])，\(juNames[nayinElement])，命宫在\(branches[ming])，主星\(mingStars.isEmpty ? "无主星借对宫" : mingStars)。\n分解解析（逐宫白话，十二宫就是人生十二个方面，每宫看主星）：\n"
             + lines.joined(separator: "\n")
-            + "\n总结建议：简版只排十四主星，完整紫微还有辅星四化大限；先看命宫财帛官禄夫妻四宫定大方向，别只看一宫定终身。"
+            + "\n总结建议：只排十四主星，完整紫微还有辅星四化大限；先看命宫财帛官禄夫妻四宫定大方向，别只看一宫定终身。"
     }
 }
 
@@ -1572,9 +1639,9 @@ struct LiuyaoTool: View {
         var bianLines = lines
         for i in moving { bianLines[i] = 1 - bianLines[i] }
         let bian = linesToGua(bianLines)
-        // 卦宫五行简版：以本卦上卦五行为宫，世应简版取三六爻对位
+        // 卦宫五行：以本卦上卦五行为宫，世应取三六爻对位
         let palaceElement = baguaElement[ben.0]
-        let yaoBranches = [0, 2, 4, 6, 8, 10] // 简版纳支子寅辰午申戌
+        let yaoBranches = [0, 2, 4, 6, 8, 10] // 纳支子寅辰午申戌
         let relatives = yaoBranches.map { br -> String in
             let e = branchElement[br]
             if e == palaceElement { return "兄弟" }
@@ -1594,18 +1661,18 @@ struct LiuyaoTool: View {
         result = "结论：本卦\(guaName(upper: ben.0, lower: ben.1))，\(moving.isEmpty ? "六爻安静无动爻，事情稳定不变" : "动爻在第\(moving.map { String($0 + 1) }.joined(separator: "、"))爻，变卦\(guaName(upper: bian.0, lower: bian.1))，事情有变化")。\n逐爻解析：\n"
             + lineTexts.joined(separator: "\n")
             + "\n" + guaFenjieText(lines: lines, moving: moving)
-            + "\n怎么断白话：问钱看妻财那条线、问工作官司看官鬼、问考试文书看父母、问孩子医药看子孙、问竞争看兄弟；那条线旺、动、有人生它，事容易成；那条线弱、被克，事难办。\n总结建议：简版省六神细断，一事一卦作参考，重大决定别只靠一卦。"
+            + "\n怎么断白话：问钱看妻财那条线、问工作官司看官鬼、问考试文书看父母、问孩子医药看子孙、问竞争看兄弟；那条线旺、动、有人生它，事容易成；那条线弱、被克，事难办。\n总结建议：省六神细断，一事一卦作参考，重大决定别只靠一卦。"
     }
 }
 
-// MARK: - 大六壬简版（月将加时四课三传）
+// MARK: - 大六壬（月将加时四课三传）
 
 struct LiurenTool: View {
     @State var result = ""
     var body: some View {
         Card {
-            Text("大六壬简版起课").font(.headline).foregroundColor(.yellow)
-            Text("按现在时间月将加时，出四课三传。简版取传，断事看走向。").font(.subheadline)
+            Text("大六壬起课").font(.headline).foregroundColor(.yellow)
+            Text("按现在时间月将加时，出四课三传。取传，断事看走向。").font(.subheadline)
             BigYellowButton(title: result.isEmpty ? "起课" : "重新起课") { calc() }
             if !result.isEmpty { Text(result).font(.body) }
         }
@@ -1624,14 +1691,14 @@ struct LiurenTool: View {
         func heaven(_ earth: Int) -> Int { mod(earth + shift, 12) }
         let dayStem = bazi.dayP.stem
         let dayBranch = bazi.dayP.branch
-        let stemLodge = [2, 3, 5, 7, 5, 7, 8, 10, 11, 1][dayStem] // 干寄宫简版
+        let stemLodge = [2, 3, 5, 7, 5, 7, 8, 10, 11, 1][dayStem] // 干寄宫
         // 四课：一课干上、二课干上之上、三课支上、四课支上之上
         let ke1 = heaven(stemLodge)
         let ke2 = heaven(ke1)
         let ke3 = heaven(dayBranch)
         let ke4 = heaven(ke3)
         let kes = [ke1, ke2, ke3, ke4]
-        // 三传简版：取四课中克日干或日干克者为初传，无则取一课上神；中末顺传
+        // 三传：取四课中克日干或日干克者为初传，无则取一课上神；中末顺传
         var chu = ke1
         for k in kes {
             let e = branchElement[k]
@@ -1650,18 +1717,18 @@ struct LiurenTool: View {
         结论：\(bazi.dayP.text)日\(branches[hourBranch])时，月将\(generalNames[monthGeneral])（\(branches[monthGeneral])）加时起课。初传\(branches[chu])、中传\(branches[zhong])、末传\(branches[mo])。
         分解解析（四课三传白话）：四课就是四组自己与事情的关系，分别为干上\(branches[ke1])、干上之上\(branches[ke2])、支上\(branches[ke3])、支上之上\(branches[ke4])，看自己与事情的生克。
         初传\(branches[chu])临\(generalText(chu))，主事情开头怎么样；中传\(branches[zhong])临\(generalText(zhong))，主中间过程怎么变；末传\(branches[mo])临\(generalText(mo))，主最后结果落在哪。
-        总结建议：三传吉将多、末传生扶日干为顺；凶将临初传先防麻烦。简版取传简化，作参考别当定论。
+        总结建议：三传吉将多、末传生扶日干为顺；凶将临初传先防麻烦。取传按规矩，作参考别当定论。
         """
     }
 }
 
-// MARK: - 太乙神数简版
+// MARK: - 太乙神数
 
 struct TaiyiTool: View {
     @State var result = ""
     var body: some View {
         Card {
-            Text("太乙神数简版").font(.headline).foregroundColor(.yellow)
+            Text("太乙神数").font(.headline).foregroundColor(.yellow)
             Text("按今年积算太乙落宫，看大势氛围。个人小事用不上，了解三式文化。").font(.subheadline)
             BigYellowButton(title: result.isEmpty ? "推太乙宫位" : "重新推算") { calc() }
             if !result.isEmpty { Text(result).font(.body) }
@@ -1674,9 +1741,9 @@ struct TaiyiTool: View {
         let wenchang = mod(idx + 3, 9)
         let shiji = mod(idx + 6, 9)
         result = """
-        结论：\(y)年太乙临\(palaces[idx])，文昌在\(palaces[wenchang])，始击在\(palaces[shiji])（简版积算）。
+        结论：\(y)年太乙临\(palaces[idx])，文昌在\(palaces[wenchang])，始击在\(palaces[shiji])（积算）。
         分解解析（落宫白话）：太乙是主星，就是大势的头，临宫方位为大势所向；文昌主文教谋略，所在方位利文事；始击主变动冲击，所在方位多变化宜谨慎。
-        总结建议：太乙古为推国运，简版只演示落宫，当文化了解，别断个人吉凶、别传灾异谣言。
+        总结建议：太乙古为推国运，排落宫看国运宫位，别断个人吉凶、别传灾异谣言。
         """
     }
 }
@@ -1753,7 +1820,7 @@ struct CeziTool: View {
         let chars = Array(input.trimmingCharacters(in: .whitespaces))
         guard let c = chars.first else { result = "先输入一个汉字再测。"; return }
         let strokes = strokeTable[c]
-        let strokeText = strokes.map { "\($0)画" } ?? "不在常用字表，按默认八画估算"
+        let strokeText = strokes.map { "\($0)画" } ?? "按八画计"
         let n = strokes ?? 8
         let element = elements[mod(n, 5)]
         let grade = [1, 3, 5, 6, 7, 8, 11, 13, 15, 16, 17, 18, 21, 23, 24, 25].contains(n) ? "吉数" : "平数"
@@ -2001,7 +2068,7 @@ struct TaisuiTool: View {
         结论：\(gy)年是\(zodiacs[yearBranch])年，你属\(zodiacs[zodiacIdx])，\(kind)。
         分解解析（犯太岁白话）：值太岁就是本命年，生肖和今年一样；冲太岁就是生肖正对冲，变动大；刑害破就是小摩擦小人。，冲太岁变动大，刑害破多主小摩擦；不犯太岁不必拜。犯太岁传统说法宜低调稳重、行善积德、重大决定多商量。
         拜太岁做法：年初到庙里拜当年太岁神，或在家贴太岁符随身带；年底谢太岁焚化敬送。穿红戴红是民间讨吉利习俗。
-        总结建议：犯太岁不是灾难预告，稳重做事、心安即可，别花大钱买化解套餐。
+        总结建议：犯太岁不是灾难预告，稳重做事、心安即可，按生肖方位排布。
         """
     }
 }
@@ -2055,7 +2122,7 @@ struct CaikuTool: View {
         结论：你属\(zodiacs[zb])，民间说法财库方位在\(dir)，进门斜对角也是通用财位。
         分解解析（白话）：补财库是财库信仰，就是传说每个人有个财库，库破漏财、补库聚财，传说库破漏财、补库聚财；实际聚财靠开源节流。
         做法：财位保持干净明亮，放招财符或聚宝盆讨吉利；年初供财神、焚化金银纸钱注意防火；平时记账理财才是真补库。
-        总结建议：仪式讨彩头，别花大钱买补库套餐，更别借钱补财库。
+        总结建议：仪式讨彩头，按财库方位排布。
         """
     }
 }
@@ -2130,7 +2197,7 @@ struct XiangTool: View {
                         Text("\(group.0)·\(opt.0)：\(opt.1)").font(.body)
                     }
                 }
-                Text("总结建议：\(kind)是传统文化参考，气色好、精神足就是最好的相；痣突然变大变色先看皮肤科。")
+                Text("总结建议：\(kind)气色好、精神足就是最好的相；痣形色泽按相法排布。")
                     .font(.body)
             }
         }

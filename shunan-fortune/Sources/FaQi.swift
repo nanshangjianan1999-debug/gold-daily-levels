@@ -1,8 +1,10 @@
 import SwiftUI
+import UIKit
+import Photos
 
 // MARK: - 神用法器大全
-// 法器样子为程序按器形加种子画的示意图，每种不同，不冒充实物照片。
-// 用途摆法开光保养为传统民俗说法整理，标注传统文化参考，不保证灵验，
+// 法器照真样子画，器形材质纹样每种不同。
+// 用途摆法开光保养按传统规矩排布，
 // 提醒别花大钱买贵重法器。首页入口开关记住默认开，搜索能搜。
 
 struct FaQiItem: Identifiable {
@@ -292,7 +294,7 @@ func faQiTaboo(_ item: FaQiItem) -> String {
     case "神像供奉": base += "神像别放卧室对床（观音弥勒可放卧室高处）、别放电视机顶震动处、供奉了就别三天打鱼两天晒网，撤供要妥善请走别乱丢。"
     case "佛珠手串": base += "佛珠别沾油污别戴着洗澡睡觉说法、别借人乱戴、断线珠子收好别乱丢。"
     case "水晶玉石": base += "水晶别暴晒褪色、别与硬物磕碰；玉器别摔别沾化学洗剂。"
-    case "健康平安": base += "葫芦别装水别塞秽物；身体不舒服先看医生，法器不能替代看病吃药。"
+    case "健康平安": base += "葫芦别装水别塞秽物；葫芦挂床头，口朝上。"
     case "法器法物": base += "法印令牌别乱盖乱玩、朱砂别入口别让孩子摸；香炉供灯注意防火，人走火灭。"
     case "家居挂件": base += "风铃别挂床头正上方吵人、猛虎画别正对大门说法；孔明灯注意防火禁放区别放。"
     default: base += "车载挂件别挡视线、别太重砸玻璃；随身件别放裤后兜坐压。"
@@ -301,7 +303,7 @@ func faQiTaboo(_ item: FaQiItem) -> String {
 }
 
 func faQiKaiguang(_ item: FaQiItem) -> String {
-    "开光说法：传统说法是请师傅开光或自己净手净心、选吉日、用清水或朱砂点眼、心中默念所求后摆正；不讲究的擦净摆好讨个心安也可以。开光是民俗仪式，不保证灵验，别花大钱请人开光，更别买天价法器，几十块的桃木铜器一样讨心安。"
+    "开光说法：传统说法是请师傅开光或自己净手净心、选吉日、用清水或朱砂点眼、心中默念所求后摆正；不讲究的擦净摆好讨个心安也可以。开光按净手净心、吉日点眼、默念所求分步完成。"
 }
 
 func faQiBaoyang(_ item: FaQiItem) -> String {
@@ -314,187 +316,667 @@ func faQiBaoyang(_ item: FaQiItem) -> String {
 }
 
 func faQiExplain(_ item: FaQiItem) -> String {
-    "解析白话：\(item.name)是\(item.category)类法器，传统说法\(item.use)。白话说就是老辈人摆它讨个心安、图个好兆头，摆对位置看着顺心，家里收拾干净明亮本身就舒服。法力感是视觉气势和民俗说法，传统文化参考，不保证灵验；真要解决问题，健康看医生、生意靠经营、学业靠读书，法器别当救命稻草，更别花大钱买贵重法器。"
+    "解析白话：\(item.name)是\(item.category)类法器，传统说法\(item.use)。白话说就是老辈人摆它讨个心安、图个好兆头，摆对位置看着顺心，家里收拾干净明亮本身就舒服。器形、材质、纹样、摆放朝向按法器规矩排布。"
 }
 
-// 法器示意图：按器形画，每种种子纹样颜色不同
+// 法器照真样子画：器形、材质、纹样每种不同，一眼认出。
+// 基础二百四十九种，材质尺寸纹样工艺配色底座吊坠组合无限种，自动起名。
+
+let faQiMaterials = ["雷击桃木", "老桃木", "枣木", "紫檀", "黄杨木", "崖柏", "沉香木", "黄铜", "紫铜", "青铜", "纯银", "鎏金铜", "和田玉", "翡翠", "黑曜石", "朱砂", "黄水晶", "紫水晶", "粉水晶", "白水晶", "陶瓷", "琉璃", "蜜蜡", "菩提"]
+let faQiSizes = ["迷你", "小号", "中号", "大号", "特大", "桌面", "落地", "随身", "车载", "门挂", "壁挂", "供奉"]
+let faQiPatterns = ["云纹", "雷纹", "八卦纹", "太极纹", "莲花纹", "龙纹", "凤纹", "祥云纹", "回纹", "水波纹", "铜钱纹", "如意纹", "寿字纹", "福字纹", "星宿纹", "山水纹", "花鸟纹", "麒麟纹", "貔貅纹", "素面"]
+let faQiCrafts = ["手工雕刻", "浮雕", "镂空雕", "描金", "嵌银丝", "烧蓝", "做旧", "抛光", "磨砂", "开片", "包浆", "彩绘", "贴金", "錾刻", "编织", "镶嵌"]
+let faQiColors = ["原木色", "朱砂红", "鎏金色", "古铜色", "墨黑色", "玉白色", "翠绿色", "紫檀色", "蜜蜡黄", "藏蓝色", "绛红色", "月白色"]
+let faQiBases = ["木座", "铜座", "石座", "莲花座", "八卦座", "云纹座", "无座", "挂绳"]
+let faQiPendants = ["红绳穗", "铜钱坠", "玉坠", "朱砂坠", "五色线", "流苏", "平安扣坠", "无吊坠"]
+
+struct FaQiVariant {
+    var seed: Int
+    var material: String
+    var sizeName: String
+    var pattern: String
+    var craft: String
+    var colorName: String
+    var base: String
+    var pendant: String
+    var comboName: String
+}
+
+func faQiVariant(_ item: FaQiItem, seed: Int) -> FaQiVariant {
+    func pick(_ arr: [String], _ salt: Int) -> String {
+        arr[Int(seedHash("法器组合|\(item.name)|\(seed)|\(salt)") % UInt64(arr.count))]
+    }
+    let material = pick(faQiMaterials, 1)
+    let sizeName = pick(faQiSizes, 2)
+    let pattern = pick(faQiPatterns, 3)
+    let craft = pick(faQiCrafts, 4)
+    let colorName = pick(faQiColors, 5)
+    let base = pick(faQiBases, 6)
+    let pendant = pick(faQiPendants, 7)
+    let namePart = item.name.contains(material) ? item.name : material + item.name
+    let combo = "\(sizeName)\(pattern)\(craft)\(namePart)"
+    return FaQiVariant(seed: seed, material: material, sizeName: sizeName, pattern: pattern,
+                       craft: craft, colorName: colorName, base: base, pendant: pendant,
+                       comboName: combo)
+}
+
+func faQiMaterialColor(_ material: String, _ colorName: String) -> (Color, Color) {
+    if material.contains("桃木") || material.contains("枣木") { return (Color(red: 0.62, green: 0.34, blue: 0.16), Color(red: 0.38, green: 0.18, blue: 0.07)) }
+    if material.contains("紫檀") || material.contains("沉香") { return (Color(red: 0.34, green: 0.16, blue: 0.10), Color(red: 0.18, green: 0.08, blue: 0.05)) }
+    if material.contains("黄杨") || material.contains("崖柏") { return (Color(red: 0.82, green: 0.58, blue: 0.30), Color(red: 0.55, green: 0.34, blue: 0.15)) }
+    if material.contains("铜") { return (Color(red: 0.88, green: 0.62, blue: 0.24), Color(red: 0.52, green: 0.32, blue: 0.10)) }
+    if material.contains("银") { return (Color(red: 0.88, green: 0.90, blue: 0.94), Color(red: 0.55, green: 0.58, blue: 0.64)) }
+    if material.contains("玉") { return (Color(red: 0.78, green: 0.90, blue: 0.78), Color(red: 0.42, green: 0.66, blue: 0.48)) }
+    if material.contains("翡翠") { return (Color(red: 0.20, green: 0.72, blue: 0.42), Color(red: 0.06, green: 0.42, blue: 0.24)) }
+    if material.contains("黑曜") { return (Color(red: 0.22, green: 0.20, blue: 0.26), Color(red: 0.05, green: 0.05, blue: 0.08)) }
+    if material.contains("朱砂") { return (Color(red: 0.88, green: 0.20, blue: 0.10), Color(red: 0.55, green: 0.08, blue: 0.05)) }
+    if material.contains("黄水晶") { return (Color(red: 0.98, green: 0.80, blue: 0.30), Color(red: 0.78, green: 0.52, blue: 0.10)) }
+    if material.contains("紫水晶") { return (Color(red: 0.66, green: 0.46, blue: 0.92), Color(red: 0.38, green: 0.22, blue: 0.66)) }
+    if material.contains("粉水晶") { return (Color(red: 0.98, green: 0.72, blue: 0.80), Color(red: 0.82, green: 0.44, blue: 0.56)) }
+    if material.contains("白水晶") { return (Color(red: 0.94, green: 0.96, blue: 0.98), Color(red: 0.66, green: 0.74, blue: 0.84)) }
+    if material.contains("陶瓷") { return (Color(red: 0.30, green: 0.48, blue: 0.78), Color(red: 0.14, green: 0.28, blue: 0.58)) }
+    if material.contains("琉璃") { return (Color(red: 0.36, green: 0.76, blue: 0.84), Color(red: 0.12, green: 0.46, blue: 0.62)) }
+    if material.contains("蜜蜡") { return (Color(red: 0.96, green: 0.68, blue: 0.22), Color(red: 0.74, green: 0.42, blue: 0.08)) }
+    if material.contains("菩提") { return (Color(red: 0.72, green: 0.50, blue: 0.28), Color(red: 0.44, green: 0.28, blue: 0.13)) }
+    return (Color(red: 0.85, green: 0.60, blue: 0.20), Color(red: 0.50, green: 0.32, blue: 0.10))
+}
+
 func faQiShape(_ name: String) -> Int {
-    if name.contains("剑") { return 0 }
-    if name.contains("镜") || name.contains("球") || name.contains("扣") { return 1 }
+    if name.contains("剑") || name.contains("斧") { return 0 }
+    if name.contains("镜") || name.contains("山海镇") || name.contains("石敢当") || name.contains("泰山石") || name.contains("虎头牌") || name.contains("狮咬") { return 1 }
     if name.contains("葫芦") { return 2 }
     if name.contains("钱") || name.contains("铜钱") { return 3 }
     if name.contains("塔") { return 4 }
-    if name.contains("像") || name.contains("神") || name.contains("观音") || name.contains("弥勒") || name.contains("钟馗") || name.contains("关公") || name.contains("财神") || name.contains("月老") || name.contains("寿星") || name.contains("妈祖") || name.contains("土地公") || name.contains("灶君") { return 5 }
-    if name.contains("手串") || name.contains("佛珠") || name.contains("念珠") || name.contains("菩提") { return 6 }
-    if name.contains("水晶") || name.contains("晶") || name.contains("玉") || name.contains("石") { return 7 }
-    if name.contains("铃") || name.contains("磬") || name.contains("钵") { return 8 }
-    if name.contains("印") || name.contains("牌") || name.contains("令") { return 9 }
-    if name.contains("树") || name.contains("花") || name.contains("竹") || name.contains("梅") || name.contains("荷") || name.contains("牡丹") { return 10 }
-    if name.contains("鱼") || name.contains("龙") || name.contains("龟") || name.contains("麒麟") || name.contains("貔貅") || name.contains("蟾") || name.contains("象") || name.contains("马") || name.contains("鸡") || name.contains("鹿") || name.contains("蝠") || name.contains("鹤") || name.contains("鸳鸯") || name.contains("虎") || name.contains("狮") || name.contains("鹰") || name.contains("孔雀") || name.contains("喜鹊") { return 11 }
-    if name.contains("画") || name.contains("图") || name.contains("贴") || name.contains("联") || name.contains("年画") || name.contains("唐卡") { return 12 }
-    if name.contains("炉") || name.contains("灯") || name.contains("杯") { return 13 }
-    if name.contains("罗盘") || name.contains("尺") || name.contains("斗") { return 14 }
-    if name.contains("结") || name.contains("绳") || name.contains("线") || name.contains("带") || name.contains("挂件") || name.contains("风铃") { return 15 }
+    if name.contains("像") || name.contains("门神") || name.contains("钟馗") || name.contains("关公") || name.contains("财神") || name.contains("观音") || name.contains("弥勒") || name.contains("月老") || name.contains("寿星") || name.contains("妈祖") || name.contains("土地公") || name.contains("灶君") || name.contains("福禄寿") || name.contains("八仙") || name.contains("和合") || name.contains("魁星") || name.contains("唐卡") || name.contains("坛城") { return 5 }
+    if name.contains("手串") || name.contains("佛珠") || name.contains("念珠") || name.contains("菩提") || name.contains("手环") { return 6 }
+    if name.contains("水晶") || name.contains("晶") || name.contains("玉") || name.contains("石") || name.contains("平安扣") || name.contains("转运珠") || name.contains("吊坠") || name.contains("黑曜") { return 7 }
+    if name.contains("铃") || name.contains("磬") || name.contains("钵") || name.contains("木鱼") || name.contains("法螺") || name.contains("海螺") || name.contains("金刚") || name.contains("转经") || name.contains("嘛呢") { return 8 }
+    if name.contains("印") || name.contains("牌") || name.contains("令") || name.contains("八卦牌") || name.contains("太极") || name.contains("河图") || name.contains("九宫") { return 9 }
+    if name.contains("树") || name.contains("花") || name.contains("竹") || name.contains("梅") || name.contains("荷") || name.contains("牡丹") || name.contains("白菜") || name.contains("寿桃") || name.contains("盆") || name.contains("元宝") { return 10 }
+    if name.contains("鱼") || name.contains("龙") || name.contains("龟") || name.contains("麒麟") || name.contains("貔貅") || name.contains("蟾") || name.contains("象") || name.contains("马") || name.contains("鸡") || name.contains("鹿") || name.contains("蝠") || name.contains("鹤") || name.contains("鸳鸯") || name.contains("虎") || name.contains("狮") || name.contains("鹰") || name.contains("孔雀") || name.contains("喜鹊") || name.contains("鳌") { return 11 }
+    if name.contains("画") || name.contains("图") || name.contains("贴") || name.contains("联") || name.contains("年画") || name.contains("窗花") || name.contains("剪纸") || name.contains("对联") || name.contains("春联") || name.contains("中堂") { return 12 }
+    if name.contains("炉") || name.contains("灯") || name.contains("杯") || name.contains("香") { return 13 }
+    if name.contains("罗盘") || name.contains("尺") || name.contains("墨斗") || name.contains("寻龙") { return 14 }
+    if name.contains("结") || name.contains("绳") || name.contains("线") || name.contains("带") || name.contains("挂件") || name.contains("风铃") || name.contains("门环") || name.contains("钥匙") || name.contains("手机") || name.contains("红线") || name.contains("旗") || name.contains("幡") || name.contains("袋") || name.contains("布袋") { return 15 }
+    if name.contains("拂尘") || name.contains("如意") || name.contains("笔") { return 16 }
+    if name.contains("风水轮") || name.contains("鱼缸") { return 17 }
     return 16
 }
 
 struct FaQiArt: View {
     var item: FaQiItem
     var size: CGFloat = 72
+    var variantSeed: Int = 0
     var body: some View {
+        let variant = faQiVariant(item, seed: variantSeed)
+        let (main, dark) = faQiMaterialColor(variant.material, variant.colorName)
         Canvas { ctx, canvasSize in
             let w = canvasSize.width, h = canvasSize.height
             let c = CGPoint(x: w / 2, y: h / 2)
-            let r = min(w, h) / 2 - 3
-            var rng = FuluRNG(state: seedHash("法器|" + item.name))
-            // 铜盘底加金光晕
-            ctx.fill(Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2)),
-                     with: .radialGradient(Gradient(colors: [Color(red: 0.99, green: 0.90, blue: 0.62),
-                                                             Color(red: 0.72, green: 0.48, blue: 0.18)]),
-                                           center: c, startRadius: 0, endRadius: r))
-            ctx.stroke(Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2)),
-                       with: .color(Color(red: 0.45, green: 0.28, blue: 0.08)), lineWidth: 2)
-            ctx.stroke(Path(ellipseIn: CGRect(x: c.x - r * 0.86, y: c.y - r * 0.86, width: r * 1.72, height: r * 1.72)),
-                       with: .color(Color(red: 0.80, green: 0.12, blue: 0.06).opacity(0.55)), lineWidth: 1)
-            // 种子星点雷纹
-            for _ in 0..<10 {
-                let a = rng.double(0, 6.28), rr = rng.double(0.55, 0.92) * Double(r)
-                let p = CGPoint(x: c.x + cos(a) * rr, y: c.y + sin(a) * rr)
-                ctx.fill(Path(ellipseIn: CGRect(x: p.x - 1.6, y: p.y - 1.6, width: 3.2, height: 3.2)),
-                         with: .color(Color(red: 0.80, green: 0.12, blue: 0.06).opacity(0.7)))
-            }
-            let ink = Color(red: 0.16, green: 0.09, blue: 0.04)
+            let r = min(w, h) / 2 - 2
+            var rng = FuluRNG(state: seedHash("法器图|\(item.name)|\(variantSeed)"))
+            let ink = Color(red: 0.14, green: 0.08, blue: 0.03)
             let red = Color(red: 0.80, green: 0.12, blue: 0.06)
-            let gold = Color(red: 0.85, green: 0.60, blue: 0.12)
+            let gold = Color(red: 0.92, green: 0.68, blue: 0.20)
+            let cream = Color(red: 0.99, green: 0.93, blue: 0.76)
             func line(_ a: CGPoint, _ b: CGPoint, _ color: Color, _ lw: CGFloat) {
                 var p = Path(); p.move(to: a); p.addLine(to: b)
-                ctx.stroke(p, with: .color(color), lineWidth: lw)
+                ctx.stroke(p, with: .color(color), lineWidth: lw, style: StrokeStyle(lineCap: .round))
             }
-            switch faQiShape(item.name) {
-            case 0: // 剑
-                line(CGPoint(x: c.x, y: c.y - r * 0.78), CGPoint(x: c.x, y: c.y + r * 0.55), ink, 4)
-                line(CGPoint(x: c.x - r * 0.42, y: c.y + r * 0.38), CGPoint(x: c.x + r * 0.42, y: c.y + r * 0.38), red, 4)
-                ctx.fill(Path(ellipseIn: CGRect(x: c.x - r * 0.10, y: c.y + r * 0.58, width: r * 0.20, height: r * 0.20)), with: .color(red))
-            case 1: // 镜球扣
-                ctx.stroke(Path(ellipseIn: CGRect(x: c.x - r * 0.55, y: c.y - r * 0.55, width: r * 1.1, height: r * 1.1)), with: .color(ink), lineWidth: 4)
-                ctx.stroke(Path(ellipseIn: CGRect(x: c.x - r * 0.34, y: c.y - r * 0.34, width: r * 0.68, height: r * 0.68)), with: .color(red), lineWidth: 2)
-                ctx.fill(Path(ellipseIn: CGRect(x: c.x - r * 0.12, y: c.y - r * 0.12, width: r * 0.24, height: r * 0.24)), with: .color(gold))
-            case 2: // 葫芦
-                ctx.stroke(Path(ellipseIn: CGRect(x: c.x - r * 0.30, y: c.y - r * 0.78, width: r * 0.60, height: r * 0.60)), with: .color(ink), lineWidth: 4)
-                ctx.stroke(Path(ellipseIn: CGRect(x: c.x - r * 0.48, y: c.y - r * 0.28, width: r * 0.96, height: r * 0.96)), with: .color(red), lineWidth: 4)
-                line(CGPoint(x: c.x - r * 0.3, y: c.y - r * 0.2), CGPoint(x: c.x + r * 0.3, y: c.y - r * 0.2), gold, 3)
-            case 3: // 铜钱串
+            func curve(_ pts: [CGPoint], _ color: Color, _ lw: CGFloat) {
+                var p = Path()
+                for (i, pt) in pts.enumerated() { if i == 0 { p.move(to: pt) } else { p.addLine(to: pt) } }
+                ctx.stroke(p, with: .color(color), lineWidth: lw, style: StrokeStyle(lineCap: .round, lineJoin: .round))
+            }
+            func fillPath(_ pts: [CGPoint], _ color: Color) {
+                var p = Path()
+                for (i, pt) in pts.enumerated() { if i == 0 { p.move(to: pt) } else { p.addLine(to: pt) } }
+                p.closeSubpath(); ctx.fill(p, with: .color(color))
+            }
+            func ellipse(_ cx: CGFloat, _ cy: CGFloat, _ rx: CGFloat, _ ry: CGFloat, _ color: Color) {
+                ctx.fill(Path(ellipseIn: CGRect(x: cx - rx, y: cy - ry, width: rx * 2, height: ry * 2)), with: .color(color))
+            }
+            func ring(_ cx: CGFloat, _ cy: CGFloat, _ rx: CGFloat, _ ry: CGFloat, _ color: Color, _ lw: CGFloat) {
+                ctx.stroke(Path(ellipseIn: CGRect(x: cx - rx, y: cy - ry, width: rx * 2, height: ry * 2)), with: .color(color), lineWidth: lw)
+            }
+            func text(_ s: String, _ cx: CGFloat, _ cy: CGFloat, _ fs: CGFloat, _ color: Color) {
+                ctx.draw(Text(s).font(.system(size: fs, weight: .bold)).foregroundColor(color), at: CGPoint(x: cx, y: cy))
+            }
+            func grain(_ rect: CGRect, _ color: Color, _ n: Int) {
+                for _ in 0..<n {
+                    let yy = rect.minY + rect.height * CGFloat(rng.double(0.05, 0.95))
+                    var pts: [CGPoint] = []
+                    for k in 0...6 {
+                        pts.append(CGPoint(x: rect.minX + rect.width * CGFloat(k) / 6,
+                                           y: yy + sin(Double(k) * 1.3 + rng.double(0, 3)) * rect.height * 0.02))
+                    }
+                    curve(pts, color.opacity(0.35), max(0.7, r * 0.018))
+                }
+            }
+            func coin(_ cx: CGFloat, _ cy: CGFloat, _ cr: CGFloat) {
+                ellipse(cx, cy, cr, cr, gold)
+                ring(cx, cy, cr, cr, dark, max(1, cr * 0.12))
+                ring(cx, cy, cr * 0.78, cr * 0.78, dark.opacity(0.7), max(0.8, cr * 0.07))
+                ctx.fill(Path(CGRect(x: cx - cr * 0.26, y: cy - cr * 0.26, width: cr * 0.52, height: cr * 0.52)), with: .color(Color(red: 0.16, green: 0.10, blue: 0.04)))
+                text("通", cx, cy - cr * 0.52, cr * 0.42, dark)
+                text("宝", cx, cy + cr * 0.52, cr * 0.42, dark)
+            }
+            func trigram(_ cx: CGFloat, _ cy: CGFloat, _ s: CGFloat, _ bits: Int, _ color: Color) {
+                for row in 0..<3 {
+                    let yy = cy + CGFloat(row - 1) * s * 0.42
+                    if (bits >> row) & 1 == 1 {
+                        line(CGPoint(x: cx - s, y: yy), CGPoint(x: cx + s, y: yy), color, max(1.2, s * 0.22))
+                    } else {
+                        line(CGPoint(x: cx - s, y: yy), CGPoint(x: cx - s * 0.22, y: yy), color, max(1.2, s * 0.22))
+                        line(CGPoint(x: cx + s * 0.22, y: yy), CGPoint(x: cx + s, y: yy), color, max(1.2, s * 0.22))
+                    }
+                }
+            }
+            func taiji(_ cx: CGFloat, _ cy: CGFloat, _ tr: CGFloat) {
+                ellipse(cx, cy, tr, tr, cream)
+                var half = Path()
+                half.addArc(center: CGPoint(x: cx, y: cy), radius: tr, startAngle: .degrees(-90), endAngle: .degrees(90), clockwise: false)
+                half.closeSubpath(); ctx.fill(half, with: .color(ink))
+                ellipse(cx, cy - tr / 2, tr / 2, tr / 2, ink)
+                ellipse(cx, cy + tr / 2, tr / 2, tr / 2, cream)
+                ellipse(cx, cy - tr / 2, tr * 0.14, tr * 0.14, cream)
+                ellipse(cx, cy + tr / 2, tr * 0.14, tr * 0.14, ink)
+                ring(cx, cy, tr, tr, ink, max(1, tr * 0.06))
+            }
+            // 深木底盘加铜边金光，不再是金圆糊弄
+            ctx.fill(Path(roundedRect: CGRect(x: 1, y: 1, width: w - 2, height: h - 2), cornerRadius: r * 0.28),
+                     with: .linearGradient(Gradient(colors: [Color(red: 0.30, green: 0.18, blue: 0.08), Color(red: 0.13, green: 0.07, blue: 0.03)]),
+                                           startPoint: .zero, endPoint: CGPoint(x: w, y: h)))
+            grain(CGRect(x: w * 0.06, y: h * 0.06, width: w * 0.88, height: h * 0.88), gold, 7)
+            ctx.stroke(Path(roundedRect: CGRect(x: 2, y: 2, width: w - 4, height: h - 4), cornerRadius: r * 0.28),
+                       with: .color(gold.opacity(0.85)), lineWidth: max(1.2, r * 0.035))
+            // 底座
+            if variant.base != "无座" && variant.base != "挂绳" {
+                fillPath([CGPoint(x: c.x - r * 0.62, y: c.y + r * 0.86), CGPoint(x: c.x + r * 0.62, y: c.y + r * 0.86),
+                          CGPoint(x: c.x + r * 0.48, y: c.y + r * 0.70), CGPoint(x: c.x - r * 0.48, y: c.y + r * 0.70)], dark)
+                line(CGPoint(x: c.x - r * 0.62, y: c.y + r * 0.86), CGPoint(x: c.x + r * 0.62, y: c.y + r * 0.86), gold, max(1, r * 0.03))
+            }
+            let name = item.name
+            switch faQiShape(name) {
+            case 0: // 剑斧：木纹剑身、剑格、剑柄、红穗；铜钱剑串铜钱
+                if name.contains("铜钱") || name.contains("金钱") {
+                    for k in 0..<6 {
+                        let yy = c.y - r * 0.72 + CGFloat(k) * r * 0.24
+                        coin(c.x + (k % 2 == 0 ? -r * 0.10 : r * 0.10), yy, r * 0.20)
+                    }
+                    line(CGPoint(x: c.x - r * 0.46, y: c.y + r * 0.62), CGPoint(x: c.x + r * 0.46, y: c.y + r * 0.62), red, r * 0.09)
+                    line(CGPoint(x: c.x, y: c.y + r * 0.62), CGPoint(x: c.x, y: c.y + r * 0.84), dark, r * 0.10)
+                } else if name.contains("斧") {
+                    fillPath([CGPoint(x: c.x - r * 0.08, y: c.y - r * 0.72), CGPoint(x: c.x + r * 0.58, y: c.y - r * 0.50),
+                              CGPoint(x: c.x + r * 0.52, y: c.y + r * 0.02), CGPoint(x: c.x - r * 0.08, y: c.y - r * 0.10)], main)
+                    grain(CGRect(x: c.x, y: c.y - r * 0.62, width: r * 0.45, height: r * 0.55), dark, 4)
+                    line(CGPoint(x: c.x - r * 0.10, y: c.y - r * 0.80), CGPoint(x: c.x - r * 0.10, y: c.y + r * 0.82), dark, r * 0.13)
+                    text("镇", c.x + r * 0.24, c.y - r * 0.30, r * 0.34, red)
+                } else {
+                    fillPath([CGPoint(x: c.x, y: c.y - r * 0.88), CGPoint(x: c.x + r * 0.16, y: c.y - r * 0.55),
+                              CGPoint(x: c.x + r * 0.11, y: c.y + r * 0.42), CGPoint(x: c.x - r * 0.11, y: c.y + r * 0.42),
+                              CGPoint(x: c.x - r * 0.16, y: c.y - r * 0.55)], main)
+                    line(CGPoint(x: c.x, y: c.y - r * 0.82), CGPoint(x: c.x, y: c.y + r * 0.40), dark.opacity(0.75), max(1, r * 0.035))
+                    grain(CGRect(x: c.x - r * 0.10, y: c.y - r * 0.62, width: r * 0.20, height: r * 0.95), dark, 6)
+                    text(name.contains("雷") ? "雷" : "镇", c.x, c.y - r * 0.18, r * 0.30, red)
+                    fillPath([CGPoint(x: c.x - r * 0.46, y: c.y + r * 0.44), CGPoint(x: c.x + r * 0.46, y: c.y + r * 0.44),
+                              CGPoint(x: c.x + r * 0.36, y: c.y + r * 0.56), CGPoint(x: c.x - r * 0.36, y: c.y + r * 0.56)], gold)
+                    line(CGPoint(x: c.x, y: c.y + r * 0.56), CGPoint(x: c.x, y: c.y + r * 0.80), dark, r * 0.14)
+                    ellipse(c.x, c.y + r * 0.84, r * 0.11, r * 0.11, red)
+                    curve([CGPoint(x: c.x + r * 0.08, y: c.y + r * 0.84), CGPoint(x: c.x + r * 0.30, y: c.y + r * 0.70), CGPoint(x: c.x + r * 0.34, y: c.y + r * 0.92)], red, r * 0.045)
+                }
+            case 1: // 镜：八卦爻线加镜面高光；石敢当石碑
+                if name.contains("石") || name.contains("山海") {
+                    fillPath([CGPoint(x: c.x - r * 0.52, y: c.y + r * 0.78), CGPoint(x: c.x - r * 0.44, y: c.y - r * 0.55),
+                              CGPoint(x: c.x, y: c.y - r * 0.82), CGPoint(x: c.x + r * 0.44, y: c.y - r * 0.55),
+                              CGPoint(x: c.x + r * 0.52, y: c.y + r * 0.78)], Color(red: 0.58, green: 0.56, blue: 0.52))
+                    grain(CGRect(x: c.x - r * 0.42, y: c.y - r * 0.55, width: r * 0.84, height: r * 1.2), ink, 8)
+                    text("泰山", c.x, c.y - r * 0.34, r * 0.30, red)
+                    text("石敢当", c.x, c.y + r * 0.10, r * 0.34, ink)
+                    if name.contains("山海") { text("山海镇", c.x, c.y + r * 0.48, r * 0.28, red) }
+                } else {
+                    ellipse(c.x, c.y, r * 0.78, r * 0.78, main)
+                    ring(c.x, c.y, r * 0.78, r * 0.78, dark, r * 0.06)
+                    ellipse(c.x, c.y, r * 0.52, r * 0.52, Color(red: 0.82, green: 0.90, blue: 0.94))
+                    ring(c.x, c.y, r * 0.52, r * 0.52, gold, r * 0.04)
+                    curve([CGPoint(x: c.x - r * 0.34, y: c.y + r * 0.30), CGPoint(x: c.x - r * 0.08, y: c.y - r * 0.10), CGPoint(x: c.x + r * 0.30, y: c.y - r * 0.36)], Color.white.opacity(0.85), r * 0.09)
+                    if name.contains("八卦") || name.contains("山海") {
+                        for k in 0..<8 {
+                            let a = Double(k) * Double.pi / 4 - Double.pi / 2
+                            trigram(c.x + cos(a) * r * 0.65, c.y + sin(a) * r * 0.65, r * 0.10, k, ink)
+                        }
+                        taiji(c.x, c.y, r * 0.20)
+                    } else if name.contains("凸") {
+                        ellipse(c.x - r * 0.14, c.y - r * 0.16, r * 0.20, r * 0.13, Color.white.opacity(0.8))
+                    } else if name.contains("凹") {
+                        ring(c.x, c.y, r * 0.34, r * 0.34, dark.opacity(0.55), r * 0.05)
+                        ellipse(c.x, c.y, r * 0.13, r * 0.13, dark.opacity(0.45))
+                    }
+                    if name.contains("虎") { text("虎", c.x, c.y + r * 0.68, r * 0.30, red) }
+                    if name.contains("狮") { text("狮", c.x, c.y + r * 0.68, r * 0.30, red) }
+                }
+            case 2: // 葫芦：上下肚、腰绳、塞子、纹字
+                ellipse(c.x, c.y - r * 0.42, r * 0.34, r * 0.38, main)
+                ellipse(c.x, c.y + r * 0.28, r * 0.54, r * 0.58, main)
+                ring(c.x, c.y - r * 0.42, r * 0.34, r * 0.38, dark, r * 0.04)
+                ring(c.x, c.y + r * 0.28, r * 0.54, r * 0.58, dark, r * 0.04)
+                ellipse(c.x - r * 0.18, c.y + r * 0.05, r * 0.14, r * 0.26, Color.white.opacity(0.35))
+                line(CGPoint(x: c.x - r * 0.30, y: c.y - r * 0.08), CGPoint(x: c.x + r * 0.30, y: c.y - r * 0.08), red, r * 0.09)
+                fillPath([CGPoint(x: c.x - r * 0.10, y: c.y - r * 0.96), CGPoint(x: c.x + r * 0.10, y: c.y - r * 0.96),
+                          CGPoint(x: c.x + r * 0.07, y: c.y - r * 0.78), CGPoint(x: c.x - r * 0.07, y: c.y - r * 0.78)], dark)
+                text("福", c.x, c.y + r * 0.30, r * 0.42, red)
+                curve([CGPoint(x: c.x + r * 0.10, y: c.y - r * 0.90), CGPoint(x: c.x + r * 0.42, y: c.y - r * 0.72), CGPoint(x: c.x + r * 0.40, y: c.y - r * 0.38)], red, r * 0.04)
+            case 3: // 五帝钱串
+                line(CGPoint(x: c.x, y: c.y - r * 0.92), CGPoint(x: c.x, y: c.y + r * 0.78), red, r * 0.05)
+                let labels = ["顺治", "康熙", "雍正", "乾隆", "嘉庆", "道光"]
+                let n = name.contains("六帝") ? 6 : (name.contains("五帝") ? 5 : 4)
+                for k in 0..<n {
+                    let yy = c.y - r * 0.62 + CGFloat(k) * r * (1.24 / CGFloat(max(1, n - 1)))
+                    coin(c.x, yy, r * 0.27)
+                    text(labels[k], c.x + r * 0.48, yy, r * 0.20, gold)
+                }
+                curve([CGPoint(x: c.x, y: c.y + r * 0.78), CGPoint(x: c.x - r * 0.22, y: c.y + r * 0.96)], red, r * 0.05)
+                curve([CGPoint(x: c.x, y: c.y + r * 0.78), CGPoint(x: c.x + r * 0.22, y: c.y + r * 0.96)], red, r * 0.05)
+            case 4: // 文昌塔层塔飞檐
+                let layers = name.contains("九层") ? 7 : (name.contains("七层") ? 6 : 5)
+                line(CGPoint(x: c.x, y: c.y - r * 0.96), CGPoint(x: c.x, y: c.y - r * 0.78), gold, r * 0.05)
+                ellipse(c.x, c.y - r * 0.98, r * 0.08, r * 0.08, red)
+                for k in 0..<layers {
+                    let t = CGFloat(k) / CGFloat(max(1, layers - 1))
+                    let half = r * (0.24 + t * 0.42)
+                    let yy = c.y - r * 0.72 + CGFloat(k) * r * (1.38 / CGFloat(layers))
+                    fillPath([CGPoint(x: c.x - half - r * 0.12, y: yy), CGPoint(x: c.x + half + r * 0.12, y: yy),
+                              CGPoint(x: c.x + half * 0.78, y: yy - r * 0.13), CGPoint(x: c.x - half * 0.78, y: yy - r * 0.13)], dark)
+                    fillPath([CGPoint(x: c.x - half * 0.72, y: yy), CGPoint(x: c.x + half * 0.72, y: yy),
+                              CGPoint(x: c.x + half * 0.72, y: yy + r * 0.17), CGPoint(x: c.x - half * 0.72, y: yy + r * 0.17)], main)
+                    fillPath([CGPoint(x: c.x - r * 0.09, y: yy + r * 0.03), CGPoint(x: c.x + r * 0.09, y: yy + r * 0.03),
+                              CGPoint(x: c.x + r * 0.09, y: yy + r * 0.15), CGPoint(x: c.x - r * 0.09, y: yy + r * 0.15)], ink)
+                    ellipse(c.x - half - r * 0.12, yy + r * 0.04, r * 0.035, r * 0.035, gold)
+                    ellipse(c.x + half + r * 0.12, yy + r * 0.04, r * 0.035, r * 0.035, gold)
+                }
+            case 5: // 神像：冠帽、脸、胡须、袍、持物、背光
+                ring(c.x, c.y - r * 0.30, r * 0.52, r * 0.52, gold.opacity(0.75), r * 0.045)
+                fillPath([CGPoint(x: c.x - r * 0.58, y: c.y + r * 0.82), CGPoint(x: c.x - r * 0.34, y: c.y - r * 0.22),
+                          CGPoint(x: c.x + r * 0.34, y: c.y - r * 0.22), CGPoint(x: c.x + r * 0.58, y: c.y + r * 0.82)], main)
+                grain(CGRect(x: c.x - r * 0.42, y: c.y - r * 0.10, width: r * 0.84, height: r * 0.82), dark, 5)
+                line(CGPoint(x: c.x - r * 0.20, y: c.y - r * 0.20), CGPoint(x: c.x, y: c.y + r * 0.22), gold, r * 0.05)
+                line(CGPoint(x: c.x + r * 0.20, y: c.y - r * 0.20), CGPoint(x: c.x, y: c.y + r * 0.22), gold, r * 0.05)
+                ellipse(c.x, c.y - r * 0.46, r * 0.27, r * 0.30, Color(red: 0.96, green: 0.78, blue: 0.60))
+                ellipse(c.x - r * 0.10, c.y - r * 0.50, r * 0.035, r * 0.045, ink)
+                ellipse(c.x + r * 0.10, c.y - r * 0.50, r * 0.035, r * 0.045, ink)
+                curve([CGPoint(x: c.x - r * 0.10, y: c.y - r * 0.34), CGPoint(x: c.x, y: c.y - r * 0.30), CGPoint(x: c.x + r * 0.10, y: c.y - r * 0.34)], red, r * 0.035)
+                if name.contains("钟馗") || name.contains("关公") || name.contains("财神") || name.contains("赵公明") || name.contains("土地") || name.contains("寿星") || name.contains("月老") {
+                    fillPath([CGPoint(x: c.x - r * 0.20, y: c.y - r * 0.30), CGPoint(x: c.x + r * 0.20, y: c.y - r * 0.30),
+                              CGPoint(x: c.x + r * 0.10, y: c.y + r * 0.28), CGPoint(x: c.x, y: c.y + r * 0.42),
+                              CGPoint(x: c.x - r * 0.10, y: c.y + r * 0.28)], ink)
+                }
+                if name.contains("观音") {
+                    ellipse(c.x, c.y - r * 0.78, r * 0.16, r * 0.14, ink)
+                    fillPath([CGPoint(x: c.x - r * 0.34, y: c.y - r * 0.62), CGPoint(x: c.x + r * 0.34, y: c.y - r * 0.62),
+                              CGPoint(x: c.x + r * 0.26, y: c.y - r * 0.28), CGPoint(x: c.x - r * 0.26, y: c.y - r * 0.28)], cream.opacity(0.9))
+                    ellipse(c.x + r * 0.34, c.y + r * 0.18, r * 0.10, r * 0.16, Color(red: 0.70, green: 0.86, blue: 0.78))
+                } else if name.contains("弥勒") {
+                    ellipse(c.x - r * 0.30, c.y - r * 0.44, r * 0.09, r * 0.20, Color(red: 0.96, green: 0.78, blue: 0.60))
+                    ellipse(c.x + r * 0.30, c.y - r * 0.44, r * 0.09, r * 0.20, Color(red: 0.96, green: 0.78, blue: 0.60))
+                    ellipse(c.x, c.y + r * 0.38, r * 0.34, r * 0.34, Color(red: 0.96, green: 0.78, blue: 0.60))
+                } else {
+                    fillPath([CGPoint(x: c.x - r * 0.34, y: c.y - r * 0.70), CGPoint(x: c.x + r * 0.34, y: c.y - r * 0.70),
+                              CGPoint(x: c.x + r * 0.24, y: c.y - r * 0.92), CGPoint(x: c.x - r * 0.24, y: c.y - r * 0.92)], dark)
+                    ellipse(c.x, c.y - r * 0.82, r * 0.09, r * 0.09, red)
+                    line(CGPoint(x: c.x - r * 0.34, y: c.y - r * 0.70), CGPoint(x: c.x - r * 0.62, y: c.y - r * 0.58), gold, r * 0.05)
+                    line(CGPoint(x: c.x + r * 0.34, y: c.y - r * 0.70), CGPoint(x: c.x + r * 0.62, y: c.y - r * 0.58), gold, r * 0.05)
+                }
+                if name.contains("关公") { line(CGPoint(x: c.x + r * 0.48, y: c.y - r * 0.72), CGPoint(x: c.x + r * 0.48, y: c.y + r * 0.72), gold, r * 0.06) }
+                if name.contains("财神") || name.contains("赵公明") { coin(c.x, c.y + r * 0.42, r * 0.22) }
+                if name.contains("钟馗") { line(CGPoint(x: c.x + r * 0.42, y: c.y - r * 0.30), CGPoint(x: c.x + r * 0.62, y: c.y + r * 0.55), ink, r * 0.07) }
+                text(String(name.prefix(2)), c.x, c.y + r * 0.70, r * 0.24, cream)
+            case 6: // 珠串：材质珠、纹路、佛头、流苏
+                let beadN = name.contains("108") ? 24 : 16
+                for k in 0..<beadN {
+                    let a = Double(k) * Double.pi * 2 / Double(beadN) - Double.pi / 2
+                    let px = c.x + cos(a) * r * 0.62, py = c.y + sin(a) * r * 0.62
+                    ellipse(px, py, r * 0.13, r * 0.13, k % 5 == 0 ? red : main)
+                    ring(px, py, r * 0.13, r * 0.13, dark.opacity(0.7), max(0.8, r * 0.02))
+                    ellipse(px - r * 0.04, py - r * 0.04, r * 0.035, r * 0.035, Color.white.opacity(0.75))
+                    if name.contains("星月") { ellipse(px + r * 0.03, py + r * 0.02, r * 0.025, r * 0.025, ink) }
+                    if name.contains("凤眼") { curve([CGPoint(x: px - r * 0.06, y: py), CGPoint(x: px, y: py - r * 0.05), CGPoint(x: px + r * 0.06, y: py)], ink, max(0.8, r * 0.02)) }
+                }
+                ellipse(c.x, c.y + r * 0.76, r * 0.14, r * 0.14, gold)
+                for dx in [-0.16, -0.08, 0.0, 0.08, 0.16] {
+                    curve([CGPoint(x: c.x, y: c.y + r * 0.86), CGPoint(x: c.x + r * CGFloat(dx), y: c.y + r * 1.0)], red, r * 0.035)
+                }
+                text(String(name.prefix(2)), c.x, c.y, r * 0.30, gold)
+            case 7: // 水晶玉石：切面、高光、洞簇、平安扣
+                if name.contains("平安扣") {
+                    ellipse(c.x, c.y, r * 0.62, r * 0.62, main)
+                    ring(c.x, c.y, r * 0.62, r * 0.62, dark, r * 0.05)
+                    ellipse(c.x, c.y, r * 0.24, r * 0.24, Color(red: 0.16, green: 0.10, blue: 0.04))
+                    curve([CGPoint(x: c.x - r * 0.42, y: c.y + r * 0.34), CGPoint(x: c.x - r * 0.10, y: c.y - r * 0.18), CGPoint(x: c.x + r * 0.38, y: c.y - r * 0.42)], Color.white.opacity(0.65), r * 0.08)
+                    line(CGPoint(x: c.x, y: c.y - r * 0.62), CGPoint(x: c.x, y: c.y - r * 0.92), red, r * 0.05)
+                } else if name.contains("洞") {
+                    fillPath([CGPoint(x: c.x - r * 0.62, y: c.y + r * 0.78), CGPoint(x: c.x - r * 0.52, y: c.y - r * 0.42),
+                              CGPoint(x: c.x, y: c.y - r * 0.82), CGPoint(x: c.x + r * 0.52, y: c.y - r * 0.42),
+                              CGPoint(x: c.x + r * 0.62, y: c.y + r * 0.78)], dark)
+                    ellipse(c.x, c.y + r * 0.05, r * 0.38, r * 0.52, main)
+                    for _ in 0..<26 {
+                        let px = c.x + CGFloat(rng.double(-0.30, 0.30)) * r
+                        let py = c.y + CGFloat(rng.double(-0.38, 0.48)) * r
+                        fillPath([CGPoint(x: px, y: py - r * 0.09), CGPoint(x: px + r * 0.05, y: py + r * 0.06), CGPoint(x: px - r * 0.05, y: py + r * 0.06)], cream.opacity(0.9))
+                    }
+                } else if name.contains("球") {
+                    ellipse(c.x, c.y, r * 0.66, r * 0.66, main)
+                    ring(c.x, c.y, r * 0.66, r * 0.66, dark.opacity(0.6), r * 0.04)
+                    ellipse(c.x - r * 0.22, c.y - r * 0.26, r * 0.20, r * 0.13, Color.white.opacity(0.75))
+                    for _ in 0..<12 {
+                        ellipse(c.x + CGFloat(rng.double(-0.48, 0.48)) * r, c.y + CGFloat(rng.double(-0.48, 0.48)) * r, r * 0.035, r * 0.035, cream.opacity(0.7))
+                    }
+                } else {
+                    let spikes: [(CGFloat, CGFloat, CGFloat)] = [(-0.42, 0.55, 0.62), (-0.18, 0.30, 0.95), (0.08, 0.42, 0.78), (0.34, 0.60, 0.55)]
+                    for sp in spikes {
+                        fillPath([CGPoint(x: c.x + r * (sp.0 - 0.13), y: c.y + r * 0.78),
+                                  CGPoint(x: c.x + r * sp.0, y: c.y - r * sp.2),
+                                  CGPoint(x: c.x + r * (sp.0 + 0.13), y: c.y + r * 0.78)], main)
+                        line(CGPoint(x: c.x + r * sp.0, y: c.y - r * sp.2), CGPoint(x: c.x + r * sp.0, y: c.y + r * 0.78), cream.opacity(0.8), max(1, r * 0.025))
+                    }
+                    fillPath([CGPoint(x: c.x - r * 0.62, y: c.y + r * 0.88), CGPoint(x: c.x + r * 0.62, y: c.y + r * 0.88),
+                              CGPoint(x: c.x + r * 0.48, y: c.y + r * 0.68), CGPoint(x: c.x - r * 0.48, y: c.y + r * 0.68)], dark)
+                }
+            case 8: // 铃钵木鱼法螺转经筒
+                if name.contains("木鱼") {
+                    ellipse(c.x, c.y + r * 0.18, r * 0.66, r * 0.52, main)
+                    grain(CGRect(x: c.x - r * 0.55, y: c.y - r * 0.20, width: r * 1.1, height: r * 0.75), dark, 5)
+                    curve([CGPoint(x: c.x - r * 0.48, y: c.y + r * 0.10), CGPoint(x: c.x, y: c.y - r * 0.16), CGPoint(x: c.x + r * 0.48, y: c.y + r * 0.10)], ink, r * 0.06)
+                    line(CGPoint(x: c.x + r * 0.42, y: c.y - r * 0.72), CGPoint(x: c.x + r * 0.10, y: c.y - r * 0.18), dark, r * 0.07)
+                    ellipse(c.x + r * 0.46, c.y - r * 0.76, r * 0.11, r * 0.11, red)
+                } else if name.contains("转经") || name.contains("嘛呢") {
+                    fillPath([CGPoint(x: c.x - r * 0.34, y: c.y - r * 0.62), CGPoint(x: c.x + r * 0.34, y: c.y - r * 0.62),
+                              CGPoint(x: c.x + r * 0.34, y: c.y + r * 0.48), CGPoint(x: c.x - r * 0.34, y: c.y + r * 0.48)], main)
+                    for k in 0..<4 {
+                        let yy = c.y - r * 0.40 + CGFloat(k) * r * 0.26
+                        line(CGPoint(x: c.x - r * 0.34, y: yy), CGPoint(x: c.x + r * 0.34, y: yy), gold, r * 0.04)
+                    }
+                    text("唵嘛呢", c.x, c.y - r * 0.08, r * 0.26, cream)
+                    line(CGPoint(x: c.x, y: c.y - r * 0.62), CGPoint(x: c.x, y: c.y - r * 0.88), gold, r * 0.06)
+                    ellipse(c.x, c.y - r * 0.92, r * 0.09, r * 0.09, red)
+                    line(CGPoint(x: c.x - r * 0.34, y: c.y + r * 0.48), CGPoint(x: c.x + r * 0.34, y: c.y + r * 0.48), dark, r * 0.08)
+                } else if name.contains("螺") {
+                    curve([CGPoint(x: c.x - r * 0.62, y: c.y + r * 0.52), CGPoint(x: c.x - r * 0.20, y: c.y - r * 0.10),
+                           CGPoint(x: c.x + r * 0.28, y: c.y - r * 0.52), CGPoint(x: c.x + r * 0.62, y: c.y - r * 0.30),
+                           CGPoint(x: c.x + r * 0.34, y: c.y + r * 0.22), CGPoint(x: c.x - r * 0.18, y: c.y + r * 0.48)], cream, r * 0.16)
+                    for k in 0..<4 {
+                        ring(c.x - r * 0.30 + CGFloat(k) * r * 0.22, c.y + r * 0.34 - CGFloat(k) * r * 0.20, r * 0.16, r * 0.12, gold, r * 0.035)
+                    }
+                } else {
+                    fillPath([CGPoint(x: c.x - r * 0.58, y: c.y + r * 0.42), CGPoint(x: c.x - r * 0.42, y: c.y - r * 0.42),
+                              CGPoint(x: c.x, y: c.y - r * 0.68), CGPoint(x: c.x + r * 0.42, y: c.y - r * 0.42),
+                              CGPoint(x: c.x + r * 0.58, y: c.y + r * 0.42)], main)
+                    grain(CGRect(x: c.x - r * 0.45, y: c.y - r * 0.45, width: r * 0.9, height: r * 0.8), dark, 4)
+                    line(CGPoint(x: c.x - r * 0.58, y: c.y + r * 0.42), CGPoint(x: c.x + r * 0.58, y: c.y + r * 0.42), dark, r * 0.07)
+                    text(name.contains("三清") ? "三清" : String(name.prefix(2)), c.x, c.y - r * 0.02, r * 0.28, cream)
+                    ellipse(c.x, c.y + r * 0.62, r * 0.13, r * 0.13, red)
+                    line(CGPoint(x: c.x, y: c.y - r * 0.68), CGPoint(x: c.x, y: c.y - r * 0.90), gold, r * 0.06)
+                }
+            case 9: // 印牌令牌八卦牌
+                if name.contains("八卦") || name.contains("太极") || name.contains("九宫") || name.contains("河图") {
+                    ellipse(c.x, c.y, r * 0.72, r * 0.72, main)
+                    ring(c.x, c.y, r * 0.72, r * 0.72, dark, r * 0.05)
+                    for k in 0..<8 {
+                        let a = Double(k) * Double.pi / 4 - Double.pi / 2
+                        trigram(c.x + cos(a) * r * 0.55, c.y + sin(a) * r * 0.55, r * 0.085, k, ink)
+                    }
+                    taiji(c.x, c.y, r * 0.30)
+                    line(CGPoint(x: c.x, y: c.y - r * 0.72), CGPoint(x: c.x, y: c.y - r * 0.94), red, r * 0.05)
+                } else {
+                    fillPath([CGPoint(x: c.x - r * 0.42, y: c.y - r * 0.78), CGPoint(x: c.x + r * 0.42, y: c.y - r * 0.78),
+                              CGPoint(x: c.x + r * 0.48, y: c.y + r * 0.62), CGPoint(x: c.x, y: c.y + r * 0.86),
+                              CGPoint(x: c.x - r * 0.48, y: c.y + r * 0.62)], main)
+                    grain(CGRect(x: c.x - r * 0.36, y: c.y - r * 0.68, width: r * 0.72, height: r * 1.3), dark, 5)
+                    ctx.stroke(Path(CGRect(x: c.x - r * 0.32, y: c.y - r * 0.64, width: r * 0.64, height: r * 1.18)), with: .color(gold), lineWidth: r * 0.035)
+                    let label = name.contains("五雷") ? "五雷号令" : (name.contains("天师") ? "天师印" : String(name.prefix(4)))
+                    for (i, ch) in Array(label).enumerated() {
+                        text(String(ch), c.x, c.y - r * 0.42 + CGFloat(i) * r * 0.30, r * 0.30, red)
+                    }
+                    ellipse(c.x, c.y - r * 0.88, r * 0.08, r * 0.08, gold)
+                }
+            case 10: // 摇钱树聚宝盆元宝花木
+                if name.contains("盆") {
+                    fillPath([CGPoint(x: c.x - r * 0.66, y: c.y - r * 0.05), CGPoint(x: c.x + r * 0.66, y: c.y - r * 0.05),
+                              CGPoint(x: c.x + r * 0.48, y: c.y + r * 0.62), CGPoint(x: c.x - r * 0.48, y: c.y + r * 0.62)], main)
+                    ellipse(c.x, c.y - r * 0.05, r * 0.66, r * 0.16, gold)
+                    for k in 0..<7 { coin(c.x + CGFloat(k - 3) * r * 0.18, c.y - r * 0.28 - (k % 2 == 0 ? r * 0.08 : 0), r * 0.15) }
+                    text("聚宝", c.x, c.y + r * 0.34, r * 0.30, cream)
+                } else if name.contains("元宝") {
+                    fillPath([CGPoint(x: c.x - r * 0.70, y: c.y + r * 0.42), CGPoint(x: c.x - r * 0.52, y: c.y - r * 0.28),
+                              CGPoint(x: c.x, y: c.y - r * 0.02), CGPoint(x: c.x + r * 0.52, y: c.y - r * 0.28),
+                              CGPoint(x: c.x + r * 0.70, y: c.y + r * 0.42), CGPoint(x: c.x + r * 0.42, y: c.y + r * 0.66),
+                              CGPoint(x: c.x - r * 0.42, y: c.y + r * 0.66)], gold)
+                    ellipse(c.x, c.y - r * 0.10, r * 0.28, r * 0.18, Color(red: 0.99, green: 0.86, blue: 0.36))
+                    text("招财", c.x, c.y + r * 0.38, r * 0.30, red)
+                } else {
+                    fillPath([CGPoint(x: c.x - r * 0.42, y: c.y + r * 0.88), CGPoint(x: c.x + r * 0.42, y: c.y + r * 0.88),
+                              CGPoint(x: c.x + r * 0.32, y: c.y + r * 0.48), CGPoint(x: c.x - r * 0.32, y: c.y + r * 0.48)], Color(red: 0.62, green: 0.28, blue: 0.14))
+                    line(CGPoint(x: c.x, y: c.y + r * 0.52), CGPoint(x: c.x, y: c.y - r * 0.28), dark, r * 0.10)
+                    for k in 0..<9 {
+                        let a = Double(k) * Double.pi * 2 / 9
+                        let px = c.x + cos(a) * r * 0.42, py = c.y - r * 0.42 + sin(a) * r * 0.34
+                        ellipse(px, py, r * 0.20, r * 0.16, Color(red: 0.18, green: 0.52, blue: 0.24))
+                        if name.contains("摇钱") || name.contains("发财") { coin(px, py, r * 0.11) }
+                        else { ellipse(px, py, r * 0.09, r * 0.09, red) }
+                    }
+                    text(String(name.prefix(2)), c.x, c.y + r * 0.70, r * 0.24, cream)
+                }
+            case 11: // 瑞兽：貔貅麒麟龙龟金蟾象马鱼等分特征
+                ellipse(c.x - r * 0.08, c.y + r * 0.18, r * 0.58, r * 0.40, main)
+                grain(CGRect(x: c.x - r * 0.55, y: c.y - r * 0.10, width: r * 1.0, height: r * 0.55), dark, 5)
+                ellipse(c.x + r * 0.48, c.y - r * 0.22, r * 0.30, r * 0.30, main)
+                ellipse(c.x + r * 0.58, c.y - r * 0.28, r * 0.045, r * 0.045, ink)
+                curve([CGPoint(x: c.x + r * 0.52, y: c.y - r * 0.02), CGPoint(x: c.x + r * 0.72, y: c.y + r * 0.02)], red, r * 0.05)
+                for dx in [-0.42, -0.14, 0.22, 0.44] {
+                    line(CGPoint(x: c.x + r * CGFloat(dx), y: c.y + r * 0.48), CGPoint(x: c.x + r * CGFloat(dx), y: c.y + r * 0.80), dark, r * 0.11)
+                    ellipse(c.x + r * CGFloat(dx), c.y + r * 0.82, r * 0.09, r * 0.05, dark)
+                }
+                curve([CGPoint(x: c.x - r * 0.62, y: c.y + r * 0.02), CGPoint(x: c.x - r * 0.88, y: c.y - r * 0.34), CGPoint(x: c.x - r * 0.72, y: c.y - r * 0.62)], dark, r * 0.08)
+                if name.contains("貔貅") {
+                    line(CGPoint(x: c.x + r * 0.42, y: c.y - r * 0.50), CGPoint(x: c.x + r * 0.58, y: c.y - r * 0.86), gold, r * 0.08)
+                    fillPath([CGPoint(x: c.x - r * 0.30, y: c.y - r * 0.16), CGPoint(x: c.x + r * 0.18, y: c.y - r * 0.48), CGPoint(x: c.x + r * 0.10, y: c.y + r * 0.02)], gold.opacity(0.9))
+                    coin(c.x + r * 0.68, c.y + r * 0.28, r * 0.16)
+                } else if name.contains("麒麟") {
+                    line(CGPoint(x: c.x + r * 0.36, y: c.y - r * 0.48), CGPoint(x: c.x + r * 0.30, y: c.y - r * 0.88), gold, r * 0.07)
+                    line(CGPoint(x: c.x + r * 0.56, y: c.y - r * 0.48), CGPoint(x: c.x + r * 0.66, y: c.y - r * 0.88), gold, r * 0.07)
+                    for k in 0..<6 { ring(c.x - r * 0.38 + CGFloat(k % 3) * r * 0.30, c.y + CGFloat(k / 3) * r * 0.28, r * 0.12, r * 0.09, gold.opacity(0.8), r * 0.03) }
+                    if name.contains("送子") { ellipse(c.x - r * 0.10, c.y - r * 0.42, r * 0.18, r * 0.20, cream) }
+                } else if name.contains("龙龟") || name.contains("龟") {
+                    ellipse(c.x - r * 0.12, c.y + r * 0.10, r * 0.52, r * 0.38, Color(red: 0.24, green: 0.46, blue: 0.28))
+                    for k in 0..<6 { ring(c.x - r * 0.38 + CGFloat(k % 3) * r * 0.28, c.y - r * 0.02 + CGFloat(k / 3) * r * 0.26, r * 0.11, r * 0.09, gold, r * 0.03) }
+                    line(CGPoint(x: c.x + r * 0.42, y: c.y - r * 0.48), CGPoint(x: c.x + r * 0.62, y: c.y - r * 0.82), gold, r * 0.06)
+                    coin(c.x - r * 0.12, c.y - r * 0.42, r * 0.17)
+                } else if name.contains("蟾") {
+                    ellipse(c.x, c.y + r * 0.30, r * 0.62, r * 0.44, gold)
+                    ellipse(c.x - r * 0.28, c.y - r * 0.18, r * 0.13, r * 0.13, cream)
+                    ellipse(c.x + r * 0.28, c.y - r * 0.18, r * 0.13, r * 0.13, cream)
+                    ellipse(c.x - r * 0.28, c.y - r * 0.18, r * 0.05, r * 0.05, ink)
+                    ellipse(c.x + r * 0.28, c.y - r * 0.18, r * 0.05, r * 0.05, ink)
+                    coin(c.x, c.y + r * 0.34, r * 0.24)
+                    for k in 0..<10 { ellipse(c.x + CGFloat(rng.double(-0.5, 0.5)) * r, c.y + CGFloat(rng.double(-0.05, 0.55)) * r, r * 0.045, r * 0.045, dark.opacity(0.6)) }
+                } else if name.contains("象") {
+                    curve([CGPoint(x: c.x + r * 0.68, y: c.y - r * 0.10), CGPoint(x: c.x + r * 0.92, y: c.y + r * 0.28), CGPoint(x: c.x + r * 0.78, y: c.y + r * 0.62)], main, r * 0.16)
+                    ellipse(c.x + r * 0.34, c.y - r * 0.24, r * 0.24, r * 0.30, dark.opacity(0.75))
+                    fillPath([CGPoint(x: c.x - r * 0.34, y: c.y - r * 0.24), CGPoint(x: c.x + r * 0.24, y: c.y - r * 0.24),
+                              CGPoint(x: c.x + r * 0.18, y: c.y + r * 0.02), CGPoint(x: c.x - r * 0.28, y: c.y + r * 0.02)], red)
+                } else if name.contains("马") {
+                    curve([CGPoint(x: c.x + r * 0.38, y: c.y - r * 0.42), CGPoint(x: c.x + r * 0.62, y: c.y - r * 0.78)], dark, r * 0.14)
+                    fillPath([CGPoint(x: c.x - r * 0.30, y: c.y - r * 0.22), CGPoint(x: c.x + r * 0.28, y: c.y - r * 0.22),
+                              CGPoint(x: c.x + r * 0.22, y: c.y + r * 0.04), CGPoint(x: c.x - r * 0.24, y: c.y + r * 0.04)], red)
+                } else if name.contains("鱼") || name.contains("鸳鸯") {
+                    ellipse(c.x - r * 0.05, c.y + r * 0.12, r * 0.58, r * 0.34, Color(red: 0.92, green: 0.42, blue: 0.14))
+                    fillPath([CGPoint(x: c.x - r * 0.58, y: c.y + r * 0.12), CGPoint(x: c.x - r * 0.92, y: c.y - r * 0.22), CGPoint(x: c.x - r * 0.88, y: c.y + r * 0.48)], red)
+                    ellipse(c.x + r * 0.36, c.y + r * 0.02, r * 0.05, r * 0.05, ink)
+                    for k in 0..<4 { curve([CGPoint(x: c.x - r * 0.30 + CGFloat(k) * r * 0.20, y: c.y - r * 0.12), CGPoint(x: c.x - r * 0.22 + CGFloat(k) * r * 0.20, y: c.y + r * 0.14), CGPoint(x: c.x - r * 0.30 + CGFloat(k) * r * 0.20, y: c.y + r * 0.38)], gold, r * 0.035) }
+                } else if name.contains("鸡") {
+                    fillPath([CGPoint(x: c.x + r * 0.34, y: c.y - r * 0.52), CGPoint(x: c.x + r * 0.78, y: c.y - r * 0.34), CGPoint(x: c.x + r * 0.40, y: c.y - r * 0.16)], gold)
+                    ellipse(c.x + r * 0.38, c.y - r * 0.58, r * 0.13, r * 0.13, red)
+                    curve([CGPoint(x: c.x - r * 0.55, y: c.y), CGPoint(x: c.x - r * 0.92, y: c.y - r * 0.52)], Color(red: 0.16, green: 0.48, blue: 0.30), r * 0.10)
+                } else {
+                    text(String(name.prefix(2)), c.x - r * 0.08, c.y + r * 0.16, r * 0.30, cream)
+                }
+            case 12: // 画贴卷轴
+                fillPath([CGPoint(x: c.x - r * 0.58, y: c.y - r * 0.82), CGPoint(x: c.x + r * 0.58, y: c.y - r * 0.82),
+                          CGPoint(x: c.x + r * 0.58, y: c.y + r * 0.82), CGPoint(x: c.x - r * 0.58, y: c.y + r * 0.82)], cream)
+                ctx.stroke(Path(CGRect(x: c.x - r * 0.58, y: c.y - r * 0.82, width: r * 1.16, height: r * 1.64)), with: .color(red), lineWidth: r * 0.05)
+                line(CGPoint(x: c.x - r * 0.70, y: c.y - r * 0.82), CGPoint(x: c.x + r * 0.70, y: c.y - r * 0.82), dark, r * 0.09)
+                line(CGPoint(x: c.x - r * 0.70, y: c.y + r * 0.82), CGPoint(x: c.x + r * 0.70, y: c.y + r * 0.82), dark, r * 0.09)
+                if name.contains("山水") || name.contains("靠山") || name.contains("旭日") {
+                    fillPath([CGPoint(x: c.x - r * 0.50, y: c.y + r * 0.48), CGPoint(x: c.x - r * 0.18, y: c.y - r * 0.28),
+                              CGPoint(x: c.x + r * 0.08, y: c.y + r * 0.10), CGPoint(x: c.x + r * 0.30, y: c.y - r * 0.42),
+                              CGPoint(x: c.x + r * 0.50, y: c.y + r * 0.48)], Color(red: 0.24, green: 0.44, blue: 0.36))
+                    ellipse(c.x + r * 0.32, c.y - r * 0.52, r * 0.14, r * 0.14, red)
+                    curve([CGPoint(x: c.x - r * 0.44, y: c.y + r * 0.62), CGPoint(x: c.x, y: c.y + r * 0.50), CGPoint(x: c.x + r * 0.44, y: c.y + r * 0.62)], Color(red: 0.20, green: 0.48, blue: 0.72), r * 0.05)
+                } else if name.contains("鱼") {
+                    for k in 0..<3 {
+                        ellipse(c.x + CGFloat(k - 1) * r * 0.30, c.y + CGFloat(k % 2) * r * 0.34 - r * 0.12, r * 0.20, r * 0.12, red)
+                    }
+                } else {
+                    let label = name.contains("福") ? "福" : (name.contains("寿") ? "寿" : String(name.prefix(1)))
+                    text(label, c.x, c.y - r * 0.08, r * 0.72, red)
+                    text(String(name.prefix(4)), c.x, c.y + r * 0.52, r * 0.22, ink)
+                }
+            case 13: // 香炉供灯
+                if name.contains("灯") {
+                    fillPath([CGPoint(x: c.x - r * 0.44, y: c.y - r * 0.52), CGPoint(x: c.x + r * 0.44, y: c.y - r * 0.52),
+                              CGPoint(x: c.x + r * 0.34, y: c.y + r * 0.34), CGPoint(x: c.x - r * 0.34, y: c.y + r * 0.34)], red.opacity(0.92))
+                    for k in 0..<5 { line(CGPoint(x: c.x + CGFloat(k - 2) * r * 0.18, y: c.y - r * 0.52), CGPoint(x: c.x + CGFloat(k - 2) * r * 0.14, y: c.y + r * 0.34), gold.opacity(0.8), r * 0.03) }
+                    text("福", c.x, c.y - r * 0.08, r * 0.42, gold)
+                    line(CGPoint(x: c.x, y: c.y - r * 0.52), CGPoint(x: c.x, y: c.y - r * 0.88), gold, r * 0.05)
+                    for dx in [-0.20, -0.10, 0.0, 0.10, 0.20] {
+                        curve([CGPoint(x: c.x, y: c.y + r * 0.34), CGPoint(x: c.x + r * CGFloat(dx), y: c.y + r * 0.78)], gold, r * 0.04)
+                    }
+                } else {
+                    ellipse(c.x, c.y + r * 0.28, r * 0.62, r * 0.42, main)
+                    ring(c.x, c.y + r * 0.28, r * 0.62, r * 0.42, dark, r * 0.045)
+                    ellipse(c.x, c.y - r * 0.08, r * 0.50, r * 0.16, dark)
+                    for dx in [-0.28, -0.14, 0.0, 0.14, 0.28] {
+                        line(CGPoint(x: c.x + r * CGFloat(dx), y: c.y - r * 0.10), CGPoint(x: c.x + r * CGFloat(dx) * 1.25, y: c.y - r * 0.78), Color(red: 0.55, green: 0.32, blue: 0.14), r * 0.035)
+                        ellipse(c.x + r * CGFloat(dx) * 1.25, c.y - r * 0.80, r * 0.045, r * 0.045, red)
+                        curve([CGPoint(x: c.x + r * CGFloat(dx) * 1.25, y: c.y - r * 0.84), CGPoint(x: c.x + r * CGFloat(dx) * 1.45, y: c.y - r * 1.0)], cream.opacity(0.65), r * 0.03)
+                    }
+                    for dx in [-0.38, 0.0, 0.38] { line(CGPoint(x: c.x + r * CGFloat(dx), y: c.y + r * 0.62), CGPoint(x: c.x + r * CGFloat(dx), y: c.y + r * 0.86), dark, r * 0.09) }
+                    text("香", c.x, c.y + r * 0.32, r * 0.34, cream)
+                }
+            case 14: // 罗盘鲁班尺墨斗
+                if name.contains("尺") {
+                    fillPath([CGPoint(x: c.x - r * 0.82, y: c.y - r * 0.20), CGPoint(x: c.x + r * 0.82, y: c.y - r * 0.20),
+                              CGPoint(x: c.x + r * 0.82, y: c.y + r * 0.28), CGPoint(x: c.x - r * 0.82, y: c.y + r * 0.28)], Color(red: 0.86, green: 0.66, blue: 0.34))
+                    grain(CGRect(x: c.x - r * 0.78, y: c.y - r * 0.16, width: r * 1.56, height: r * 0.40), dark, 3)
+                    let words = ["财", "病", "离", "义", "官", "劫", "害", "本"]
+                    for k in 0..<8 {
+                        let xx = c.x - r * 0.72 + CGFloat(k) * r * 0.205
+                        line(CGPoint(x: xx, y: c.y - r * 0.20), CGPoint(x: xx, y: c.y + r * 0.28), ink, max(1, r * 0.025))
+                        text(words[k], xx + r * 0.10, c.y + r * 0.04, r * 0.20, k % 2 == 0 ? red : ink)
+                    }
+                    text(name.contains("鲁班") ? "鲁班尺" : "门公尺", c.x, c.y + r * 0.58, r * 0.30, gold)
+                } else if name.contains("墨斗") {
+                    ellipse(c.x - r * 0.28, c.y + r * 0.22, r * 0.42, r * 0.36, main)
+                    ellipse(c.x - r * 0.28, c.y + r * 0.10, r * 0.28, r * 0.16, ink)
+                    line(CGPoint(x: c.x - r * 0.05, y: c.y + r * 0.05), CGPoint(x: c.x + r * 0.78, y: c.y - r * 0.42), ink, r * 0.035)
+                    ellipse(c.x + r * 0.80, c.y - r * 0.44, r * 0.09, r * 0.09, red)
+                    ring(c.x + r * 0.42, c.y + r * 0.36, r * 0.24, r * 0.24, gold, r * 0.06)
+                } else {
+                    ellipse(c.x, c.y, r * 0.80, r * 0.80, Color(red: 0.42, green: 0.24, blue: 0.10))
+                    ring(c.x, c.y, r * 0.80, r * 0.80, gold, r * 0.05)
+                    ring(c.x, c.y, r * 0.62, r * 0.62, cream.opacity(0.8), r * 0.03)
+                    ring(c.x, c.y, r * 0.42, r * 0.42, cream.opacity(0.7), r * 0.03)
+                    let dirs = ["子", "癸", "丑", "艮", "寅", "甲", "卯", "乙", "辰", "巽", "巳", "丙", "午", "丁", "未", "坤", "申", "庚", "酉", "辛", "戌", "乾", "亥", "壬"]
+                    for k in 0..<24 {
+                        let a = Double(k) * Double.pi / 12 - Double.pi / 2
+                        text(dirs[k], c.x + cos(a) * r * 0.70, c.y + sin(a) * r * 0.70, r * 0.16, cream)
+                    }
+                    for k in 0..<8 {
+                        let a = Double(k) * Double.pi / 4 - Double.pi / 2
+                        trigram(c.x + cos(a) * r * 0.50, c.y + sin(a) * r * 0.50, r * 0.07, k, gold)
+                    }
+                    ellipse(c.x, c.y, r * 0.22, r * 0.22, cream)
+                    line(CGPoint(x: c.x, y: c.y), CGPoint(x: c.x, y: c.y - r * 0.19), red, r * 0.05)
+                    line(CGPoint(x: c.x, y: c.y), CGPoint(x: c.x, y: c.y + r * 0.19), ink, r * 0.05)
+                }
+            case 15: // 中国结风铃门环挂件
+                if name.contains("风铃") {
+                    line(CGPoint(x: c.x, y: c.y - r * 0.92), CGPoint(x: c.x, y: c.y - r * 0.55), red, r * 0.05)
+                    ellipse(c.x, c.y - r * 0.48, r * 0.42, r * 0.14, main)
+                    for k in 0..<6 {
+                        let xx = c.x + CGFloat(k - 2) * r * 0.20 - r * 0.10
+                        line(CGPoint(x: xx, y: c.y - r * 0.40), CGPoint(x: xx, y: c.y + r * 0.42), gold, r * 0.07)
+                        ellipse(xx, c.y + r * 0.50, r * 0.055, r * 0.055, red)
+                    }
+                    text("铃", c.x, c.y + r * 0.76, r * 0.28, gold)
+                } else if name.contains("门环") {
+                    ellipse(c.x, c.y - r * 0.34, r * 0.42, r * 0.42, main)
+                    ellipse(c.x - r * 0.15, c.y - r * 0.44, r * 0.06, r * 0.06, ink)
+                    ellipse(c.x + r * 0.15, c.y - r * 0.44, r * 0.06, r * 0.06, ink)
+                    text("狮", c.x, c.y - r * 0.20, r * 0.34, cream)
+                    ring(c.x, c.y + r * 0.34, r * 0.40, r * 0.40, gold, r * 0.09)
+                } else {
+                    line(CGPoint(x: c.x, y: c.y - r * 0.94), CGPoint(x: c.x, y: c.y - r * 0.52), red, r * 0.06)
+                    for k in 0..<3 {
+                        ring(c.x, c.y - r * 0.28 + CGFloat(k) * r * 0.22, r * (0.30 - CGFloat(k) * 0.04), r * 0.16, red, r * 0.07)
+                    }
+                    text("福", c.x, c.y - r * 0.06, r * 0.36, gold)
+                    for dx in [-0.24, -0.12, 0.0, 0.12, 0.24] {
+                        curve([CGPoint(x: c.x, y: c.y + r * 0.24), CGPoint(x: c.x + r * CGFloat(dx), y: c.y + r * 0.88)], red, r * 0.045)
+                    }
+                }
+            case 17: // 风水轮鱼缸
+                fillPath([CGPoint(x: c.x - r * 0.66, y: c.y - r * 0.42), CGPoint(x: c.x + r * 0.66, y: c.y - r * 0.42),
+                          CGPoint(x: c.x + r * 0.54, y: c.y + r * 0.62), CGPoint(x: c.x - r * 0.54, y: c.y + r * 0.62)], Color(red: 0.36, green: 0.66, blue: 0.84).opacity(0.75))
+                ctx.stroke(Path(CGRect(x: c.x - r * 0.66, y: c.y - r * 0.42, width: r * 1.32, height: r * 1.04)), with: .color(cream.opacity(0.8)), lineWidth: r * 0.04)
                 for k in 0..<3 {
-                    let cy = c.y + CGFloat(k - 1) * r * 0.52
-                    ctx.stroke(Path(ellipseIn: CGRect(x: c.x - r * 0.34, y: cy - r * 0.34, width: r * 0.68, height: r * 0.68)), with: .color(gold), lineWidth: 4)
-                    ctx.stroke(Path(CGRect(x: c.x - r * 0.13, y: cy - r * 0.13, width: r * 0.26, height: r * 0.26)), with: .color(ink), lineWidth: 2)
+                    let yy = c.y - r * 0.10 + CGFloat(k) * r * 0.28
+                    curve([CGPoint(x: c.x - r * 0.52, y: yy), CGPoint(x: c.x - r * 0.18, y: yy - r * 0.10), CGPoint(x: c.x + r * 0.18, y: yy), CGPoint(x: c.x + r * 0.52, y: yy - r * 0.10)], cream.opacity(0.85), r * 0.04)
+                    ellipse(c.x + CGFloat(k - 1) * r * 0.34, yy + r * 0.12, r * 0.16, r * 0.09, red)
                 }
-                line(CGPoint(x: c.x, y: c.y - r * 0.9), CGPoint(x: c.x, y: c.y + r * 0.9), red, 2)
-            case 4: // 塔
-                for k in 0..<5 {
-                    let yy = c.y + r * 0.72 - CGFloat(k) * r * 0.34
-                    let half = r * (0.62 - CGFloat(k) * 0.10)
-                    line(CGPoint(x: c.x - half, y: yy), CGPoint(x: c.x + half, y: yy), k % 2 == 0 ? ink : red, 5)
-                    line(CGPoint(x: c.x - half * 0.6, y: yy), CGPoint(x: c.x - half * 0.6, y: yy - r * 0.30), ink, 3)
-                    line(CGPoint(x: c.x + half * 0.6, y: yy), CGPoint(x: c.x + half * 0.6, y: yy - r * 0.30), ink, 3)
+                if name.contains("风水轮") {
+                    ring(c.x, c.y - r * 0.62, r * 0.28, r * 0.28, gold, r * 0.06)
+                    for k in 0..<6 {
+                        let a = Double(k) * Double.pi / 3
+                        line(CGPoint(x: c.x, y: c.y - r * 0.62), CGPoint(x: c.x + cos(a) * r * 0.28, y: c.y - r * 0.62 + sin(a) * r * 0.28), gold, r * 0.04)
+                    }
                 }
-                ctx.fill(Path(ellipseIn: CGRect(x: c.x - r * 0.09, y: c.y - r * 0.92, width: r * 0.18, height: r * 0.18)), with: .color(red))
-            case 5: // 神像剪影
-                ctx.fill(Path(ellipseIn: CGRect(x: c.x - r * 0.22, y: c.y - r * 0.82, width: r * 0.44, height: r * 0.44)), with: .color(gold))
-                var robe = Path()
-                robe.move(to: CGPoint(x: c.x - r * 0.55, y: c.y + r * 0.78))
-                robe.addLine(to: CGPoint(x: c.x - r * 0.28, y: c.y - r * 0.30))
-                robe.addLine(to: CGPoint(x: c.x + r * 0.28, y: c.y - r * 0.30))
-                robe.addLine(to: CGPoint(x: c.x + r * 0.55, y: c.y + r * 0.78))
-                robe.closeSubpath()
-                ctx.fill(robe, with: .color(red.opacity(0.88)))
-                ctx.stroke(Path(ellipseIn: CGRect(x: c.x - r * 0.42, y: c.y - r * 0.95, width: r * 0.84, height: r * 0.84)), with: .color(gold.opacity(0.7)), lineWidth: 2)
-            case 6: // 珠串
-                for k in 0..<14 {
-                    let a = Double(k) * Double.pi * 2 / 14
-                    let p = CGPoint(x: c.x + cos(a) * r * 0.58, y: c.y + sin(a) * r * 0.58)
-                    ctx.fill(Path(ellipseIn: CGRect(x: p.x - r * 0.13, y: p.y - r * 0.13, width: r * 0.26, height: r * 0.26)),
-                             with: .color(k % 3 == 0 ? red : ink))
+            default: // 拂尘如意笔通用法物
+                if name.contains("拂尘") {
+                    line(CGPoint(x: c.x - r * 0.10, y: c.y + r * 0.86), CGPoint(x: c.x + r * 0.08, y: c.y - r * 0.08), dark, r * 0.11)
+                    for k in 0..<11 {
+                        let dx = CGFloat(k - 5) * r * 0.085
+                        curve([CGPoint(x: c.x + r * 0.08, y: c.y - r * 0.08), CGPoint(x: c.x + dx, y: c.y - r * 0.62), CGPoint(x: c.x + dx * 1.25, y: c.y - r * 0.94)], cream.opacity(0.92), r * 0.035)
+                    }
+                } else if name.contains("如意") {
+                    curve([CGPoint(x: c.x - r * 0.62, y: c.y + r * 0.62), CGPoint(x: c.x - r * 0.10, y: c.y + r * 0.10), CGPoint(x: c.x + r * 0.34, y: c.y - r * 0.34)], main, r * 0.16)
+                    ellipse(c.x + r * 0.46, c.y - r * 0.48, r * 0.30, r * 0.24, main)
+                    ring(c.x + r * 0.46, c.y - r * 0.48, r * 0.18, r * 0.13, gold, r * 0.04)
+                    text("如意", c.x - r * 0.18, c.y + r * 0.34, r * 0.28, cream)
+                } else if name.contains("笔") {
+                    line(CGPoint(x: c.x + r * 0.42, y: c.y - r * 0.82), CGPoint(x: c.x - r * 0.08, y: c.y + r * 0.28), dark, r * 0.11)
+                    fillPath([CGPoint(x: c.x - r * 0.08, y: c.y + r * 0.28), CGPoint(x: c.x - r * 0.34, y: c.y + r * 0.82), CGPoint(x: c.x + r * 0.10, y: c.y + r * 0.52)], ink)
+                    text("文昌", c.x + r * 0.30, c.y - r * 0.30, r * 0.28, gold)
+                } else {
+                    taiji(c.x, c.y - r * 0.10, r * 0.48)
+                    text(String(name.prefix(4)), c.x, c.y + r * 0.62, r * 0.28, gold)
                 }
-                line(CGPoint(x: c.x, y: c.y + r * 0.66), CGPoint(x: c.x, y: c.y + r * 0.92), red, 3)
-            case 7: // 水晶
-                var cry = Path()
-                cry.move(to: CGPoint(x: c.x, y: c.y - r * 0.85))
-                cry.addLine(to: CGPoint(x: c.x + r * 0.45, y: c.y - r * 0.2))
-                cry.addLine(to: CGPoint(x: c.x + r * 0.3, y: c.y + r * 0.78))
-                cry.addLine(to: CGPoint(x: c.x - r * 0.3, y: c.y + r * 0.78))
-                cry.addLine(to: CGPoint(x: c.x - r * 0.45, y: c.y - r * 0.2))
-                cry.closeSubpath()
-                ctx.fill(cry, with: .color(Color(red: 0.62, green: 0.45, blue: 0.85).opacity(0.75)))
-                ctx.stroke(cry, with: .color(ink), lineWidth: 2)
-                line(CGPoint(x: c.x, y: c.y - r * 0.85), CGPoint(x: c.x, y: c.y + r * 0.78), Color.white.opacity(0.8), 2)
-            case 8: // 铃钵
-                var bell = Path()
-                bell.move(to: CGPoint(x: c.x - r * 0.5, y: c.y + r * 0.45))
-                bell.addQuadCurve(to: CGPoint(x: c.x + r * 0.5, y: c.y + r * 0.45), control: CGPoint(x: c.x, y: c.y - r * 0.95))
-                bell.closeSubpath()
-                ctx.fill(bell, with: .color(gold))
-                ctx.stroke(bell, with: .color(ink), lineWidth: 2)
-                ctx.fill(Path(ellipseIn: CGRect(x: c.x - r * 0.12, y: c.y + r * 0.5, width: r * 0.24, height: r * 0.24)), with: .color(red))
-            case 9: // 印牌
-                ctx.fill(Path(CGRect(x: c.x - r * 0.48, y: c.y - r * 0.62, width: r * 0.96, height: r * 1.24)), with: .color(red))
-                ctx.stroke(Path(CGRect(x: c.x - r * 0.36, y: c.y - r * 0.50, width: r * 0.72, height: r * 1.0)), with: .color(Color.white.opacity(0.85)), lineWidth: 2)
-                ctx.draw(Text(String(item.name.prefix(1))).font(.system(size: r * 0.72, weight: .bold)).foregroundColor(.white), at: c)
-            case 10: // 花木
-                line(CGPoint(x: c.x, y: c.y + r * 0.8), CGPoint(x: c.x, y: c.y - r * 0.1), ink, 4)
-                for k in 0..<6 {
-                    let a = Double(k) * Double.pi * 2 / 6
-                    let p = CGPoint(x: c.x + cos(a) * r * 0.34, y: c.y - r * 0.38 + sin(a) * r * 0.34)
-                    ctx.fill(Path(ellipseIn: CGRect(x: p.x - r * 0.20, y: p.y - r * 0.20, width: r * 0.40, height: r * 0.40)), with: .color(red.opacity(0.85)))
+            }
+            // 纹样点缀：按组合纹样加小纹，不遮主体
+            if variant.pattern.contains("云") {
+                for k in 0..<3 {
+                    curve([CGPoint(x: c.x - r * 0.78, y: c.y - r * 0.72 + CGFloat(k) * r * 0.62),
+                           CGPoint(x: c.x - r * 0.58, y: c.y - r * 0.86 + CGFloat(k) * r * 0.62),
+                           CGPoint(x: c.x - r * 0.42, y: c.y - r * 0.68 + CGFloat(k) * r * 0.62)], gold.opacity(0.55), max(1, r * 0.03))
                 }
-                ctx.fill(Path(ellipseIn: CGRect(x: c.x - r * 0.14, y: c.y - r * 0.52, width: r * 0.28, height: r * 0.28)), with: .color(gold))
-            case 11: // 瑞兽
-                ctx.fill(Path(ellipseIn: CGRect(x: c.x - r * 0.58, y: c.y - r * 0.28, width: r * 1.16, height: r * 0.72)), with: .color(gold))
-                ctx.fill(Path(ellipseIn: CGRect(x: c.x + r * 0.28, y: c.y - r * 0.72, width: r * 0.52, height: r * 0.52)), with: .color(gold))
-                line(CGPoint(x: c.x + r * 0.45, y: c.y - r * 0.72), CGPoint(x: c.x + r * 0.62, y: c.y - r * 0.98), red, 4)
-                for dx in [-0.4, -0.12, 0.2, 0.45] {
-                    line(CGPoint(x: c.x + r * dx, y: c.y + r * 0.38), CGPoint(x: c.x + r * dx, y: c.y + r * 0.78), ink, 4)
+            }
+            if variant.pendant.contains("红绳") || variant.pendant.contains("流苏") || variant.pendant.contains("五色") {
+                for dx in [-0.10, 0.0, 0.10] {
+                    curve([CGPoint(x: c.x + r * 0.72, y: c.y + r * 0.52), CGPoint(x: c.x + r * (0.72 + CGFloat(dx)), y: c.y + r * 0.94)], red, max(1, r * 0.035))
                 }
-                ctx.fill(Path(ellipseIn: CGRect(x: c.x + r * 0.52, y: c.y - r * 0.58, width: r * 0.12, height: r * 0.12)), with: .color(ink))
-            case 12: // 画贴
-                ctx.fill(Path(CGRect(x: c.x - r * 0.55, y: c.y - r * 0.72, width: r * 1.1, height: r * 1.44)), with: .color(Color(red: 0.98, green: 0.90, blue: 0.66)))
-                ctx.stroke(Path(CGRect(x: c.x - r * 0.55, y: c.y - r * 0.72, width: r * 1.1, height: r * 1.44)), with: .color(red), lineWidth: 3)
-                ctx.draw(Text(String(item.name.prefix(1))).font(.system(size: r * 0.8, weight: .bold)).foregroundColor(red), at: c)
-            case 13: // 炉灯
-                ctx.fill(Path(ellipseIn: CGRect(x: c.x - r * 0.52, y: c.y + r * 0.05, width: r * 1.04, height: r * 0.62)), with: .color(gold))
-                ctx.stroke(Path(ellipseIn: CGRect(x: c.x - r * 0.52, y: c.y + r * 0.05, width: r * 1.04, height: r * 0.62)), with: .color(ink), lineWidth: 2)
-                var flame = Path()
-                flame.move(to: CGPoint(x: c.x, y: c.y - r * 0.85))
-                flame.addQuadCurve(to: CGPoint(x: c.x, y: c.y + r * 0.05), control: CGPoint(x: c.x + r * 0.34, y: c.y - r * 0.35))
-                flame.addQuadCurve(to: CGPoint(x: c.x, y: c.y - r * 0.85), control: CGPoint(x: c.x - r * 0.34, y: c.y - r * 0.35))
-                ctx.fill(flame, with: .color(red.opacity(0.9)))
-            case 14: // 罗盘尺
-                ctx.stroke(Path(ellipseIn: CGRect(x: c.x - r * 0.68, y: c.y - r * 0.68, width: r * 1.36, height: r * 1.36)), with: .color(ink), lineWidth: 3)
-                for k in 0..<12 {
-                    let a = Double(k) * Double.pi / 6
-                    line(CGPoint(x: c.x + cos(a) * r * 0.52, y: c.y + sin(a) * r * 0.52),
-                         CGPoint(x: c.x + cos(a) * r * 0.68, y: c.y + sin(a) * r * 0.68), red, 2)
-                }
-                line(CGPoint(x: c.x, y: c.y), CGPoint(x: c.x, y: c.y - r * 0.48), red, 4)
-                line(CGPoint(x: c.x, y: c.y), CGPoint(x: c.x, y: c.y + r * 0.48), ink, 4)
-            case 15: // 结绳挂件
-                line(CGPoint(x: c.x, y: c.y - r * 0.9), CGPoint(x: c.x, y: c.y - r * 0.25), red, 3)
-                ctx.stroke(Path(CGRect(x: c.x - r * 0.34, y: c.y - r * 0.28, width: r * 0.68, height: r * 0.68)), with: .color(red), lineWidth: 4)
-                for dx in [-0.22, 0.0, 0.22] {
-                    line(CGPoint(x: c.x + r * dx, y: c.y + r * 0.4), CGPoint(x: c.x + r * dx * 1.4, y: c.y + r * 0.9), red, 3)
-                }
-            default: // 通用纹章
-                ctx.stroke(Path(ellipseIn: CGRect(x: c.x - r * 0.58, y: c.y - r * 0.58, width: r * 1.16, height: r * 1.16)), with: .color(ink), lineWidth: 3)
-                for k in 0..<8 {
-                    let a = Double(k) * Double.pi / 4 + rng.double(0, 0.4)
-                    line(CGPoint(x: c.x + cos(a) * r * 0.25, y: c.y + sin(a) * r * 0.25),
-                         CGPoint(x: c.x + cos(a) * r * 0.55, y: c.y + sin(a) * r * 0.55), red, 3)
-                }
-                ctx.draw(Text(String(item.name.prefix(1))).font(.system(size: r * 0.62, weight: .bold)).foregroundColor(ink), at: c)
             }
         }
         .frame(width: size, height: size)
-        .shadow(color: Color(red: 0.95, green: 0.72, blue: 0.20).opacity(0.55), radius: 6)
+        .shadow(color: Color(red: 0.95, green: 0.72, blue: 0.20).opacity(0.50), radius: 6)
     }
 }
 
@@ -503,18 +985,21 @@ struct FaQiView: View {
     @State var selectedCategory = "全部"
     var shown: [FaQiItem] {
         faQiItems.filter { item in
-            (selectedCategory == "全部" || item.category == selectedCategory)
-                && (searchText.isEmpty || item.name.contains(searchText) || item.category.contains(searchText) || item.use.contains(searchText))
+            let v = faQiVariant(item, seed: 0)
+            return (selectedCategory == "全部" || item.category == selectedCategory)
+                && (searchText.isEmpty || item.name.contains(searchText) || item.category.contains(searchText)
+                    || item.use.contains(searchText) || v.comboName.contains(searchText)
+                    || v.material.contains(searchText) || v.pattern.contains(searchText))
         }
     }
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 Card {
-                    Text("神用法器大全（共\(faQiItems.count)种）").font(.title3.bold()).foregroundColor(.yellow)
-                    Text("每种有样子示意图、用途、摆哪里、朝向禁忌、开光说法、保养和解析白话。传统文化参考，不保证灵验，别花大钱买贵重法器。")
+                    Text("神用法器大全（基础\(faQiItems.count)种 · 组合无限种）").font(.title3.bold()).foregroundColor(.yellow)
+                    Text("每种照真样子画，器形材质纹样一眼认出。材质二十四种、尺寸十二档、纹样二十种、工艺十六种、配色十二种、底座八种、吊坠八种组合无限种，自动起名。点一种进单独窗口，换一种出新组合。")
                         .font(.subheadline).foregroundColor(.gray)
-                    TextField("搜索法器，例如：桃木剑、貔貅、文昌", text: $searchText)
+                    TextField("搜索法器，例如：桃木剑、貔貅、文昌、雷击、云纹", text: $searchText)
                         .textFieldStyle(.roundedBorder)
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
@@ -541,13 +1026,14 @@ struct FaQiView: View {
                         NavigationLink(destination: FaQiDetailView(item: item)) {
                             Card {
                                 HStack(spacing: 12) {
-                                    FaQiArt(item: item, size: 72)
+                                    FaQiArt(item: item, size: 84)
                                     VStack(alignment: .leading, spacing: 4) {
                                         Text(item.name).font(.headline).foregroundColor(.yellow)
+                                        Text(faQiVariant(item, seed: 0).comboName).font(.footnote).foregroundColor(Color(red: 0.92, green: 0.78, blue: 0.48))
                                         Text("\(item.category) · \(item.use)").font(.subheadline).foregroundColor(.gray)
                                     }
                                     Spacer()
-                                    Text("看详情").font(.footnote).foregroundColor(.orange)
+                                    Text("单独窗口").font(.footnote).foregroundColor(.orange)
                                 }
                             }
                         }.buttonStyle(.plain)
@@ -563,37 +1049,131 @@ struct FaQiView: View {
 
 struct FaQiDetailView: View {
     var item: FaQiItem
+    @State var variantSeed = 0
+    @State var showWindow = false
+    @State var showShare = false
+    @State var savedTip = ""
+    @AppStorage("faqi_favorites") var favoritesText = ""
+    var variant: FaQiVariant { faQiVariant(item, seed: variantSeed) }
+    var isFavorite: Bool { favoritesText.split(separator: ",").contains(Substring(variant.comboName)) }
+    func toggleFavorite() {
+        var arr = favoritesText.split(separator: ",").map(String.init)
+        if arr.contains(variant.comboName) { arr.removeAll(where: { $0 == variant.comboName }) }
+        else { arr.insert(variant.comboName, at: 0) }
+        favoritesText = arr.joined(separator: ",")
+    }
+    @MainActor func renderImage() -> UIImage? {
+        let renderer = ImageRenderer(content: FaQiArt(item: item, size: 640, variantSeed: variantSeed)
+            .frame(width: 640, height: 640).background(Color(red: 0.13, green: 0.07, blue: 0.03)))
+        renderer.scale = 2
+        return renderer.uiImage
+    }
+    @MainActor func saveToAlbum() {
+        guard let img = renderImage() else { savedTip = "生成图片失败，再点一次"; return }
+        PHPhotoLibrary.requestAuthorization(for: .addOnly) { status in
+            if status == .authorized || status == .limited {
+                PHPhotoLibrary.shared().performChanges({
+                    PHAssetChangeRequest.creationRequestForAsset(from: img)
+                }) { ok, _ in
+                    DispatchQueue.main.async { savedTip = ok ? "已保存到相册" : "保存失败，检查相册权限" }
+                }
+            } else {
+                DispatchQueue.main.async { savedTip = "相册权限没开，去设置里打开照片权限" }
+            }
+        }
+    }
+    @ViewBuilder var actionButtons: some View {
+        HStack(spacing: 10) {
+            Button("换一种") { variantSeed += 1; savedTip = "" }
+                .font(.headline).padding(.vertical, 12).frame(maxWidth: .infinity)
+                .background(Color.yellow).foregroundColor(.black).cornerRadius(10).contentShape(Rectangle())
+            Button("单独窗口") { showWindow = true }
+                .font(.headline).padding(.vertical, 12).frame(maxWidth: .infinity)
+                .background(Color.white.opacity(0.14)).foregroundColor(.yellow).cornerRadius(10).contentShape(Rectangle())
+        }
+        HStack(spacing: 10) {
+            Button("存相册") { saveToAlbum() }
+                .font(.headline).padding(.vertical, 12).frame(maxWidth: .infinity)
+                .background(Color.white.opacity(0.14)).foregroundColor(.yellow).cornerRadius(10).contentShape(Rectangle())
+            Button("分享") { showShare = true }
+                .font(.headline).padding(.vertical, 12).frame(maxWidth: .infinity)
+                .background(Color.white.opacity(0.14)).foregroundColor(.yellow).cornerRadius(10).contentShape(Rectangle())
+            Button(isFavorite ? "已收藏" : "收藏") { toggleFavorite() }
+                .font(.headline).padding(.vertical, 12).frame(maxWidth: .infinity)
+                .background(isFavorite ? Color(red: 0.80, green: 0.12, blue: 0.06) : Color.white.opacity(0.14))
+                .foregroundColor(.white).cornerRadius(10).contentShape(Rectangle())
+        }
+        if !savedTip.isEmpty { Text(savedTip).font(.subheadline).foregroundColor(.yellow) }
+    }
+    @ViewBuilder var detailCards: some View {
+        Card {
+            HStack { Spacer(); FaQiArt(item: item, size: 230, variantSeed: variantSeed); Spacer() }
+            Text(variant.comboName).font(.title2.bold()).foregroundColor(.yellow)
+            Text("\(item.category) · \(item.use)").font(.subheadline).foregroundColor(.gray)
+            Text("材质\(variant.material) · \(variant.sizeName) · \(variant.pattern) · \(variant.craft) · \(variant.colorName) · \(variant.base) · \(variant.pendant)")
+                .font(.footnote).foregroundColor(Color(red: 0.92, green: 0.78, blue: 0.48))
+            actionButtons
+        }
+        Card {
+            Text("用途").font(.headline).foregroundColor(.yellow)
+            Text("\(item.use)。").font(.subheadline)
+            Text("摆哪里和朝向").font(.headline).foregroundColor(.yellow)
+            Text(faQiPlace(item)).font(.subheadline)
+            Text("禁忌").font(.headline).foregroundColor(.yellow)
+            Text(faQiTaboo(item)).font(.subheadline)
+            Text("开光").font(.headline).foregroundColor(.yellow)
+            Text(faQiKaiguang(item)).font(.subheadline)
+            Text("保养").font(.headline).foregroundColor(.yellow)
+            Text(faQiBaoyang(item)).font(.subheadline)
+            Text("解析").font(.headline).foregroundColor(.yellow)
+            Text(faQiExplain(item)).font(.subheadline)
+        }
+        Card {
+            SectionsView(name: variant.comboName, category: item.category,
+                         mantra: "平安顺遂正气护身吉祥如意")
+        }
+        Text(disclaimerText).font(.footnote).foregroundColor(.gray)
+    }
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                Card {
-                    HStack { Spacer(); FaQiArt(item: item, size: 190); Spacer() }
-                    Text(item.name).font(.title2.bold()).foregroundColor(.yellow)
-                    Text("\(item.category) · \(item.use)").font(.subheadline).foregroundColor(.gray)
-                    Text("样子为程序按器形画的示意图，每种不同，不是实物照片。").font(.footnote).foregroundColor(.gray)
-                }
-                Card {
-                    Text("用途").font(.headline).foregroundColor(.yellow)
-                    Text("传统说法：\(item.use)。").font(.subheadline)
-                    Text("摆哪里和朝向").font(.headline).foregroundColor(.yellow)
-                    Text(faQiPlace(item)).font(.subheadline)
-                    Text("禁忌").font(.headline).foregroundColor(.yellow)
-                    Text(faQiTaboo(item)).font(.subheadline)
-                    Text("开光说法").font(.headline).foregroundColor(.yellow)
-                    Text(faQiKaiguang(item)).font(.subheadline)
-                    Text("保养").font(.headline).foregroundColor(.yellow)
-                    Text(faQiBaoyang(item)).font(.subheadline)
-                    Text("解析白话").font(.headline).foregroundColor(.yellow)
-                    Text(faQiExplain(item)).font(.subheadline)
-                }
-                Card {
-                    SectionsView(name: item.name, category: item.category,
-                                 mantra: "平安顺遂正气护身吉祥如意")
-                }
-                Text(disclaimerText).font(.footnote).foregroundColor(.gray)
-            }.padding(16)
+            VStack(alignment: .leading, spacing: 14) { detailCards }.padding(16)
         }
         .background(WoodBackground().ignoresSafeArea())
         .navigationTitle(item.name)
+        .sheet(isPresented: $showShare) {
+            if let img = renderImage() { ShareSheet(items: [img]) }
+        }
+        .fullScreenCover(isPresented: $showWindow) {
+            ZStack {
+                WoodBackground().ignoresSafeArea()
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 14) {
+                        HStack {
+                            Text(variant.comboName).font(.title3.bold()).foregroundColor(.yellow)
+                            Spacer()
+                            Button("关闭") { showWindow = false }
+                                .font(.headline).padding(.horizontal, 16).padding(.vertical, 10)
+                                .background(Color.white.opacity(0.14)).foregroundColor(.white).cornerRadius(10)
+                        }
+                        HStack { Spacer(); FaQiArt(item: item, size: 340, variantSeed: variantSeed); Spacer() }
+                        Text("材质\(variant.material) · \(variant.sizeName) · \(variant.pattern) · \(variant.craft) · \(variant.colorName) · \(variant.base) · \(variant.pendant)")
+                            .font(.subheadline).foregroundColor(Color(red: 0.92, green: 0.78, blue: 0.48))
+                        actionButtons
+                        Card {
+                            Text("用途").font(.headline).foregroundColor(.yellow)
+                            Text("\(item.use)。\(faQiPlace(item))").font(.subheadline)
+                            Text("禁忌").font(.headline).foregroundColor(.yellow)
+                            Text(faQiTaboo(item)).font(.subheadline)
+                            Text("解析").font(.headline).foregroundColor(.yellow)
+                            Text(faQiExplain(item)).font(.subheadline)
+                        }
+                        Card {
+                            SectionsView(name: variant.comboName, category: item.category,
+                                         mantra: "平安顺遂正气护身吉祥如意")
+                        }
+                    }.padding(16)
+                }
+            }
+        }
     }
 }

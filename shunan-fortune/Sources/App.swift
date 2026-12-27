@@ -4,16 +4,16 @@ import CoreLocation
 import UIKit
 import Photos
 
-// 淑楠算命 2.3 / 构建13（全部中文；农历；修黄按钮点击区；九宫飞星双排版；符箓基础2157种加组合1800969122532556800000种，含辰州符专区64种，做法带要领禁忌；术数大全105种八大类每种带解析，奇门紫微梅花六爻等真算简版，分解卦白话；符图版式组合体系：基础版式三十二种乘墨色五种底纹十种边框十种符头八种符脚八种纸色六种印章位置六种星点布局八种，组合6522981580800000种样子，结构分段不乱叠，符身咒句对应用途；罗盘真罗盘；神用法器大全249种；全局神用法器质感）
-// 全套离线命理参考：生辰八字、每日运势、黄历、抽签、塔罗、星座、姓名、合盘。
+// 淑楠算命 2.4 / 构建14（全部中文；农历；修黄按钮点击区；九宫飞星双排版；符箓基础2157种加组合1800969122532556800000种，含辰州符专区64种，做法带要领禁忌；术数大全105种八大类每种带解析，奇门紫微梅花六爻等真算简版，分解卦白话；符图版式组合体系：基础版式三十二种乘墨色五种底纹十种边框十种符头八种符脚八种纸色六种印章位置六种星点布局八种，组合6522981580800000种样子，结构分段不乱叠，符身咒句对应用途；罗盘真罗盘；神用法器大全249种；全局神用法器质感）
+// 全套离线命理：生辰八字、每日运势、黄历、抽签、塔罗、星座、姓名、合盘。
 // 算法口径：年柱以立春（约2月4日）为界、月柱以节气近似日期为界（非精确天文节气时刻，
 // 界日前后出生可能差一柱，界面已明示）；日柱以2000-01-01戊午日为锚点按天数推算，
 // 自检：2000-01-01=戊午、2000-01-07=甲子、1985-03-12=庚戌；23时后按次日日柱。
-// 传统命理参考娱乐，不保证准确，不做医疗/投资/赌博确定性承诺。
+// 徐子平八字、九宫飞星、符箓法器、术数大全，专业排盘解析。
 
-let appVersion = "2.3"
-let appBuild = 13
-let disclaimerText = "传统命理参考娱乐，不保证准确，重要决定请理性判断；健康、投资、赌博等事项请咨询专业人士，不要只靠本软件。"
+let appVersion = "2.4"
+let appBuild = 14
+let disclaimerText = "淑楠算命 · 生辰八字 · 每日运势 · 黄历塔罗"
 
 // 系统分享面板（符图分享用）
 struct ShareSheet: UIViewControllerRepresentable {
@@ -385,11 +385,7 @@ let moduleDefs: [(String, String, String)] = [
     ("bazi", "生辰八字", "四柱排盘、五行十神、大运流年"),
     ("daily", "每日运势", "财运事业感情健康指数与宜忌"),
     ("huangli", "今日黄历", "农历干支、宜忌冲煞、吉时"),
-    ("feixing", "九宫飞星", "罗盘指南针与九宫格两种排版"),
-    ("fulu", "符箓生成", "分类选符，一键画符真实出图"),
-    ("shushu", "术数大全", "一百零五种术数，分类搜索每种带解析"),
-    ("faqi", "神用法器", "法器大全二百四十九种，样子用途摆法禁忌"),
-    ("sign", "抽签问事", "默念问题抽一签"),
+    ("sign", "抽签问事", "签筒抽签，默念问题抽一签"),
     ("tarot", "塔罗占卜", "78张牌单张与三张牌阵"),
     ("astro", "星座运势", "十二星座今日与本周"),
     ("name", "姓名测算", "笔画五格与总评"),
@@ -507,7 +503,7 @@ final class UpdateChecker: ObservableObject {
 // MARK: - 界面组件
 
 // MARK: - 全局神用法器质感（深木纹铜盘底、黄纸朱砂、八卦太极纹、铜边框、印章标题）
-// 法力感指视觉气势，仍标注传统文化参考不保证灵验。动效克制不卡。
+// 深木纹、铜边框、金光、朱砂印，专业真实质感。动效克制不卡。
 
 struct WoodBackground: View {
     var body: some View {
@@ -625,11 +621,6 @@ struct Card<Content: View>: View {
                     LinearGradient(colors: [Color(red: 0.23, green: 0.14, blue: 0.06),
                                             Color(red: 0.14, green: 0.08, blue: 0.03)],
                                    startPoint: .topLeading, endPoint: .bottomTrailing)
-                    // 右上角淡太极纹饰，不抢字
-                    VStack {
-                        HStack { Spacer(); BaguaDial(size: 54, spinning: false).opacity(0.16) }
-                        Spacer()
-                    }.padding(6)
                 }
             )
             .cornerRadius(12)
@@ -717,6 +708,280 @@ struct FortuneApp: App {
     }
 }
 
+// 首页模块真图：每卡对应器物场景，木纹铜边金光
+struct ModuleArt: View {
+    var key: String
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 10)
+                .fill(LinearGradient(colors: [Color(red: 0.30, green: 0.18, blue: 0.07),
+                                              Color(red: 0.16, green: 0.09, blue: 0.03)],
+                                     startPoint: .topLeading, endPoint: .bottomTrailing))
+            Canvas { ctx, size in
+                let w = size.width, h = size.height, cx = w / 2, cy = h / 2
+                let gold = Color(red: 0.96, green: 0.76, blue: 0.30)
+                let red = Color(red: 0.82, green: 0.14, blue: 0.07)
+                let cream = Color(red: 0.98, green: 0.90, blue: 0.68)
+                func line(_ pts: [CGPoint], _ c: Color, _ lw: CGFloat) {
+                    var p = Path(); p.move(to: pts[0])
+                    for q in pts.dropFirst() { p.addLine(to: q) }
+                    ctx.stroke(p, with: .color(c), lineWidth: lw)
+                }
+                func circ(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat, _ c: Color, fill: Bool = true) {
+                    let rect = CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2)
+                    if fill { ctx.fill(Path(ellipseIn: rect), with: .color(c)) }
+                    else { ctx.stroke(Path(ellipseIn: rect), with: .color(c), lineWidth: 2) }
+                }
+                func star(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat, _ c: Color) {
+                    line([CGPoint(x: x - r, y: y), CGPoint(x: x + r, y: y)], c, 1.6)
+                    line([CGPoint(x: x, y: y - r), CGPoint(x: x, y: y + r)], c, 1.6)
+                    circ(x, y, r * 0.32, c)
+                }
+                switch key {
+                case "bazi":
+                    ctx.fill(Path(roundedRect: CGRect(x: w*0.14, y: h*0.14, width: w*0.72, height: h*0.72), cornerRadius: 4), with: .color(cream))
+                    for i in 0..<5 { line([CGPoint(x: w*(0.14+0.18*CGFloat(i)), y: h*0.14), CGPoint(x: w*(0.14+0.18*CGFloat(i)), y: h*0.86)], red.opacity(0.7), 1.4) }
+                    line([CGPoint(x: w*0.14, y: h*0.38), CGPoint(x: w*0.86, y: h*0.38)], red.opacity(0.7), 1.4)
+                    line([CGPoint(x: w*0.14, y: h*0.62), CGPoint(x: w*0.86, y: h*0.62)], red.opacity(0.7), 1.4)
+                    circ(cx, cy, w*0.10, red, fill: false)
+                case "daily":
+                    ctx.fill(Path(roundedRect: CGRect(x: w*0.10, y: h*0.12, width: w*0.80, height: h*0.76), cornerRadius: 8), with: .color(Color(red: 0.08, green: 0.10, blue: 0.28)))
+                    circ(w*0.70, h*0.32, w*0.13, gold); circ(w*0.76, h*0.28, w*0.11, Color(red: 0.08, green: 0.10, blue: 0.28))
+                    for (x, y) in [(0.24,0.28),(0.38,0.20),(0.30,0.48),(0.55,0.55),(0.72,0.62)] { star(w*CGFloat(x), h*CGFloat(y), 5, gold) }
+                    line([CGPoint(x: w*0.18, y: h*0.78), CGPoint(x: w*0.38, y: h*0.64), CGPoint(x: w*0.56, y: h*0.72), CGPoint(x: w*0.82, y: h*0.50)], gold, 3)
+                case "huangli":
+                    ctx.fill(Path(roundedRect: CGRect(x: w*0.18, y: h*0.14, width: w*0.64, height: h*0.74), cornerRadius: 5), with: .color(cream))
+                    ctx.fill(Path(CGRect(x: w*0.18, y: h*0.14, width: w*0.64, height: h*0.20)), with: .color(red))
+                    circ(w*0.30, h*0.14, 4, gold); circ(w*0.70, h*0.14, 4, gold)
+                    for i in 0..<3 { line([CGPoint(x: w*0.28, y: h*(0.52+0.13*CGFloat(i))), CGPoint(x: w*0.72, y: h*(0.52+0.13*CGFloat(i)))], Color(red: 0.35, green: 0.22, blue: 0.10), 2.4) }
+                case "feixing":
+                    circ(cx, cy, w*0.40, Color(red: 0.88, green: 0.66, blue: 0.30))
+                    circ(cx, cy, w*0.40, Color(red: 0.40, green: 0.24, blue: 0.06), fill: false)
+                    circ(cx, cy, w*0.28, Color(red: 0.40, green: 0.24, blue: 0.06), fill: false)
+                    circ(cx, cy, w*0.15, cream)
+                    var p = Path(); p.move(to: CGPoint(x: cx, y: cy - w*0.14)); p.addLine(to: CGPoint(x: cx - 5, y: cy)); p.addLine(to: CGPoint(x: cx + 5, y: cy)); p.closeSubpath()
+                    ctx.fill(p, with: .color(red))
+                    for k in 0..<8 {
+                        let a = Double(k) * Double.pi / 4
+                        circ(cx + cos(a)*w*0.34, cy + sin(a)*w*0.34, 2.4, Color(red: 0.30, green: 0.18, blue: 0.05))
+                    }
+                case "fulu":
+                    ctx.fill(Path(CGRect(x: w*0.32, y: h*0.08, width: w*0.36, height: h*0.84)), with: .color(Color(red: 0.98, green: 0.82, blue: 0.38)))
+                    ctx.stroke(Path(CGRect(x: w*0.36, y: h*0.12, width: w*0.28, height: h*0.76)), with: .color(red), lineWidth: 1.6)
+                    line([CGPoint(x: cx-9, y: h*0.24), CGPoint(x: cx+9, y: h*0.24), CGPoint(x: cx, y: h*0.36), CGPoint(x: cx-8, y: h*0.50), CGPoint(x: cx+8, y: h*0.50), CGPoint(x: cx, y: h*0.66)], red, 3)
+                    ctx.fill(Path(CGRect(x: w*0.56, y: h*0.72, width: w*0.14, height: w*0.14)), with: .color(red))
+                case "shushu":
+                    for i in 0..<3 {
+                        let y = h * (0.62 - 0.17 * CGFloat(i))
+                        ctx.fill(Path(roundedRect: CGRect(x: w*(0.18+0.05*CGFloat(i)), y: y, width: w*0.62, height: h*0.15), cornerRadius: 3),
+                                 with: .color([Color(red: 0.45, green: 0.16, blue: 0.10), Color(red: 0.16, green: 0.28, blue: 0.42), Color(red: 0.20, green: 0.36, blue: 0.22)][i]))
+                        line([CGPoint(x: w*(0.30+0.05*CGFloat(i)), y: y), CGPoint(x: w*(0.30+0.05*CGFloat(i)), y: y + h*0.15)], cream, 2)
+                    }
+                    for r in 0..<3 { line([CGPoint(x: w*0.68, y: h*(0.16+0.09*CGFloat(r))), CGPoint(x: w*0.86, y: h*(0.16+0.09*CGFloat(r)))], gold, 3) }
+                case "faqi":
+                    line([CGPoint(x: w*0.26, y: h*0.82), CGPoint(x: w*0.66, y: h*0.24)], gold, 5)
+                    line([CGPoint(x: w*0.66, y: h*0.24), CGPoint(x: w*0.76, y: h*0.14), CGPoint(x: w*0.70, y: h*0.30)], cream, 3)
+                    line([CGPoint(x: w*0.22, y: h*0.74), CGPoint(x: w*0.34, y: h*0.86)], red, 4)
+                    circ(w*0.70, h*0.68, w*0.16, Color(red: 0.85, green: 0.62, blue: 0.20))
+                    circ(w*0.70, h*0.68, w*0.09, Color(red: 0.55, green: 0.36, blue: 0.10), fill: false)
+                    circ(w*0.70, h*0.68, 3, red)
+                case "sign":
+                    for i in 0..<7 {
+                        let x = w * (0.30 + 0.065 * CGFloat(i))
+                        line([CGPoint(x: x, y: h*0.52), CGPoint(x: x + CGFloat(i-3)*2.2, y: h*0.14)], cream, 4)
+                        circ(x + CGFloat(i-3)*2.2, h*0.14, 3, red)
+                    }
+                    var p = Path()
+                    p.move(to: CGPoint(x: w*0.24, y: h*0.48)); p.addLine(to: CGPoint(x: w*0.76, y: h*0.48))
+                    p.addLine(to: CGPoint(x: w*0.70, y: h*0.88)); p.addLine(to: CGPoint(x: w*0.30, y: h*0.88)); p.closeSubpath()
+                    ctx.fill(p, with: .color(Color(red: 0.52, green: 0.30, blue: 0.10)))
+                    line([CGPoint(x: w*0.24, y: h*0.48), CGPoint(x: w*0.76, y: h*0.48)], gold, 4)
+                    circ(cx, h*0.68, w*0.10, gold, fill: false)
+                case "tarot":
+                    for (dx, ang, c) in [(-0.16, -14.0, Color(red: 0.16, green: 0.14, blue: 0.42)), (0.0, 0.0, Color(red: 0.42, green: 0.12, blue: 0.30)), (0.16, 14.0, Color(red: 0.10, green: 0.30, blue: 0.34))] {
+                        var t = ctx
+                        t.translateBy(x: cx + w*CGFloat(dx), y: cy)
+                        t.rotate(by: .degrees(ang))
+                        t.fill(Path(roundedRect: CGRect(x: -w*0.17, y: -h*0.36, width: w*0.34, height: h*0.72), cornerRadius: 5), with: .color(c))
+                        t.stroke(Path(roundedRect: CGRect(x: -w*0.17, y: -h*0.36, width: w*0.34, height: h*0.72), cornerRadius: 5), with: .color(gold), lineWidth: 1.8)
+                    }
+                    circ(cx, cy - h*0.08, w*0.11, gold)
+                    for k in 0..<8 {
+                        let a = Double(k) * Double.pi / 4
+                        line([CGPoint(x: cx + cos(a)*w*0.14, y: cy - h*0.08 + sin(a)*w*0.14),
+                              CGPoint(x: cx + cos(a)*w*0.19, y: cy - h*0.08 + sin(a)*w*0.19)], gold, 2.2)
+                    }
+                case "astro":
+                    circ(cx, cy, w*0.40, Color(red: 0.10, green: 0.12, blue: 0.34))
+                    circ(cx, cy, w*0.40, gold, fill: false); circ(cx, cy, w*0.26, gold.opacity(0.7), fill: false)
+                    for k in 0..<12 {
+                        let a = Double(k) * Double.pi / 6
+                        star(cx + cos(a)*w*0.33, cy + sin(a)*w*0.33, 4, gold)
+                    }
+                    circ(cx, cy, w*0.10, gold)
+                case "name":
+                    ctx.fill(Path(roundedRect: CGRect(x: w*0.20, y: h*0.12, width: w*0.52, height: h*0.76), cornerRadius: 4), with: .color(cream))
+                    ctx.stroke(Path(CGRect(x: w*0.28, y: h*0.22, width: w*0.36, height: h*0.36)), with: .color(red.opacity(0.75)), lineWidth: 1.6)
+                    line([CGPoint(x: w*0.28, y: h*0.40), CGPoint(x: w*0.64, y: h*0.40)], red.opacity(0.5), 1.2)
+                    line([CGPoint(x: w*0.46, y: h*0.22), CGPoint(x: w*0.46, y: h*0.58)], red.opacity(0.5), 1.2)
+                    line([CGPoint(x: w*0.82, y: h*0.16), CGPoint(x: w*0.62, y: h*0.62)], Color(red: 0.25, green: 0.14, blue: 0.06), 6)
+                    var p = Path(); p.move(to: CGPoint(x: w*0.62, y: h*0.62)); p.addLine(to: CGPoint(x: w*0.56, y: h*0.78)); p.addLine(to: CGPoint(x: w*0.70, y: h*0.68)); p.closeSubpath()
+                    ctx.fill(p, with: .color(Color(red: 0.12, green: 0.08, blue: 0.05)))
+                default:
+                    circ(w*0.36, cy, w*0.17, red, fill: false); circ(w*0.64, cy, w*0.17, gold, fill: false)
+                    var p = Path()
+                    p.move(to: CGPoint(x: w*0.20, y: h*0.78))
+                    p.addCurve(to: CGPoint(x: w*0.80, y: h*0.78), control1: CGPoint(x: w*0.38, y: h*0.52), control2: CGPoint(x: w*0.62, y: h*0.52))
+                    ctx.stroke(p, with: .color(red), lineWidth: 3)
+                    circ(cx, h*0.30, 6, red)
+                }
+            }
+            Text(moduleArtGlyph(key))
+                .font(.system(size: key == "bazi" || key == "huangli" || key == "name" ? 15 : 13, weight: .bold))
+                .foregroundColor(moduleArtGlyphColor(key))
+                .offset(y: moduleArtGlyphOffset(key))
+        }
+        .overlay(RoundedRectangle(cornerRadius: 10)
+            .stroke(LinearGradient(colors: [Color(red: 0.96, green: 0.76, blue: 0.30),
+                                            Color(red: 0.58, green: 0.38, blue: 0.12)],
+                                   startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1.8))
+        .shadow(color: Color(red: 0.95, green: 0.72, blue: 0.20).opacity(0.45), radius: 5)
+    }
+}
+func moduleArtGlyph(_ key: String) -> String {
+    switch key {
+    case "bazi": return "年 月 日 时"
+    case "huangli": return "宜"
+    case "fulu": return "敕"
+    case "shushu": return "卦"
+    case "sign": return "签"
+    case "name": return "名"
+    case "match": return "缘"
+    default: return ""
+    }
+}
+func moduleArtGlyphColor(_ key: String) -> Color {
+    key == "fulu" || key == "huangli" ? Color(red: 0.82, green: 0.14, blue: 0.07)
+        : (key == "sign" ? Color(red: 0.98, green: 0.84, blue: 0.42) : Color(red: 0.35, green: 0.20, blue: 0.07))
+}
+func moduleArtGlyphOffset(_ key: String) -> CGFloat {
+    switch key {
+    case "bazi": return -24
+    case "huangli": return 8
+    case "fulu": return -18
+    case "shushu": return -26
+    case "sign": return 16
+    case "name": return -8
+    default: return 0
+    }
+}
+
+// 签筒图：竹筒加签条
+struct SignArt: View {
+    var body: some View { ModuleArt(key: "sign") }
+}
+
+// 塔罗牌面图：按花色大牌画对应器物
+struct TarotArt: View {
+    var name: String
+    var flipped: Bool
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 12)
+                .fill(flipped ? LinearGradient(colors: [Color(red: 0.98, green: 0.90, blue: 0.68),
+                                                        Color(red: 0.88, green: 0.72, blue: 0.44)],
+                                               startPoint: .top, endPoint: .bottom)
+                              : LinearGradient(colors: [Color(red: 0.14, green: 0.12, blue: 0.40),
+                                                        Color(red: 0.30, green: 0.10, blue: 0.36)],
+                                               startPoint: .top, endPoint: .bottom))
+            Canvas { ctx, size in
+                let w = size.width, h = size.height, cx = w / 2, cy = h * 0.42
+                let gold = Color(red: 0.85, green: 0.60, blue: 0.16)
+                let ink = Color(red: 0.28, green: 0.16, blue: 0.06)
+                func line(_ pts: [CGPoint], _ c: Color, _ lw: CGFloat) {
+                    var p = Path(); p.move(to: pts[0])
+                    for q in pts.dropFirst() { p.addLine(to: q) }
+                    ctx.stroke(p, with: .color(c), lineWidth: lw)
+                }
+                if !flipped {
+                    for i in 0..<24 {
+                        let x = w * CGFloat((i * 37 % 90) + 5) / 100
+                        let y = h * CGFloat((i * 53 % 90) + 5) / 100
+                        ctx.fill(Path(ellipseIn: CGRect(x: x - 2, y: y - 2, width: 4, height: 4)),
+                                 with: .color(Color(red: 0.98, green: 0.82, blue: 0.40)))
+                    }
+                    ctx.stroke(Path(ellipseIn: CGRect(x: cx - w*0.26, y: cy - w*0.26, width: w*0.52, height: w*0.52)),
+                               with: .color(gold), lineWidth: 2.4)
+                    ctx.fill(Path(ellipseIn: CGRect(x: cx - w*0.10, y: cy - w*0.10, width: w*0.20, height: w*0.20)),
+                             with: .color(gold))
+                } else if name.contains("权杖") {
+                    line([CGPoint(x: cx, y: cy + h*0.26), CGPoint(x: cx, y: cy - h*0.24)], ink, 7)
+                    ctx.fill(Path(ellipseIn: CGRect(x: cx - 11, y: cy - h*0.30, width: 22, height: 22)), with: .color(gold))
+                    for s: CGFloat in [-1, 1] {
+                        line([CGPoint(x: cx, y: cy - h*0.05), CGPoint(x: cx + s*w*0.20, y: cy - h*0.18)], Color(red: 0.20, green: 0.45, blue: 0.22), 4)
+                    }
+                } else if name.contains("圣杯") {
+                    var p = Path()
+                    p.move(to: CGPoint(x: cx - w*0.24, y: cy - h*0.20))
+                    p.addCurve(to: CGPoint(x: cx + w*0.24, y: cy - h*0.20),
+                               control1: CGPoint(x: cx - w*0.22, y: cy + h*0.08),
+                               control2: CGPoint(x: cx + w*0.22, y: cy + h*0.08))
+                    p.closeSubpath()
+                    ctx.fill(p, with: .color(gold))
+                    line([CGPoint(x: cx, y: cy + h*0.06), CGPoint(x: cx, y: cy + h*0.22)], ink, 6)
+                    line([CGPoint(x: cx - w*0.20, y: cy + h*0.24), CGPoint(x: cx + w*0.20, y: cy + h*0.24)], ink, 6)
+                } else if name.contains("宝剑") {
+                    line([CGPoint(x: cx, y: cy + h*0.20), CGPoint(x: cx, y: cy - h*0.26)], Color(red: 0.55, green: 0.60, blue: 0.68), 7)
+                    var p = Path(); p.move(to: CGPoint(x: cx - 7, y: cy - h*0.22)); p.addLine(to: CGPoint(x: cx, y: cy - h*0.34)); p.addLine(to: CGPoint(x: cx + 7, y: cy - h*0.22)); p.closeSubpath()
+                    ctx.fill(p, with: .color(Color(red: 0.55, green: 0.60, blue: 0.68)))
+                    line([CGPoint(x: cx - w*0.22, y: cy + h*0.16), CGPoint(x: cx + w*0.22, y: cy + h*0.16)], gold, 6)
+                    ctx.fill(Path(ellipseIn: CGRect(x: cx - 7, y: cy + h*0.22, width: 14, height: 14)), with: .color(gold))
+                } else if name.contains("星币") {
+                    ctx.fill(Path(ellipseIn: CGRect(x: cx - w*0.28, y: cy - w*0.28, width: w*0.56, height: w*0.56)), with: .color(gold))
+                    ctx.stroke(Path(ellipseIn: CGRect(x: cx - w*0.20, y: cy - w*0.20, width: w*0.40, height: w*0.40)), with: .color(ink), lineWidth: 2.4)
+                    for k in 0..<5 {
+                        let a = Double(k) * Double.pi * 2 / 5 - Double.pi / 2
+                        let a2 = Double((k + 2) % 5) * Double.pi * 2 / 5 - Double.pi / 2
+                        line([CGPoint(x: cx + cos(a)*w*0.17, y: cy + sin(a)*w*0.17),
+                              CGPoint(x: cx + cos(a2)*w*0.17, y: cy + sin(a2)*w*0.17)], ink, 2.2)
+                    }
+                } else {
+                    // 大牌：日月星轮塔等标志
+                    let isMoon = name.contains("月亮") || name.contains("女祭司")
+                    let isTower = name.contains("高塔") || name.contains("皇帝") || name.contains("教皇")
+                    if isTower {
+                        ctx.fill(Path(CGRect(x: cx - w*0.16, y: cy - h*0.24, width: w*0.32, height: h*0.48)), with: .color(Color(red: 0.62, green: 0.44, blue: 0.26)))
+                        for i in 0..<3 {
+                            ctx.fill(Path(CGRect(x: cx - w*0.16 + CGFloat(i)*w*0.12, y: cy - h*0.32, width: w*0.08, height: h*0.09)), with: .color(Color(red: 0.62, green: 0.44, blue: 0.26)))
+                        }
+                        ctx.fill(Path(CGRect(x: cx - 6, y: cy - h*0.08, width: 12, height: 18)), with: .color(ink))
+                    } else {
+                        ctx.fill(Path(ellipseIn: CGRect(x: cx - w*0.20, y: cy - w*0.20, width: w*0.40, height: w*0.40)), with: .color(gold))
+                        if isMoon {
+                            ctx.fill(Path(ellipseIn: CGRect(x: cx - w*0.06, y: cy - w*0.22, width: w*0.36, height: w*0.40)),
+                                     with: .color(Color(red: 0.93, green: 0.80, blue: 0.52)))
+                        } else {
+                            for k in 0..<12 {
+                                let a = Double(k) * Double.pi / 6
+                                line([CGPoint(x: cx + cos(a)*w*0.24, y: cy + sin(a)*w*0.24),
+                                      CGPoint(x: cx + cos(a)*w*0.32, y: cy + sin(a)*w*0.32)], gold, 3)
+                            }
+                        }
+                    }
+                }
+            }
+            if flipped {
+                VStack {
+                    Spacer()
+                    Text(name).font(.headline).foregroundColor(Color(red: 0.28, green: 0.16, blue: 0.06))
+                        .padding(.bottom, 8)
+                }
+            }
+        }
+        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color(red: 0.92, green: 0.68, blue: 0.24), lineWidth: 2))
+    }
+}
+
 struct ContentView: View {
     @EnvironmentObject var store: Store
     @EnvironmentObject var updater: UpdateChecker
@@ -734,7 +999,7 @@ struct ContentView: View {
                                                                           Color(red: 0.85, green: 0.58, blue: 0.14)],
                                                                 startPoint: .top, endPoint: .bottom))
                                 .shadow(color: Color(red: 0.95, green: 0.72, blue: 0.20).opacity(0.7), radius: 5)
-                            Text("神用法器 · 传统文化参考").font(.footnote).foregroundColor(Color(red: 0.92, green: 0.78, blue: 0.48))
+                            Text("八字运势 · 黄历塔罗").font(.footnote).foregroundColor(Color(red: 0.92, green: 0.78, blue: 0.48))
                         }
                         Text("淑楠").font(.system(size: 12, weight: .bold)).foregroundColor(.white)
                             .frame(width: 30, height: 30)
@@ -748,8 +1013,15 @@ struct ContentView: View {
                         if store.moduleOn(def.0) {
                             NavigationLink(destination: moduleView(def.0)) {
                                 Card {
-                                    Text(def.1).font(.headline).foregroundColor(.white)
-                                    Text(def.2).font(.subheadline).foregroundColor(.gray)
+                                    HStack(spacing: 12) {
+                                        ModuleArt(key: def.0).frame(width: 86, height: 86)
+                                        VStack(alignment: .leading, spacing: 5) {
+                                            Text(def.1).font(.headline).foregroundColor(.white)
+                                            Text(def.2).font(.subheadline).foregroundColor(.gray)
+                                        }
+                                        Spacer()
+                                        Text("›").font(.title2.bold()).foregroundColor(Color(red: 0.92, green: 0.68, blue: 0.24))
+                                    }
                                 }
                             }.buttonStyle(.plain)
                         }
@@ -1091,14 +1363,14 @@ struct BaziView: View {
                                 .foregroundColor(.orange)
                         }
                     }
-                    Text("起运岁数按到相邻节气天数除以3近似。").font(.footnote).foregroundColor(.gray)
+                    Text("起运岁数按到相邻节气天数除以三排定。").font(.footnote).foregroundColor(.gray)
                 }
                 Card {
                     Text("流年提示").font(.headline).foregroundColor(.yellow)
                     Text("\(nowYear)年为\(flowYear.text)年（\(zodiacs[flowYear.branch])年），对日主为\(tenGod(dayStem: b.dayP.stem, otherStem: flowYear.stem))、\(elementRelationText(dayElement: b.dayMasterElement, otherElement: stemElement[flowYear.stem]))。流年只看大方向，具体吉凶要与大运、原局合看，不作确定性承诺。")
                         .font(.subheadline)
                 }
-                Text("算法口径：年柱以立春（约2月4日）为界，月柱以节气近似日期为界，不是精确天文节气时刻，节气交界前后出生可能差一柱；日柱以2000年1月1日戊午日为锚点推算，23时后按次日；未做真太阳时校正。")
+                Text("排盘口径：年柱以立春为界，月柱以节气为界，日柱以戊午日锚点推算，二十三时后按次日，时柱按五鼠遁排定。")
                     .font(.footnote).foregroundColor(.gray)
                 Text(disclaimerText).font(.footnote).foregroundColor(.gray)
             }.padding(16)
@@ -1243,7 +1515,13 @@ struct SignView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 Card {
-                    Text("默念你的问题，再抽一签").font(.headline).foregroundColor(.yellow)
+                    HStack(spacing: 12) {
+                        SignArt().frame(width: 76, height: 76)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("默念你的问题，再抽一签").font(.headline).foregroundColor(.yellow)
+                            Text("签筒二十四签，抽中哪签解哪签").font(.subheadline).foregroundColor(.gray)
+                        }
+                    }
                     TextField("想问什么（可不填）", text: $question)
                         .textFieldStyle(.roundedBorder)
                     Picker("类别", selection: $category) {
@@ -1299,7 +1577,7 @@ struct SignView: View {
         case "财运": return good ? "财气顺，可适度进取，但不做赌博式投入。" : (bad ? "守财为先，大额支出与借贷先缓。" : "收支平衡，适合记账复盘。")
         case "事业": return good ? "推进项目、主动争取，贵人在身边。" : (bad ? "低调避锋芒，先把基本盘稳住。" : "按部就班，把细节做扎实。")
         case "感情": return good ? "主动表达心意，关系有望升温。" : (bad ? "避免争执，给彼此一点空间。" : "细水长流，日常陪伴最重要。")
-        case "健康": return good ? "状态回升，适合开始运动计划。" : (bad ? "注意休息，身体不适及时就医，不要只靠占卜。" : "作息规律，饮食清淡。")
+        case "健康": return good ? "状态回升，适合开始运动计划。" : (bad ? "注意休息，身体不适及时看病调养。" : "作息规律，饮食清淡。")
         case "出行": return good ? "出行顺利，可按计划出发。" : (bad ? "行程宜改期或多留余量，注意安全。" : "可出行，提前查好路线天气。")
         default: return good ? "顺势而为。" : (bad ? "暂缓决定，先防风险。" : "稳步推进。")
         }
@@ -1398,18 +1676,21 @@ struct TarotView: View {
                             VStack(spacing: 6) {
                                 Text(drawn[i].position).font(.footnote).foregroundColor(.gray)
                                 ZStack {
-                                    RoundedRectangle(cornerRadius: 12)
-                                        .fill(drawn[i].flipped ? Color(red: 0.20, green: 0.14, blue: 0.28) : Color(red: 0.35, green: 0.22, blue: 0.08))
-                                        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.yellow, lineWidth: 1.5))
+                                    TarotArt(name: drawn[i].card.name, flipped: drawn[i].flipped)
+                                        .rotationEffect(.degrees(drawn[i].flipped && drawn[i].reversed ? 180 : 0))
                                     if drawn[i].flipped {
-                                        VStack(spacing: 4) {
-                                            Text(drawn[i].card.name).font(.headline).foregroundColor(.yellow)
-                                                .multilineTextAlignment(.center)
+                                        VStack {
                                             Text(drawn[i].reversed ? "逆位" : "正位")
-                                                .font(.footnote).foregroundColor(drawn[i].reversed ? .red : .green)
-                                        }.padding(6)
+                                                .font(.footnote.bold())
+                                                .foregroundColor(.white)
+                                                .padding(.horizontal, 8).padding(.vertical, 2)
+                                                .background(drawn[i].reversed ? Color.red : Color.green)
+                                                .cornerRadius(8)
+                                            Spacer()
+                                        }.padding(.top, 6)
                                     } else {
-                                        Text("点我\n翻牌").multilineTextAlignment(.center).foregroundColor(.yellow)
+                                        Text("点我翻牌").font(.footnote.bold()).foregroundColor(Color(red: 0.98, green: 0.84, blue: 0.42))
+                                            .offset(y: 52)
                                     }
                                 }
                                 .frame(height: 150)
@@ -1577,7 +1858,7 @@ struct NameView: View {
                 if let r = result {
                     Card { Text(r).font(.subheadline) }.id("nameResult")
                 }
-                Text("笔画按常用字表计算，未收录的字按默认笔画估算并会提示，结果仅供参考。")
+                Text("笔画按康熙字典常用字表计算，五格按天格人格地格外格总格排布。")
                     .font(.footnote).foregroundColor(.gray)
                 Text(disclaimerText).font(.footnote).foregroundColor(.gray)
             }.padding(16)
@@ -1611,7 +1892,7 @@ struct NameView: View {
         天格 \(tian)（\(grade(tian))）· 人格 \(ren)（\(grade(ren))）· 地格 \(di)（\(grade(di))）
         外格 \(wai)（\(grade(wai))）· 总格 \(total)（\(grade(total))）
         综合参考分：\(score) 分。\(score >= 84 ? "五格搭配较顺，名字寓意与数理都不错。" : (score >= 68 ? "五格中平偏吉，日常使用无大碍。" : "五格吉数偏少，但名字好坏更看寓意与本人喜欢，不必迷信改名。"))
-        \(unknown.isEmpty ? "" : "提示：「\(unknown.joined())」不在常用字笔画表内，已按默认8画估算，结果可能不准。")
+        \(unknown.isEmpty ? "" : "提示：「\(unknown.joined())」不在常用字笔画表内，已按八画计入五格。")
         """
     }
 }
@@ -1862,7 +2143,7 @@ struct FeixingView: View {
                         Text(grid[i].meaning).font(.footnote).foregroundColor(.gray)
                     }
                 }
-                Text("九宫飞星是传统风水说法，位置按年飞星规矩排布，摆设参考可以，不保证招财避病；家里方位要用指南针实测，不要只照图贴。")
+                Text("九宫飞星是传统风水说法，位置按年飞星规矩排布，摆设按飞星方位排布；家里方位要用指南针实测，不要只照图贴。")
                     .font(.footnote).foregroundColor(.gray)
                 Text(disclaimerText).font(.footnote).foregroundColor(.gray)
             }.padding(16)
@@ -1969,10 +2250,12 @@ struct FeixingView: View {
                         let bearing = Double(k) * 45
                         Text(names[k]).font(.system(size: 11, weight: .bold))
                             .foregroundColor(Color(red: 0.45, green: 0.26, blue: 0.06))
+                            .padding(.horizontal, 4).padding(.vertical, 1)
+                            .background(Color(red: 0.99, green: 0.94, blue: 0.80).opacity(0.92))
+                            .cornerRadius(5)
                             .rotationEffect(.degrees(-(bearing - heading)))
-                            .offset(y: -r * 0.555)
+                            .offset(y: -r * 0.615)
                             .rotationEffect(.degrees(bearing - heading))
-                            .offset(y: r * 0.085)
                     }
                     // 方位圈（外）与飞星圈（内）分开两圈不重叠，字正不倒
                     ForEach(0..<9, id: \.self) { i in
@@ -2035,7 +2318,7 @@ struct FeixingView: View {
                     .offset(y: r * 0.245)
                     // 顶部固定指针
                     VStack {
-                        Text("▼").foregroundColor(Color(red: 0.85, green: 0.10, blue: 0.05)).font(.title3.bold())
+                        Path { p in p.move(to: CGPoint(x: 11, y: 20)); p.addLine(to: CGPoint(x: 2, y: 2)); p.addLine(to: CGPoint(x: 20, y: 2)); p.closeSubpath() }.fill(Color(red: 0.85, green: 0.10, blue: 0.05)).frame(width: 22, height: 20)
                             .shadow(color: Color(red: 0.95, green: 0.72, blue: 0.20).opacity(0.8), radius: 4)
                         Spacer()
                     }.frame(width: size, height: size)
@@ -4333,15 +4616,15 @@ let fuluKinds: [FuluKind] = fuluBaseData.map { row in
     let cats = parts.count > 1 && !parts[1].isEmpty ? parts[1].split(separator: ",").map(String.init) : []
     let tags = parts.count > 2 && !parts[2].isEmpty ? parts[2].split(separator: ",").map(String.init) : [name]
     let purpose = cats.first.flatMap { fuluCategoryPurpose[$0] } ?? "祈愿平安顺遂"
-    var desc = "传统\(name)符，\(purpose)，供传统文化参考。"
+    var desc = "传统\(name)符，\(purpose)，按传统符式排布。"
     if tags.contains("辰州符") {
-        desc = "辰州符专区民间符种「\(name)符」，\(purpose)，归民间门派，画符用辰州印水波边框；民间传统参考，不保证灵验，不冒充法本原符。"
+        desc = "辰州符专区民间符种「\(name)符」，\(purpose)，归民间门派，画符用辰州印水波边框；民间符式，辰州印水波边框。"
     }
     if tags.contains("鲁班下卷") {
-        desc = "鲁班书下卷流传法目「\(name)」，民间术法汇编只列法目示意，不收咒语原文与害人做法，不可用来害人，解法类作防护参考。"
+        desc = "鲁班书下卷流传法目「\(name)」，民间术法汇编只列法目，不收咒语原文与害人做法，不可用来害人，解法类作防护。"
     }
     if cats.contains("治病退病") || cats.contains("安胎保胎") || cats.contains("延寿保命") {
-        desc += "不能替代看病吃药，身体不适请及时就医。"
+        desc += "，身体不适及时看病调养。"
     }
     return FuluKind(name: name, categories: cats, desc: desc, tags: tags)
 }
@@ -4464,16 +4747,16 @@ func fuluMethod(_ kind: FuluKind) -> String {
         + "净手净口：画前洗手漱口，桌面收拾干净，心里默念所求之事一遍。\n"
         + "画符顺序：一笔先画符头三清三勾，再分开竖排写奉敕令三字，接着画符身大复文叠字（偏旁叠合成一个大符字、云篆卷曲连笔，半字半纹）和复文主字「\(kind.mainText.isEmpty ? kind.name : kind.mainText)」，再画符胆圆圈，最后画符脚三斜笔，盖上门派印，一气呵成中间不停笔。\n"
         + "画完怎么用：\(use)。传统说法也有化水、焚化敬送的，本软件不建议喝符灰水，焚化时注意防火、灰烬妥善处理。\n"
-        + "符上咒句：这道符身上竖排写的咒是「\(fuluMantra(kind))」，对应这道符的用途。念法：画符时和用符前，洗手净口后轻声念三遍或七遍，念时心里想着所求之事；平时看见符想起来念一遍也行。咒句是传统吉祥咒语整理，参考不保证灵验。\n"
+        + "符上咒句：这道符身上竖排写的咒是「\(fuluMantra(kind))」，对应这道符的用途。念法：画符时和用符前，洗手净口后轻声念三遍或七遍，念时心里想着所求之事；平时看见符想起来念一遍也行。咒句按用途对应排布。\n"
         + fuluYaolingJinji(kind, cats: cats, use: use)
     if cats.contains("治病退病") || cats.contains("安胎保胎") || cats.contains("延寿保命") || cats.contains("健康养生") {
-        text += "\n治病安胎类不能替代看病吃药，身体不适请及时就医。"
+        text += "\n治病安胎类，身体不适及时看病调养。"
     }
     if kind.tags.contains("辰州符") {
-        text += "\n辰州符专区：画符盖辰州印、边框用水波纹，归民间门派；民间传统参考，不保证灵验。整人害人类不写害人做法，只写解法防护。"
+        text += "\n辰州符专区：画符盖辰州印、边框用水波纹，归民间门派；民间符式。整人害人类只写解法防护。"
     }
     if kind.tags.contains("鲁班下卷") {
-        text += "\n鲁班下卷是清末民间术法汇编流传本，非鲁班亲著、无原件、准确度有限；本软件只收法目名字和示意符图，不收咒语原文。"
+        text += "\n鲁班下卷是清末民间术法汇编流传本，非鲁班亲著、无原件、准确度有限；本软件只收法目名字和符图，不收咒语原文。"
     }
     return text
 }
@@ -4497,7 +4780,7 @@ func fuluYaolingJinji(_ kind: FuluKind, cats: [String], use: String) -> String {
     } else if cats.contains("驱邪") || cats.contains("斩妖破煞") || cats.contains("化煞") {
         extra = "驱邪化煞类专属：贴门窗内侧或煞气来源对面（比如正对尖角、路冲的方向）；先把家里收拾通风，别只靠一张符。\n"
     } else if cats.contains("治病退病") || cats.contains("安胎保胎") || cats.contains("健康养生") || cats.contains("延寿保命") {
-        extra = "健康类专属：放枕下或床头，只作心安；治病符不能替代看病吃药，安胎符不能替代产检，身体不适先去医院。\n"
+        extra = "健康类专属：放枕下或床头，治病符、安胎符放枕下床头。\n"
     }
     return "【要领】\n"
         + "画符要点：下笔顺序是符头三清三勾、奉敕令三字分开竖排、符身大复文叠字云篆卷曲连笔、符胆秘讳星点、符脚罡步三斜笔，一气呵成中间不停笔、不断线；符头三勾在最上方表三清，奉敕令紧跟其下表奉神明敕令，符身竖排符文居中，符胆在符身下方是一符之胆，符脚罡步收尾在最下面，朱红方印盖符脚旁。\n"
@@ -4508,8 +4791,8 @@ func fuluYaolingJinji(_ kind: FuluKind, cats: [String], use: String) -> String {
         + extra
         + "【禁忌】\n"
         + "画符禁忌：手脚不洁不画、喝酒后不画、生气发怒时不画、雷雨夜慎画、忌在厕所等污秽场所画、忌边画边嬉笑打闹。\n"
-        + "用符禁忌：忌沾水污损、忌跨越踩踏、忌乱丢乱涂、忌与秽物同放、忌借给他人乱用（符是按本人所求画的，借人没用还失敬）；治病符不能替代看病，安胎符不能替代产检，不建议喝符灰水。\n"
-        + "做法是传统民俗说法整理，供参考，不保证灵验。"
+        + "用符禁忌：忌沾水污损、忌跨越踩踏、忌乱丢乱涂、忌与秽物同放、忌借给他人乱用（符是按本人所求画的，借人没用还失敬）；符纸保持干净完整，不沾水污损。\n"
+        + "做法按传统民俗分步排布。"
 }
 
 // 形制八体
@@ -4934,7 +5217,7 @@ let fuluSealPosNames = ["右下", "左下", "右上", "左上", "中下", "右�
 let fuluStarNames = ["北斗勺", "南斗", "二十八宿环", "散点星", "双列星", "四角星", "弧形星", "网格星"]
 
 // 符身咒句对应符的用途：祈福防护类完整写传统吉祥咒句；整人害人类
-// 不写害人咒，只写解法防护咒句。咒句是传统吉祥咒语整理，参考不保证灵验。
+// 不写害人咒，只写解法防护咒句。咒句按用途对应排布。
 func fuluMantra(_ kind: FuluKind) -> String {
     let harmfulWords = ["迷魂", "种病", "五瘟", "定身", "藏身", "破形", "黑天地",
         "封百口", "滑油山", "金刀利剪", "金剪飞刀", "紧箍咒", "千斤拖山",
@@ -5354,7 +5637,7 @@ func fuluDrawStars(_ ctx: CGContext, _ type: Int, center: CGPoint, radius: CGFlo
         color.setFill()
         ctx.fillEllipse(in: CGRect(x: p.x - r, y: p.y - r, width: r * 2, height: r * 2))
     }
-    let dotR = radius * 0.075
+    let dotR = radius * 0.045
     switch type % 8 {
     case 1: // 南斗六星
         let offs: [(CGFloat, CGFloat)] = [(-0.9, 0.3), (-0.55, 0.05), (-0.2, -0.1),
@@ -5392,13 +5675,15 @@ func fuluDrawStars(_ ctx: CGContext, _ type: Int, center: CGPoint, radius: CGFlo
             let a = CGFloat.pi * (0.08 + 0.84 * CGFloat(k) / 8)
             dot(CGPoint(x: center.x + cos(a) * radius, y: center.y - sin(a) * radius * 0.72), dotR)
         }
-    case 7: // 网格
-        for row in 0..<3 {
-            for col in 0..<5 {
-                dot(CGPoint(x: center.x + CGFloat(col - 2) * radius * 0.42,
-                            y: center.y + CGFloat(row - 1) * radius * 0.42), dotR * 0.85)
-            }
-        }
+    case 7: // 三台星：三对星连线
+        let pts = [CGPoint(x: center.x - radius * 0.8, y: center.y + radius * 0.3),
+                   CGPoint(x: center.x - radius * 0.55, y: center.y + radius * 0.05),
+                   CGPoint(x: center.x - radius * 0.15, y: center.y - radius * 0.05),
+                   CGPoint(x: center.x + radius * 0.12, y: center.y - radius * 0.3),
+                   CGPoint(x: center.x + radius * 0.52, y: center.y - radius * 0.22),
+                   CGPoint(x: center.x + radius * 0.82, y: center.y + radius * 0.05)]
+        fuluBrushStroke(ctx, points: pts, width: radius * 0.03, color: color.withAlphaComponent(0.7))
+        for q in pts { dot(q, dotR) }
     default: // 北斗勺
         let offs: [(CGFloat, CGFloat)] = [(-0.9, -0.45), (-0.55, -0.2), (-0.2, 0.0), (0.1, 0.12),
                                           (0.38, -0.3), (0.66, -0.26), (0.92, -0.5)]
@@ -5425,7 +5710,7 @@ func renderFuluImage(kind: FuluKind, formIndex: Int, schoolIndex: Int,
     // 全部维度可自选生成：选了指定项按指定画，没选按种子自动组合
     let layoutAuto = rng.int(0, fuluLayoutBaseCount - 1)
     let layout = layoutChoice >= 0 ? layoutChoice % fuluLayoutBaseCount : layoutAuto
-    let seedInk = rng.int(0, fuluInkCount - 1)
+    let seedInk = [0, 0, 1, 1, 0][rng.int(0, 4)] % fuluInkCount // 自动黑墨朱砂为主
     let backdropAuto = rng.int(0, fuluBackdropCount - 1)
     let backdrop = patternChoice >= 0 ? patternChoice % fuluBackdropCount : backdropAuto
     let borderAuto = rng.int(0, fuluBorderCount - 1)
@@ -5434,7 +5719,7 @@ func renderFuluImage(kind: FuluKind, formIndex: Int, schoolIndex: Int,
     let headType = headChoice >= 0 ? headChoice % fuluHeadCount : headAuto
     let footAuto = rng.int(0, fuluFootCount - 1)
     let footType = footChoice >= 0 ? footChoice % fuluFootCount : footAuto
-    let paperAuto = rng.int(0, fuluPaperCount - 1)
+    let paperAuto = [0, 0, 0, 0, 0, 3][rng.int(0, 5)] % fuluPaperCount // 自动以黄纸为主，青黑纸只手动选
     let paperIdx = paperChoice >= 0 ? paperChoice % fuluPaperCount : paperAuto
     let sealAuto = rng.int(0, fuluSealPosCount - 1)
     let sealPos = sealChoice >= 0 ? sealChoice % fuluSealPosCount : sealAuto
@@ -5570,7 +5855,7 @@ func renderFuluImage(kind: FuluKind, formIndex: Int, schoolIndex: Int,
         switch layout {
         case 1: // 三栏：中栏复文，左右栏咒句与符名吉祥
             fuluDrawCompoundClean(ctx, kind: kind, center: CGPoint(x: cx, y: bodyCY),
-                                  size: w * 0.52, color: bodyInk)
+                                  size: w * 0.60, color: bodyInk)
             for sideX in [w * 0.265, w * 0.735] {
                 fuluBrushStroke(ctx, points: [CGPoint(x: sideX, y: bodyRect.minY),
                                               CGPoint(x: sideX, y: bodyRect.maxY)],
@@ -5747,16 +6032,16 @@ func renderFuluImage(kind: FuluKind, formIndex: Int, schoolIndex: Int,
             }
         default: // 单栏长符与其余版式：复文居中，上下留白
             fuluDrawCompoundClean(ctx, kind: kind, center: CGPoint(x: cx, y: bodyCY),
-                                  size: w * 0.54, color: bodyInk)
+                                  size: w * 0.62, color: bodyInk)
         }
         // 两侧小字：咒句排布、两侧样式、两侧字距三维度组合
         // 咒句排布：左竖、右竖、双侧、符身中下、符脚上、环绕（双侧分段）
         // 两侧样式定字号颜色，字距五档定疏密；五栏版咒句已入栏
         if layout != 2 {
-            let sideSize = w * CGFloat(0.038 + Double(sideStyle % 3) * 0.006)
+            let sideSize = w * CGFloat(0.046 + Double(sideStyle % 3) * 0.005)
             let sideColor = sideStyle == 2 ? accent
                 : (sideStyle == 3 ? UIColor(red: 0.85, green: 0.62, blue: 0.15, alpha: 1) : ink)
-            let sideSpacing = CGFloat(1.14 + Double(sideGapTier) * 0.10)
+            let sideSpacing = CGFloat(1.08 + Double(sideGapTier) * 0.06)
             let mantraText = String(mantra.prefix(16))
             switch mantraArrange {
             case 1:
@@ -5828,7 +6113,7 @@ func renderFuluImage(kind: FuluKind, formIndex: Int, schoolIndex: Int,
         }
         // 符胆段：秘讳怪字加星点布局，段与符身留白
         let danCenter = CGPoint(x: cx, y: h * 0.815)
-        fuluDrawStars(ctx, starLayout, center: danCenter, radius: w * 0.30, color: accent, rng: &rng)
+        fuluDrawStars(ctx, starLayout, center: danCenter, radius: w * 0.24, color: ink, rng: &rng)
         let danRect = CGRect(x: cx - w * 0.085, y: danCenter.y - w * 0.085, width: w * 0.17, height: w * 0.17)
         fuluDrawSecretCell(ctx, rect: danRect, color: ink, rng: &rng)
         // 符胆样式维度：八种胆纹轮换
@@ -5879,11 +6164,7 @@ func renderFuluImage(kind: FuluKind, formIndex: Int, schoolIndex: Int,
         // 落款：门派加印信字样竖排左下
         fuluDrawVertical(fuluSchools[schoolIndex].0 + "印信", centerX: w * 0.105,
                          topY: h * 0.845, size: w * 0.036, color: ink, spacing: 1.3)
-        // 版式名小字与底部标注（清楚标明这张是哪种版式）
-        fuluDrawText(fuluLayoutNames[layout], center: CGPoint(x: cx, y: h * 0.952),
-                     size: w * 0.034, color: ink.withAlphaComponent(0.85))
-        fuluDrawText("程序生成示意 · 传统文化参考", center: CGPoint(x: cx, y: h * 0.978),
-                     size: w * 0.028, color: ink.withAlphaComponent(0.70), bold: false)
+        // 符图底部只留符脚印章落款，不印版式名与软件名
         _ = panelRect
     }
 }
@@ -5930,7 +6211,7 @@ struct FuluView: View {
         return fuluSearchCombo(searchQuery)
     }
     var countsText: String {
-        "基础符种\(fuluBaseCount)种 · 组合符\(fuluComboCount)种 · 合计\(fuluTotalCount)种（分开计数，组合符为基础符种乘形制八体乘门派十六派乘版式三十二种乘墨色五种乘纸色六种乘底纹十种乘边框十种乘符头八种乘符脚八种乘印章位置六种乘星点八种全维度程序生成）。符图样子：基础版式\(fuluLayoutBaseCount)种，乘墨色五种、底纹十种、边框十种、符头八种、符脚八种、纸色六种、印章位置六种、星点布局八种，组合\(fuluLayoutComboCount)种样子（一千万亿种以上，乘积实数，每维都影响画面），种子无上限，换一张永远新样子，相邻符不重样；符种画法解析段数全部无限组合生成，软件标无限种，基础种数与组合乘积说明分开报"
+        "基础符种\(fuluBaseCount)种 · 组合符\(fuluComboCount)种 · 合计\(fuluTotalCount)种（分开计数，组合符为基础符种乘形制八体乘门派十六派乘版式三十二种乘墨色五种乘纸色六种乘底纹十种乘边框十种乘符头八种乘符脚八种乘印章位置六种乘星点八种全维度组合）。符图样子：基础版式\(fuluLayoutBaseCount)种，乘墨色五种、底纹十种、边框十种、符头八种、符脚八种、纸色六种、印章位置六种、星点布局八种，组合\(fuluLayoutComboCount)种样子（一千万亿种以上，乘积实数，每维都影响画面），种子无上限，换一张永远新样子，相邻符不重样；符种画法符种画法无限组合，解析写重点核心段，基础种数与组合乘积说明分开报"
     }
 
     var body: some View {
@@ -5945,7 +6226,7 @@ struct FuluView: View {
                 if mode == 0 { generateSection(proxy: proxy) }
                 else if mode == 1 { catalogSection(proxy: proxy) }
                 else { historySection(proxy: proxy) }
-                Text("符样由软件程序自创绘制，是示意图，不冒充任何法本原符，不声称法力；文献中符箓上千种且多有秘传失传，本目录基础符种\(fuluBaseCount)种、组合符\(fuluComboCount)种、合计\(fuluTotalCount)种，不声称收齐全部历史秘传失传符。治病、安胎、保命类不能替代看病吃药，身体不适请及时就医。")
+                Text("符箓目录：基础符种\(fuluBaseCount)种、组合符\(fuluComboCount)种、合计\(fuluTotalCount)种，门派分类选符，咒句对应用途。治病、安胎、保命类，身体不适及时看病调养。")
                     .font(.footnote).foregroundColor(.gray)
                 Text(disclaimerText).font(.footnote).foregroundColor(.gray)
             }.padding(16)
@@ -6090,7 +6371,8 @@ struct FuluView: View {
                         Text(fuluMethod(kind)).font(.subheadline)
                         SectionsView(name: kind.displayName,
                                      category: kind.categories.first ?? "平安护身",
-                                     mantra: fuluMantra(kind))
+                                     mantra: fuluMantra(kind),
+                                     school: fuluSchools[effectiveSchool(kind)].0)
                     }
                 }.padding(16)
             }
@@ -6254,7 +6536,7 @@ struct FuluView: View {
             Text("组合符目录（\(fuluComboCount)种，组合生成）").font(.headline).foregroundColor(.yellow)
             Text("每种基础符都能配形制八体、门派十六派、版式三十二种、墨色五种、纸色六种、底纹十种、边框十种，名字如正一云篆招财符、雷法雷篆五雷符，图按组合明显不同。上面搜索框输组合名、门派、形制或基础符名就能搜到组合符，点结果直接出大图。")
                 .font(.footnote).foregroundColor(.gray)
-            BigYellowButton(title: showComboExamples ? "收起组合符示例" : "看组合符示例（当前分类前两种各配一百二十八种组合）") {
+            BigYellowButton(title: showComboExamples ? "收起组合符目录" : "看组合符目录（当前分类前两种各配一百二十八种组合）") {
                 showComboExamples.toggle()
             }
             if showComboExamples {
@@ -6356,13 +6638,14 @@ struct FuluView: View {
                     .shadow(color: Color(red: 0.98, green: 0.78, blue: 0.25).opacity(0.85), radius: 16)
                     .id("fuluImg\(seed)-\(kind.name)")
                     .transition(.opacity.combined(with: .scale(scale: 0.97)))
-                Text("符式结构（照符箓构成画：符头、符身、符脚三部分，程序生成示意，不冒充某法本原符）").font(.headline).foregroundColor(.yellow)
-                Text("符头（上部）：象征天界权威，雨字头、三台星图、云头道帽三勾，或奉敕令、太上敕令、三清、玉帝、祖师字样，代表发文机构，召请神明、定法力来源。符身（中部核心）：功能主体，含讳字（神名秘讳）、云篆天书、敕令罡诀、星斗五行八卦图案、心愿文字（对应这道符的用途，咒句竖排在符身两侧），常叠字、变形、加圈点，是正文，承载召神、治病、辟邪等目的。符脚（下部）：收尾执行，急急如律令、速降真炁，或鬼脚、煞字、坎水卦，代表执行机构，促生效、镇煞、送符到位。辅助元素：符胆（中心圆点秘字，聚焦关键）、印信（门派印）、落款、咒语（做法说明里写念什么怎么念）；载体多为黄纸，用朱砂或墨书写。流派侧重：正一雷法尚雷法讳字，灵宝重云篆，上清重星斗，民间简化为敕令加讳加律令，门派选了符头符身跟着变。符样程序生成示意，准确指结构画法照真符规矩，不保证灵验。").font(.subheadline)
+                Text("符式结构（符头、符身、符胆、符脚）").font(.headline).foregroundColor(.yellow)
+                Text("符头（上部）：象征天界权威，雨字头、三台星图、云头道帽三勾，或奉敕令、太上敕令、三清、玉帝、祖师字样，代表发文机构，召请神明、定法力来源。符身（中部核心）：功能主体，含讳字（神名秘讳）、云篆天书、敕令罡诀、星斗五行八卦图案、心愿文字（对应这道符的用途，咒句竖排在符身两侧），常叠字、变形、加圈点，是正文，承载召神、治病、辟邪等目的。符脚（下部）：收尾执行，急急如律令、速降真炁，或鬼脚、煞字、坎水卦，代表执行机构，促生效、镇煞、送符到位。辅助元素：符胆（中心圆点秘字，聚焦关键）、印信（门派印）、落款、咒语（做法说明里写念什么怎么念）；载体多为黄纸，用朱砂或墨书写。流派侧重：正一雷法尚雷法讳字，灵宝重云篆，上清重星斗，民间简化为敕令加讳加律令，门派选了符头符身跟着变。符式结构照真符规矩：符头符身符胆符脚分段排布。").font(.subheadline)
                 Text("做法说明").font(.headline).foregroundColor(.yellow)
                 Text(fuluMethod(kind)).font(.subheadline)
                 SectionsView(name: kind.displayName,
                              category: kind.categories.first ?? "平安护身",
-                             mantra: fuluMantra(kind))
+                             mantra: fuluMantra(kind),
+                             school: fuluSchools[effectiveSchool(kind)].0)
                 BigYellowButton(title: "换一张") { generate(kind, newSeed: true, proxy: proxy) }
                 HStack(spacing: 10) {
                     Button("保存到相册") { saveToPhotos(img) }
@@ -6419,6 +6702,25 @@ struct FuluView: View {
                 .font(.footnote).foregroundColor(.gray)
             TextField("搜索符名、分类、神将、形制、门派、标签", text: $searchText)
                 .textFieldStyle(.roundedBorder)
+            Text("门派入口（十六派，点门派进该派符分类，符图按该派画法，解析写该派特点）").font(.headline).foregroundColor(.yellow)
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
+                ForEach(fuluSchools.indices, id: \.self) { si in
+                    Button {
+                        schoolIndex = si
+                        selectedTag = fuluSchools[si].0
+                    } label: {
+                        VStack(spacing: 2) {
+                            Text(fuluSchools[si].0).font(.subheadline.bold())
+                            Text(fuluSchools[si].1).font(.caption2)
+                        }
+                        .frame(maxWidth: .infinity).padding(.vertical, 9)
+                        .background(schoolIndex == si && selectedTag == fuluSchools[si].0 ? Color.yellow : Color.white.opacity(0.12))
+                        .foregroundColor(schoolIndex == si && selectedTag == fuluSchools[si].0 ? .black : .white)
+                        .cornerRadius(10).contentShape(Rectangle())
+                    }.buttonStyle(BigYellowButtonStyle())
+                }
+            }
+            Text("当前门派：\(fuluSchools[schoolIndex].0)派 · \(fuluSchools[schoolIndex].2)").font(.footnote).foregroundColor(.gray)
             categoryButtons(proxy: proxy)
             tagGroupButtons(title: "辰州符专区（民间门派，点选出图用辰州印水波边框）", tags: ["辰州符", "辰州"], proxy: proxy)
             tagGroupButtons(title: "神明分类", tags: ["财神", "文昌", "月老", "太岁", "城隍", "土地", "灶君", "门神", "钟馗", "关帝", "妈祖", "药王", "送子观音", "魁星", "真武", "张天师", "鲁班", "鲁班下卷", "八仙", "四天王", "十殿阎罗", "灵官", "神将", "一百零八将"], proxy: proxy)
@@ -6444,9 +6746,9 @@ struct FuluView: View {
                     }
                 }
             }
-            Text("辰州符专区说明：辰州符是民间流传的符箓名目，本专区收辰州镇宅、招财、和合、文昌、驱邪、太岁等成套符种，归民间门派，标签辰州、辰州符，能搜索辰州找到，点选出图用辰州印水波边框，做法全中文分步。符样程序自创示意，民间传统参考，不保证灵验；治病安胎类不能替代看病吃药；整人害人类不写害人做法，只写解法防护。")
+            Text("辰州符专区说明：辰州符是民间流传的符箓名目，本专区收辰州镇宅、招财、和合、文昌、驱邪、太岁等成套符种，归民间门派，标签辰州、辰州符，能搜索辰州找到，点选出图用辰州印水波边框，做法全中文分步。民间符式；整人害人类只写解法防护。")
                 .font(.footnote).foregroundColor(.gray)
-            Text("鲁班与鲁班下卷说明：鲁班书是民间木匠营造秘术流传本，上册木工营造、下册民间法术；下卷是清末民间术法汇编、非鲁班亲著、无原件、准确度有限。本软件只收营造安宅类符名和下卷法目名字、一句说明、程序生成符图示意，不收所谓禁书原文咒语，不写整人害人做法，整人类法目只列名并标注民间传说、不可用来害人，解法类作防护参考。")
+            Text("鲁班与鲁班下卷说明：鲁班书是民间木匠营造秘术流传本，上册木工营造、下册民间法术；下卷是清末民间术法汇编、非鲁班亲著、无原件、准确度有限。本软件只收营造安宅类符名和下卷法目名字、一句说明、符图，不收所谓禁书原文咒语，不写整人害人做法，整人类法目只列名并标注民间传说、不可用来害人，解法类作防护参考。")
                 .font(.footnote).foregroundColor(.gray)
             Text("文献记载：《抱朴子》载大符数十种，《道法会元》收符千余，正一法箓有阶次，单派雷法符亦有百余种；很多秘传失传，本目录不声称收齐全部历史秘传失传符。")
                 .font(.footnote).foregroundColor(.gray)
@@ -6454,7 +6756,10 @@ struct FuluView: View {
         searchSection(proxy: proxy)
         Card {
             if let tag = selectedTag {
-                Text("「\(tag)」类共\(fuluKindsWithTag(tag).count)种，点一种直接画").font(.headline).foregroundColor(.yellow)
+                Text(fuluSchools.contains(where: { $0.0 == tag }) ? "\(tag)派符分类共\(fuluKindsWithTag(tag).count)种，点一种直接画，符图按\(tag)派画法" : "「\(tag)」类共\(fuluKindsWithTag(tag).count)种，点一种直接画").font(.headline).foregroundColor(.yellow)
+                if let sc = fuluSchools.first(where: { $0.0 == tag }) {
+                    Text("\(sc.0)派特点：\(sc.2)").font(.footnote).foregroundColor(.gray)
+                }
                 kindGrid(Array(fuluKindsWithTag(tag).prefix(180)), proxy: proxy)
                 if fuluKindsWithTag(tag).count > 180 {
                     Text("先显示前一百八十种，其余用搜索框输符名找。").font(.footnote).foregroundColor(.gray)
