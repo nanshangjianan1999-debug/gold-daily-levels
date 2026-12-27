@@ -586,6 +586,10 @@ struct FaQiDetailView: View {
                     Text("解析白话").font(.headline).foregroundColor(.yellow)
                     Text(faQiExplain(item)).font(.subheadline)
                 }
+                Card {
+                    SectionsView(name: item.name, category: item.category,
+                                 mantra: "平安顺遂正气护身吉祥如意")
+                }
                 Text(disclaimerText).font(.footnote).foregroundColor(.gray)
             }.padding(16)
         }

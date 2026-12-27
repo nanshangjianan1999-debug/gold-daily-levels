@@ -1217,6 +1217,10 @@ struct ShushuDetailView: View {
                     ShushuSection(title: "要领", text: item.tip + shushuCatYaoling(item.cat))
                     ShushuSection(title: "禁忌", text: item.caution + shushuCatJinji(item.cat))
                 }
+                Card {
+                    SectionsView(name: item.name, category: item.cat,
+                                 mantra: "心诚则灵平安顺遂正气护身")
+                }
                 Text("传统文化参考娱乐，不保证准确。整人害人类只写说明和防护，不写害人做法；治病类不能替代看病。")
                     .font(.footnote).foregroundColor(.gray)
                 Text(disclaimerText).font(.footnote).foregroundColor(.gray)
