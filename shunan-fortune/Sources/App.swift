@@ -15,6 +15,15 @@ let appVersion = "2.3"
 let appBuild = 13
 let disclaimerText = "传统命理参考娱乐，不保证准确，重要决定请理性判断；健康、投资、赌博等事项请咨询专业人士，不要只靠本软件。"
 
+// 系统分享面板（符图分享用）
+struct ShareSheet: UIViewControllerRepresentable {
+    let items: [Any]
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: items, applicationActivities: nil)
+    }
+    func updateUIViewController(_ uiViewController: UIActivityViewController, context: Context) {}
+}
+
 // MARK: - 基础数据
 
 let stems = ["甲","乙","丙","丁","戊","己","庚","辛","壬","癸"]
