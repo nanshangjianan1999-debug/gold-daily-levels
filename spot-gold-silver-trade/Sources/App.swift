@@ -392,7 +392,16 @@ final class TradeStore: ObservableObject {
     @Published var cacheSavedAt: Date? = nil
     @Published var refreshCount: Int = 0
 
-    private var loopTask: Task<Void, Never>?
+    private var inFlight = false
+
+    private static let session: URLSession = {
+        let config = URLSessionConfiguration.ephemeral
+        config.waitsForConnectivity = true
+        config.timeoutIntervalForRequest = 20
+        config.timeoutIntervalForResource = 30
+        config.requestCachePolicy = .reloadIgnoringLocalCacheData
+        return URLSession(configuration: config)
+    }()
 
     init() {
         loadCache()
@@ -408,64 +417,110 @@ final class TradeStore: ObservableObject {
         if ts > 0 { cacheSavedAt = Date(timeIntervalSince1970: ts) }
     }
 
-    func startAutoRefresh() {
-        loopTask?.cancel()
-        loopTask = Task { [weak self] in
-            guard let self else { return }
-            await self.refresh()
-            while !Task.isCancelled {
-                try? await Task.sleep(nanoseconds: autoRefreshSeconds * 1_000_000_000)
-                if Task.isCancelled { break }
-                await self.refresh()
+    /// 打开自动拉、一直自动实时更新：成功每15秒，失败/无数据3秒重试。
+    /// 由 SwiftUI .task 直接驱动；视图消失时系统取消本循环，
+    /// cancelled 只是取消信号，绝不当拉取失败显示（构建3误报根源）。
+    func autoRefreshLoop() async {
+        while !Task.isCancelled {
+            let ok = await refresh()
+            if Task.isCancelled { break }
+            let delay: UInt64 = ok ? autoRefreshSeconds : 3
+            do {
+                try await Task.sleep(nanoseconds: delay * 1_000_000_000)
+            } catch {
+                break // 睡眠被取消 = 视图已消失，静默退出
             }
         }
     }
 
-    func stopAutoRefresh() {
-        loopTask?.cancel()
-        loopTask = nil
-    }
-
-    func refresh() async {
-        if isLoading { return }
+    /// 拉一次中转；cancelled/瞬时网络错误自动重试最多3次，不显示失败。
+    /// 返回是否成功。并发调用直接合并，不取消正在飞的请求。
+    @discardableResult
+    func refresh() async -> Bool {
+        if inFlight { return snapshot != nil && errorText == nil }
+        inFlight = true
         isLoading = true
-        defer { isLoading = false }
-        // 加时间戳防缓存，地址本体不变
-        let urlString = tradeURLString + "?t=\(Int(Date().timeIntervalSince1970))"
-        guard let url = URL(string: urlString) else {
+        defer { inFlight = false; isLoading = false }
+
+        guard let url = URL(string: tradeURLString) else {
             errorText = "中转地址无效"
-            return
+            return false
         }
-        var req = URLRequest(url: url)
-        req.cachePolicy = .reloadIgnoringLocalCacheData
-        req.timeoutInterval = 12
-        req.setValue("application/json", forHTTPHeaderField: "Accept")
-        do {
-            let (data, response) = try await URLSession.shared.data(for: req)
-            if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
-                throw NSError(domain: "Trade", code: http.statusCode,
-                              userInfo: [NSLocalizedDescriptionKey: "中转返回 HTTP \(http.statusCode)，暂时拉不到最新数据"])
+        var lastError: Error?
+        for attempt in 1...3 {
+            if Task.isCancelled { return false }
+            var req = URLRequest(url: url)
+            req.cachePolicy = .reloadIgnoringLocalCacheData
+            req.timeoutInterval = 20
+            req.setValue("application/json", forHTTPHeaderField: "Accept")
+            req.setValue("ShunanSpotTrading/3", forHTTPHeaderField: "User-Agent")
+            do {
+                let (data, response) = try await Self.session.data(for: req)
+                if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
+                    throw NSError(domain: "Trade", code: http.statusCode,
+                                  userInfo: [NSLocalizedDescriptionKey: "中转返回 HTTP \(http.statusCode)，暂时拉不到最新数据"])
+                }
+                let obj = try JSONSerialization.jsonObject(with: data)
+                guard let root = asDict(obj) else {
+                    throw NSError(domain: "Trade", code: -1,
+                                  userInfo: [NSLocalizedDescriptionKey: "中转数据格式不对（不是 JSON 对象）"])
+                }
+                snapshot = parseSnapshot(root)
+                usingCache = false
+                errorText = nil
+                lastFetchAt = Date()
+                refreshCount += 1
+                UserDefaults.standard.set(data, forKey: tradeCacheKey)
+                UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: tradeCacheDateKey)
+                cacheSavedAt = Date()
+                return true
+            } catch {
+                lastError = error
+                let ns = error as NSError
+                let cancelled = (error is CancellationError)
+                    || (ns.domain == NSURLErrorDomain && ns.code == NSURLErrorCancelled)
+                if cancelled {
+                    // 取消不算失败：不清数据、不显示错误；视图还在就立刻重试
+                    if Task.isCancelled { return false }
+                    if attempt < 3 {
+                        try? await Task.sleep(nanoseconds: 300_000_000)
+                        continue
+                    }
+                    errorText = nil
+                    return false
+                }
+                let transient = ns.domain == NSURLErrorDomain && [
+                    NSURLErrorTimedOut, NSURLErrorNetworkConnectionLost,
+                    NSURLErrorCannotConnectToHost, NSURLErrorDNSLookupFailed,
+                    NSURLErrorNotConnectedToInternet
+                ].contains(ns.code)
+                if transient && attempt < 3 {
+                    try? await Task.sleep(nanoseconds: UInt64(attempt) * 1_000_000_000)
+                    continue
+                }
+                break
             }
-            let obj = try JSONSerialization.jsonObject(with: data)
-            guard let root = asDict(obj) else {
-                throw NSError(domain: "Trade", code: -1,
-                              userInfo: [NSLocalizedDescriptionKey: "中转数据格式不对（不是 JSON 对象）"])
-            }
-            snapshot = parseSnapshot(root)
-            usingCache = false
-            errorText = nil
-            lastFetchAt = Date()
-            refreshCount += 1
-            UserDefaults.standard.set(data, forKey: tradeCacheKey)
-            UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: tradeCacheDateKey)
-            cacheSavedAt = Date()
-        } catch {
-            // 拉不到：保留缓存如实显示 + 错误原因，绝不编数
-            errorText = error.localizedDescription
-            if snapshot == nil { loadCache() }
-            if snapshot != nil { usingCache = true }
         }
+        // 真失败：保留缓存如实显示 + 中文原因，绝不编数、绝不显示 cancelled
+        if let lastError {
+            let ns = lastError as NSError
+            if ns.domain == NSURLErrorDomain {
+                switch ns.code {
+                case NSURLErrorTimedOut: errorText = "连接中转超时，正在自动重试"
+                case NSURLErrorNotConnectedToInternet: errorText = "手机当前无网络，联网后自动重试"
+                case NSURLErrorCannotFindHost, NSURLErrorDNSLookupFailed: errorText = "中转域名解析失败，正在自动重试"
+                case NSURLErrorCannotConnectToHost, NSURLErrorNetworkConnectionLost: errorText = "连接中转中断，正在自动重试"
+                default: errorText = "拉取中转失败（网络错误 \(ns.code)），正在自动重试"
+                }
+            } else {
+                errorText = lastError.localizedDescription
+            }
+        }
+        if snapshot == nil { loadCache() }
+        if snapshot != nil { usingCache = true }
+        return false
     }
+
 }
 
 // MARK: - 界面
@@ -524,7 +579,7 @@ struct ContentView: View {
                         logSection(s)
                     } else if !store.isLoading {
                         Card(title: "暂无数据") {
-                            Text("还没有拉到中转数据，也没有本地缓存。联网后会自动重试（每15秒一次），也可以下拉刷新。")
+                            Text("还没有拉到中转数据，也没有本地缓存。联网后会自动重试，也可以下拉刷新。")
                                 .font(.subheadline).foregroundColor(.secondary)
                         }
                     } else {
@@ -537,9 +592,8 @@ struct ContentView: View {
                 .padding(16)
             }
             .navigationTitle("淑楠现货金银交易")
-            .refreshable { await store.refresh() }
-            .task { store.startAutoRefresh() }
-            .onDisappear { store.stopAutoRefresh() }
+            .refreshable { _ = await store.refresh() }
+            .task { await store.autoRefreshLoop() }
         }
     }
 
@@ -605,7 +659,7 @@ struct ContentView: View {
         Card(title: "拉取失败") {
             Text(err).font(.subheadline).foregroundColor(.red)
             Text(store.snapshot == nil
-                 ? "暂无缓存可显示，数字不会编造。检查网络后下拉刷新，或等15秒自动重试。"
+                 ? "暂无缓存可显示，数字不会编造。检查网络后下拉刷新，或等自动重试。"
                  : "下面显示的是上次成功拉到的缓存数据，可能已过期，请勿按缓存下单。")
                 .font(.caption).foregroundColor(.secondary)
         }
@@ -771,7 +825,7 @@ struct ContentView: View {
     private var footerSection: some View {
         VStack(spacing: 4) {
             Text("模拟纸面交易，不接真实券商、不下真单；红涨绿跌。")
-            Text("数据源：中转 trade.json · 包名 com.li.spottrading · 构建2")
+            Text("数据源：中转 trade.json · 包名 com.li.spottrading · 构建3")
         }
         .font(.caption2).foregroundColor(.secondary)
         .frame(maxWidth: .infinity)
