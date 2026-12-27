@@ -1,15 +1,15 @@
 import SwiftUI
 import Foundation
 
-// 淑楠算命 1.3 / 构建3（全部中文：界面文案与系统控件都中文显示）
+// 淑楠算命 1.4 / 构建4（全部中文；生辰输入用农历，换算公历排盘）
 // 全套离线命理参考：生辰八字、每日运势、黄历、抽签、塔罗、星座、姓名、合盘。
 // 算法口径：年柱以立春（约2月4日）为界、月柱以节气近似日期为界（非精确天文节气时刻，
 // 界日前后出生可能差一柱，界面已明示）；日柱以2000-01-01戊午日为锚点按天数推算，
 // 自检：2000-01-01=戊午、2000-01-07=甲子、1985-03-12=庚戌；23时后按次日日柱。
 // 传统命理参考娱乐，不保证准确，不做医疗/投资/赌博确定性承诺。
 
-let appVersion = "1.3"
-let appBuild = 3
+let appVersion = "1.4"
+let appBuild = 4
 let disclaimerText = "传统命理参考娱乐，不保证准确，重要决定请理性判断；健康、投资、赌博等事项请咨询专业人士，不要只靠本软件。"
 
 // MARK: - 基础数据
@@ -206,6 +206,134 @@ func ymd(_ d: Date) -> (Int, Int, Int) {
     return (c.year ?? 2000, c.month ?? 1, c.day ?? 1)
 }
 
+// MARK: - 农历历表与换算（1900—2100年）
+// 每年一个编码：低4位为闰月月份（0为无闰月），第16位为闰月大小，
+// 其余位依次为正月到腊月大小（1为大月三十天，0为小月廿九天）。
+// 基准：公历1900年1月31日为农历1900年正月初一。
+// 自检：2026正月初一=公历2026年2月17日、2025正月初一=2025年1月29日、
+// 2024正月初一=2024年2月10日、2000正月初一=2000年2月5日、
+// 2025闰六月初一=公历2025年7月25日。
+
+struct LunarDate: Equatable {
+    var year: Int
+    var month: Int
+    var day: Int
+    var isLeap: Bool
+}
+
+let lunarInfo: [Int] = [
+    0x04bd8, 0x04ae0, 0x0a570, 0x054d5, 0x0d260, 0x0d950, 0x16554, 0x056a0, 0x09ad0, 0x055d2,
+    0x04ae0, 0x0a5b6, 0x0a4d0, 0x0d250, 0x1d255, 0x0b540, 0x0d6a0, 0x0ada2, 0x095b0, 0x14977,
+    0x04970, 0x0a4b0, 0x0b4b5, 0x06a50, 0x06d40, 0x1ab54, 0x02b60, 0x09570, 0x052f2, 0x04970,
+    0x06566, 0x0d4a0, 0x0ea50, 0x06e95, 0x05ad0, 0x02b60, 0x186e3, 0x092e0, 0x1c8d7, 0x0c950,
+    0x0d4a0, 0x1d8a6, 0x0b550, 0x056a0, 0x1a5b4, 0x025d0, 0x092d0, 0x0d2b2, 0x0a950, 0x0b557,
+    0x06ca0, 0x0b550, 0x15355, 0x04da0, 0x0a5b0, 0x14573, 0x052b0, 0x0a9a8, 0x0e950, 0x06aa0,
+    0x0aea6, 0x0ab50, 0x04b60, 0x0aae4, 0x0a570, 0x05260, 0x0f263, 0x0d950, 0x05b57, 0x056a0,
+    0x096d0, 0x04dd5, 0x04ad0, 0x0a4d0, 0x0d4d4, 0x0d250, 0x0d558, 0x0b540, 0x0b6a0, 0x195a6,
+    0x095b0, 0x049b0, 0x0a974, 0x0a4b0, 0x0b27a, 0x06a50, 0x06d40, 0x0af46, 0x0ab60, 0x09570,
+    0x04af5, 0x04970, 0x064b0, 0x074a3, 0x0ea50, 0x06b58, 0x055c0, 0x0ab60, 0x096d5, 0x092e0,
+    0x0c960, 0x0d954, 0x0d4a0, 0x0da50, 0x07552, 0x056a0, 0x0abb7, 0x025d0, 0x092d0, 0x0cab5,
+    0x0a950, 0x0b4a0, 0x0baa4, 0x0ad50, 0x055d9, 0x04ba0, 0x0a5b0, 0x15176, 0x052b0, 0x0a930,
+    0x07954, 0x06aa0, 0x0ad50, 0x05b52, 0x04b60, 0x0a6e6, 0x0a4e0, 0x0d260, 0x0ea65, 0x0d530,
+    0x05aa0, 0x076a3, 0x096d0, 0x04afb, 0x04ad0, 0x0a4d0, 0x1d0b6, 0x0d250, 0x0d520, 0x0dd45,
+    0x0b5a0, 0x056d0, 0x055b2, 0x049b0, 0x0a577, 0x0a4b0, 0x0aa50, 0x1b255, 0x06d20, 0x0ada0,
+    0x14b63, 0x09370, 0x049f8, 0x04970, 0x064b0, 0x168a6, 0x0ea50, 0x06b20, 0x1a6c4, 0x0aae0,
+    0x0a2e0, 0x0d2e3, 0x0c960, 0x0d557, 0x0d4a0, 0x0da50, 0x05d55, 0x056a0, 0x0a6d0, 0x055d4,
+    0x052d0, 0x0a9b8, 0x0a950, 0x0b4a0, 0x0b6a6, 0x0ad50, 0x055a0, 0x0aba4, 0x0a5b0, 0x052b0,
+    0x0b273, 0x06930, 0x07337, 0x06aa0, 0x0ad50, 0x14b55, 0x04b60, 0x0a570, 0x054e4, 0x0d160,
+    0x0e968, 0x0d520, 0x0daa0, 0x16aa6, 0x056d0, 0x04ae0, 0x0a9d4, 0x0a2d0, 0x0d150, 0x0f252,
+    0x0d520
+]
+let lunarMonthNames = ["正月", "二月", "三月", "四月", "五月", "六月",
+                       "七月", "八月", "九月", "十月", "冬月", "腊月"]
+let lunarDayNames = ["初一", "初二", "初三", "初四", "初五", "初六", "初七", "初八", "初九", "初十",
+                     "十一", "十二", "十三", "十四", "十五", "十六", "十七", "十八", "十九", "二十",
+                     "廿一", "廿二", "廿三", "廿四", "廿五", "廿六", "廿七", "廿八", "廿九", "三十"]
+let hourBranchNames = branches.map { $0 + "时" }
+
+func lunarLeapMonth(_ year: Int) -> Int {
+    guard year >= 1900 && year <= 2100 else { return 0 }
+    return lunarInfo[year - 1900] & 0x0f
+}
+func lunarLeapDayCount(_ year: Int) -> Int {
+    guard lunarLeapMonth(year) != 0 else { return 0 }
+    return (lunarInfo[year - 1900] & 0x10000) != 0 ? 30 : 29
+}
+func lunarMonthDayCount(year: Int, month: Int, isLeap: Bool) -> Int {
+    guard year >= 1900 && year <= 2100 && month >= 1 && month <= 12 else { return 29 }
+    if isLeap { return lunarLeapMonth(year) == month ? lunarLeapDayCount(year) : 29 }
+    return (lunarInfo[year - 1900] & (0x10000 >> month)) != 0 ? 30 : 29
+}
+func lunarYearDayCount(_ year: Int) -> Int {
+    var sum = 348
+    var bit = 0x8000
+    while bit > 0x8 {
+        if (lunarInfo[year - 1900] & bit) != 0 { sum += 1 }
+        bit >>= 1
+    }
+    return sum + lunarLeapDayCount(year)
+}
+// 连续天数转公历年月日（与 daysFromCivil 互逆）
+func civilFromDays(_ z0: Int) -> (Int, Int, Int) {
+    let z = z0 + 719468
+    let era = (z >= 0 ? z : z - 146096) / 146097
+    let doe = z - era * 146097
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365
+    var y = yoe + era * 400
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100)
+    let mp = (5 * doy + 2) / 153
+    let d = doy - (153 * mp + 2) / 5 + 1
+    let m = mp < 10 ? mp + 3 : mp - 9
+    if m <= 2 { y += 1 }
+    return (y, m, d)
+}
+// 农历转公历；超出历表或日期不存在（小月选三十、非闰月选闰）返回空
+func lunarToSolar(year: Int, month: Int, day: Int, isLeap: Bool) -> (Int, Int, Int)? {
+    guard year >= 1900 && year <= 2100 && month >= 1 && month <= 12 else { return nil }
+    if isLeap && lunarLeapMonth(year) != month { return nil }
+    guard day >= 1 && day <= lunarMonthDayCount(year: year, month: month, isLeap: isLeap) else { return nil }
+    var offset = 0
+    for yy in 1900..<year { offset += lunarYearDayCount(yy) }
+    for mm in 1..<month {
+        offset += lunarMonthDayCount(year: year, month: mm, isLeap: false)
+        if lunarLeapMonth(year) == mm { offset += lunarLeapDayCount(year) }
+    }
+    if isLeap { offset += lunarMonthDayCount(year: year, month: month, isLeap: false) }
+    offset += day - 1
+    return civilFromDays(daysFromCivil(1900, 1, 31) + offset)
+}
+// 公历转农历（旧档案存的公历日期靠它换算显示）
+func solarToLunar(year: Int, month: Int, day: Int) -> LunarDate? {
+    var offset = daysFromCivil(year, month, day) - daysFromCivil(1900, 1, 31)
+    guard offset >= 0 else { return nil }
+    var y = 1900
+    while y <= 2100 && offset >= lunarYearDayCount(y) {
+        offset -= lunarYearDayCount(y)
+        y += 1
+    }
+    guard y <= 2100 else { return nil }
+    var m = 1
+    var leap = false
+    while true {
+        let md = lunarMonthDayCount(year: y, month: m, isLeap: leap)
+        if offset < md { break }
+        offset -= md
+        if !leap && lunarLeapMonth(y) == m {
+            leap = true
+        } else {
+            leap = false
+            m += 1
+        }
+    }
+    return LunarDate(year: y, month: m, day: offset + 1, isLeap: leap)
+}
+func lunarYearGanzhiText(_ year: Int) -> String {
+    stems[mod(year - 4, 10)] + branches[mod(year - 4, 12)] + zodiacs[mod(year - 4, 12)] + "年"
+}
+func lunarDateText(_ l: LunarDate) -> String {
+    "\(l.year)年（\(lunarYearGanzhiText(l.year))）\(l.isLeap ? "闰" : "")\(lunarMonthNames[l.month - 1])\(lunarDayNames[l.day - 1])"
+}
+
 // MARK: - 数据模型与存储
 
 struct Profile: Codable, Identifiable, Equatable {
@@ -216,6 +344,17 @@ struct Profile: Codable, Identifiable, Equatable {
     var hourKnown: Bool = true
     var place: String = ""
     var displayName: String { name.isEmpty ? "未命名" : name }
+    // 档案里存的是换算后的公历日期，旧档案打开自动换算成农历显示，不清空不丢失
+    var lunarBirth: LunarDate? {
+        let (y, m, d) = ymd(birth)
+        return solarToLunar(year: y, month: m, day: d)
+    }
+    var lunarBirthText: String { lunarBirth.map { lunarDateText($0) } ?? "农历超出历表范围" }
+    var hourBranchText: String {
+        guard hourKnown else { return "时辰未知" }
+        let h = Calendar(identifier: .gregorian).component(.hour, from: birth)
+        return hourBranchNames[mod((h + 1) / 2, 12)]
+    }
     var bazi: Bazi {
         let (y, m, d) = ymd(birth)
         let h = Calendar(identifier: .gregorian).component(.hour, from: birth)
@@ -445,8 +584,7 @@ struct ContentView: View {
                 NavigationLink("档案管理") { ProfileListView() }.foregroundColor(.yellow)
             }
             let p = store.current
-            let (y, m, d) = ymd(p.birth)
-            Text("\(p.isMale ? "男" : "女") · \(y)年\(m)月\(d)日\(p.hourKnown ? " \(Calendar(identifier: .gregorian).component(.hour, from: p.birth))时" : " 时辰未知")\(p.place.isEmpty ? "" : " · " + p.place)")
+            Text("\(p.isMale ? "男" : "女") · 农历\(p.lunarBirthText) · \(p.hourBranchText)\(p.place.isEmpty ? "" : " · " + p.place)")
                 .font(.subheadline).foregroundColor(.gray)
         }
     }
@@ -466,6 +604,136 @@ struct ContentView: View {
     }
 }
 
+// MARK: - 农历生日选择（年干支生肖、月、日子大小月、闰月、时辰）
+
+struct LunarBirthPicker: View {
+    var title: String
+    @Binding var date: Date
+    @Binding var hourKnown: Bool
+    var showHour: Bool
+    @State private var year: Int
+    @State private var month: Int
+    @State private var day: Int
+    @State private var isLeap: Bool
+    @State private var hourBranch: Int // -1为时辰未知，0到11为子时到亥时
+
+    init(title: String, date: Binding<Date>, hourKnown: Binding<Bool>, showHour: Bool) {
+        self.title = title
+        _date = date
+        _hourKnown = hourKnown
+        self.showHour = showHour
+        let (y, m, d) = ymd(date.wrappedValue)
+        let lunar = solarToLunar(year: y, month: m, day: d)
+            ?? LunarDate(year: min(2100, max(1900, y)), month: 1, day: 1, isLeap: false)
+        _year = State(initialValue: lunar.year)
+        _month = State(initialValue: lunar.month)
+        _day = State(initialValue: lunar.day)
+        _isLeap = State(initialValue: lunar.isLeap)
+        let h = Calendar(identifier: .gregorian).component(.hour, from: date.wrappedValue)
+        _hourBranch = State(initialValue: hourKnown.wrappedValue ? mod((h + 1) / 2, 12) : -1)
+    }
+
+    var leapMonth: Int { lunarLeapMonth(year) }
+    var yearBinding: Binding<Int> {
+        Binding(get: { year }, set: { year = $0; clampDay() })
+    }
+    var monthBinding: Binding<Int> {
+        Binding(get: { month }, set: { month = $0; clampDay() })
+    }
+    var leapBinding: Binding<Bool> {
+        Binding(get: { isLeap }, set: { on in
+            isLeap = on
+            if on && leapMonth != 0 { month = leapMonth }
+            clampDay()
+        })
+    }
+    func clampDay() {
+        if isLeap && month != leapMonth { isLeap = false }
+        if day > maxDay { day = maxDay }
+    }
+    var maxDay: Int { lunarMonthDayCount(year: year, month: month, isLeap: isLeap) }
+    var previewText: String {
+        let lunar = LunarDate(year: year, month: month, day: min(day, maxDay), isLeap: isLeap)
+        let sizeText = maxDay == 30 ? "本月大月三十天" : "本月小月廿九天"
+        if let s = lunarToSolar(year: year, month: month, day: lunar.day, isLeap: isLeap) {
+            return "农历\(lunarDateText(lunar))，对应公历\(s.0)年\(s.1)月\(s.2)日；\(sizeText)。"
+        }
+        return "农历\(lunarDateText(lunar))；\(sizeText)。"
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).font(.headline)
+            HStack(spacing: 0) {
+                Text("农历年").frame(maxWidth: .infinity)
+                Text("农历月").frame(maxWidth: .infinity)
+                Text("农历日").frame(maxWidth: .infinity)
+            }.font(.footnote).foregroundColor(.gray)
+            HStack(spacing: 0) {
+                Picker("农历年", selection: yearBinding) {
+                    ForEach(1900...2100, id: \.self) { y in
+                        Text("\(y)年\(lunarYearGanzhiText(y))").font(.footnote).tag(y)
+                    }
+                }.pickerStyle(.wheel).frame(maxWidth: .infinity).clipped()
+                Picker("农历月", selection: monthBinding) {
+                    ForEach(1...12, id: \.self) { m in
+                        Text(lunarMonthNames[m - 1]).tag(m)
+                    }
+                }.pickerStyle(.wheel).frame(maxWidth: .infinity).clipped()
+                Picker("农历日", selection: $day) {
+                    ForEach(1...maxDay, id: \.self) { d in
+                        Text(lunarDayNames[d - 1]).tag(d)
+                    }
+                }.pickerStyle(.wheel).frame(maxWidth: .infinity).clipped()
+            }.frame(height: 120)
+            if leapMonth != 0 {
+                Toggle("闰\(lunarMonthNames[leapMonth - 1])（今年有闰月）", isOn: leapBinding)
+            }
+            if showHour {
+                Picker("出生时辰", selection: $hourBranch) {
+                    Text("时辰未知").tag(-1)
+                    ForEach(0..<12, id: \.self) { i in
+                        Text(hourBranchNames[i]).tag(i)
+                    }
+                }
+            }
+            Text(previewText).font(.footnote).foregroundColor(.gray)
+        }
+        .onChange(of: year) { _ in normalizeAndApply() }
+        .onChange(of: month) { _ in normalizeAndApply() }
+        .onChange(of: day) { _ in normalizeAndApply() }
+        .onChange(of: isLeap) { on in
+            if on && leapMonth != 0 && month != leapMonth { month = leapMonth }
+            normalizeAndApply()
+        }
+        .onChange(of: hourBranch) { _ in applyDate(hourChanged: true) }
+    }
+
+    func normalizeAndApply() {
+        if isLeap && month != leapMonth { isLeap = false }
+        if day > maxDay { day = maxDay }
+        applyDate(hourChanged: false)
+    }
+    func applyDate(hourChanged: Bool) {
+        guard let s = lunarToSolar(year: year, month: month, day: min(day, maxDay), isLeap: isLeap) else { return }
+        let cal = Calendar(identifier: .gregorian)
+        var hour = cal.component(.hour, from: date)
+        let minute = cal.component(.minute, from: date)
+        if showHour && hourChanged {
+            if hourBranch >= 0 {
+                hourKnown = true
+                hour = hourBranch * 2 // 子时取零时、丑时取二时，依次类推
+            } else {
+                hourKnown = false
+            }
+        }
+        if let newDate = cal.date(from: DateComponents(year: s.0, month: s.1, day: s.2, hour: hour, minute: minute)),
+           newDate != date {
+            date = newDate
+        }
+    }
+}
+
 struct ProfileListView: View {
     @EnvironmentObject var store: Store
     var body: some View {
@@ -476,7 +744,7 @@ struct ProfileListView: View {
                         Text(p.displayName)
                         if p.id == store.selectedID { Text("当前").foregroundColor(.yellow).font(.footnote) }
                         Spacer()
-                        Text("\(ymd(p.birth).0)年").foregroundColor(.gray)
+                        Text("农历\(p.lunarBirth?.year ?? ymd(p.birth).0)年").foregroundColor(.gray)
                     }
                 }
                 .swipeActions(edge: .trailing) {
@@ -515,18 +783,18 @@ struct ProfileEditView: View {
                             Text("男").tag(true)
                             Text("女").tag(false)
                         }.pickerStyle(.segmented)
-                        DatePicker("出生日期时间（公历）", selection: $store.profiles[i].birth,
-                                   displayedComponents: [.date, .hourAndMinute])
-                            .environment(\.locale, Locale(identifier: "zh-Hans"))
-                        Toggle("知道出生时辰", isOn: $store.profiles[i].hourKnown)
                         TextField("出生地（可选）", text: $store.profiles[i].place)
+                    }
+                    Section("出生农历") {
+                        LunarBirthPicker(title: "农历生日", date: $store.profiles[i].birth,
+                                         hourKnown: $store.profiles[i].hourKnown, showHour: true)
                     }
                     Section {
                         Button("设为当前档案") { store.selectedID = profileID; store.save() }
                         Button("保存") { store.save() }
                     }
                     Section {
-                        Text("时辰未知时只排年、月、日三柱，不硬凑时柱。出生地仅作记录，本版未做真太阳时校正。")
+                        Text("生日按农历选，软件自动换算公历排盘；时辰未知时只排年、月、日三柱，不硬凑时柱。出生地仅作记录，本版未做真太阳时校正。")
                             .font(.footnote).foregroundColor(.gray)
                     }
                 }
@@ -546,6 +814,7 @@ struct BaziView: View {
     var body: some View {
         let p = store.current
         let b = p.bazi
+        let (by, bm, bd) = ymd(p.birth)
         let pillars: [(String, Pillar?)] = [("年柱", b.yearP), ("月柱", b.monthP), ("日柱", b.dayP), ("时柱", b.hourP)]
         let nowYear = ymd(Date()).0
         let flowYear = Pillar(stem: mod(nowYear - 4, 10), branch: mod(nowYear - 4, 12))
@@ -553,6 +822,9 @@ struct BaziView: View {
             VStack(alignment: .leading, spacing: 14) {
                 Card {
                     Text("\(p.displayName) · \(p.isMale ? "男命" : "女命")").font(.headline).foregroundColor(.yellow)
+                    Text("农历生日：\(p.lunarBirthText) · \(p.hourBranchText)").font(.subheadline)
+                    Text("公历对照：\(by)年\(bm)月\(bd)日，按农历生日换算公历排盘。")
+                        .font(.subheadline).foregroundColor(.gray)
                     HStack(spacing: 10) {
                         ForEach(pillars, id: \.0) { item in
                             VStack(spacing: 4) {
@@ -1105,15 +1377,15 @@ struct MatchView: View {
     @State var dateB = Calendar(identifier: .gregorian).date(from: DateComponents(year: 1992, month: 6, day: 15)) ?? Date()
     @State var result: String? = nil
     @State var score: Int? = nil
+    @State var hourKnownA = true
+    @State var hourKnownB = true
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 Card {
-                    Text("两人出生日期").font(.headline).foregroundColor(.yellow)
-                    DatePicker("甲方", selection: $dateA, displayedComponents: .date)
-                        .environment(\.locale, Locale(identifier: "zh-Hans"))
-                    DatePicker("乙方", selection: $dateB, displayedComponents: .date)
-                        .environment(\.locale, Locale(identifier: "zh-Hans"))
+                    Text("两人农历生日").font(.headline).foregroundColor(.yellow)
+                    LunarBirthPicker(title: "甲方农历生日", date: $dateA, hourKnown: $hourKnownA, showHour: false)
+                    LunarBirthPicker(title: "乙方农历生日", date: $dateB, hourKnown: $hourKnownB, showHour: false)
                     Button("合盘") { calc() }
                         .font(.headline).frame(maxWidth: .infinity).padding(10)
                         .background(Color.yellow).foregroundColor(.black).cornerRadius(10)
@@ -1153,6 +1425,11 @@ struct MatchView: View {
         let za = zodiacIndex(dateA), zb = zodiacIndex(dateB)
         var s = 60
         var notes: [String] = []
+        let (say, sam, sad) = ymd(dateA), (sby, sbm, sbd) = ymd(dateB)
+        if let la = solarToLunar(year: say, month: sam, day: sad),
+           let lb = solarToLunar(year: sby, month: sbm, day: sbd) {
+            notes.append("甲方农历\(lunarDateText(la))，对应公历\(say)年\(sam)月\(sad)日；乙方农历\(lunarDateText(lb))，对应公历\(sby)年\(sbm)月\(sbd)日。按农历生日换算公历合盘。")
+        }
         // 生肖三合/六合/相冲
         let sanhe: [[Int]] = [[8, 0, 4], [11, 3, 7], [2, 6, 10], [5, 9, 1]]
         if sanhe.contains(where: { $0.contains(za) && $0.contains(zb) && za != zb }) {
