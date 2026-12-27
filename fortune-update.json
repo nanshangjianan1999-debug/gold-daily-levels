@@ -1,1 +1,1 @@
-{"build": 20, "ipaUrl": "", "notes": "淑楠算命3.0：修复角度类型打包失败。", "version": 20, "versionName": "3.0"}
+{"build": 21, "ipaUrl": "", "notes": "淑楠算命3.1：修复打包校验构建号低一位。", "version": 21, "versionName": "3.1"}

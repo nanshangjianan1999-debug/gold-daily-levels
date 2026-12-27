@@ -1,1 +1,1 @@
-{"build": 5, "ipaUrl": "", "notes": "淑楠供奉1.4：修复角度类型打包失败。", "version": 5, "versionName": "1.4"}
+{"build": 6, "ipaUrl": "", "notes": "淑楠供奉1.5：修复打包校验构建号低一位。", "version": 6, "versionName": "1.5"}

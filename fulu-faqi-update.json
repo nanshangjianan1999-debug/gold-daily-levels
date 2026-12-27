@@ -1,1 +1,1 @@
-{"build": 6, "ipaUrl": "", "notes": "淑楠符箓法器1.5：修复角度类型打包失败。", "version": 6, "versionName": "1.5"}
+{"build": 7, "ipaUrl": "", "notes": "淑楠符箓法器1.6：修复打包校验构建号低一位。", "version": 7, "versionName": "1.6"}
