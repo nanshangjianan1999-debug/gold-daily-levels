@@ -1,0 +1,67 @@
+# 黄金每日点位 iOS 未签名 IPA（CircleCI 免费额度，m4pro.medium）
+# 主源中转 > Pages 兜底 > raw 兜底；构建号硬校验，升构建号必须同步改 project.yml 与本文件。
+version: 2.1
+jobs:
+  ios-unsigned-ipa:
+    macos:
+      xcode: 27.2.0
+    resource_class: m4pro.medium
+    steps:
+      - checkout
+      - run:
+          name: Verify build number and levels sources
+          command: |
+            set -e
+            grep -q 'CURRENT_PROJECT_VERSION: "2"' project.yml
+            grep -q 'PRODUCT_BUNDLE_IDENTIFIER: com.li.goldlevels' project.yml
+            grep -q 'let levelsURLString = "https://gold-levels.shunan.workers.dev/levels.json"' Sources/App.swift
+            grep -q 'let levelsFallbackURLString = "https://nanshangjianan1999-debug.github.io/gold-daily-levels/levels.json"' Sources/App.swift
+            grep -q 'let levelsRawFallbackURLString = "https://raw.githubusercontent.com/nanshangjianan1999-debug/gold-daily-levels/main/levels.json"' Sources/App.swift
+            grep -q '\[levelsURLString, levelsFallbackURLString, levelsRawFallbackURLString\]' Sources/App.swift
+      - run:
+          name: Install XcodeGen
+          command: brew install xcodegen
+      - run:
+          name: Generate project
+          command: xcodegen generate
+      - run:
+          name: Archive unsigned IPA (build 2)
+          command: |
+            set -e
+            xcodebuild archive \
+              -project GoldDailyLevels.xcodeproj \
+              -scheme GoldDailyLevels \
+              -configuration Release \
+              -sdk iphoneos \
+              -archivePath build/GoldDailyLevels.xcarchive \
+              CODE_SIGNING_ALLOWED=NO \
+              CODE_SIGNING_REQUIRED=NO \
+              SWIFT_COMPILATION_MODE=singlefile SWIFT_WHOLE_MODULE_OPTIMIZATION=NO SWIFT_OPTIMIZATION_LEVEL=-Osize DEBUG_INFORMATION_FORMAT=dwarf
+            rm -rf Payload GoldDailyLevels-unsigned.ipa
+            mkdir -p Payload
+            cp -R build/GoldDailyLevels.xcarchive/Products/Applications/GoldDailyLevels.app Payload/
+            test -f Payload/GoldDailyLevels.app/Info.plist
+            /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' Payload/GoldDailyLevels.app/Info.plist | tee ipa-build-number.txt
+            grep -qx '2' ipa-build-number.txt
+            /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' Payload/GoldDailyLevels.app/Info.plist | tee ipa-bundle-id.txt
+            grep -qx 'com.li.goldlevels' ipa-bundle-id.txt
+            zip -qry GoldDailyLevels-unsigned.ipa Payload
+            unzip -l GoldDailyLevels-unsigned.ipa > ipa-list.txt
+            grep -q 'Payload/GoldDailyLevels.app/Info.plist' ipa-list.txt
+            ls -lh GoldDailyLevels-unsigned.ipa
+            shasum -a 256 GoldDailyLevels-unsigned.ipa | tee ipa-sha256.txt
+      - store_artifacts:
+          path: GoldDailyLevels-unsigned.ipa
+      - store_artifacts:
+          path: ipa-build-number.txt
+      - store_artifacts:
+          path: ipa-bundle-id.txt
+      - store_artifacts:
+          path: ipa-sha256.txt
+workflows:
+  build-ipa:
+    jobs:
+      - ios-unsigned-ipa:
+          filters:
+            branches:
+              only: main

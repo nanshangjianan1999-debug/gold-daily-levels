@@ -2,11 +2,12 @@ import SwiftUI
 import Foundation
 
 // 黄金每日点位：法布现货黄金K线 + 每日点位画线，点「更新点位」联网拉最新点位。
-// 点位源为 GitHub Pages 公开地址（无登录可拉，不含账号信息）。一天更新4次：08:10亚盘/14:30欧盘/20:00美盘/次日05:20复盘（北京时间）。
+// 点位源顺序：中转主源 > GitHub Pages 兜底 > GitHub raw 兜底（无登录可拉，不含账号信息）。一天更新4次：08:10亚盘/14:30欧盘/20:00美盘/次日05:20复盘（北京时间）。
 
-let levelsURLString = "https://nanshangjianan1999-debug.github.io/gold-daily-levels/levels.json"
+let levelsURLString = "https://gold-levels.shunan.workers.dev/levels.json"
 let levelsCacheKey = "gold_levels_cache_v2"
-let levelsFallbackURLString = "https://raw.githubusercontent.com/nanshangjianan1999-debug/gold-daily-levels/main/levels.json"
+let levelsFallbackURLString = "https://nanshangjianan1999-debug.github.io/gold-daily-levels/levels.json"
+let levelsRawFallbackURLString = "https://raw.githubusercontent.com/nanshangjianan1999-debug/gold-daily-levels/main/levels.json"
 
 struct Candle: Identifiable {
     var id: Int64 { t }
@@ -247,7 +248,7 @@ final class LevelsStore: ObservableObject {
         updating = true
         defer { updating = false }
         var lastError = ""
-        for baseString in [levelsURLString, levelsFallbackURLString] {
+        for baseString in [levelsURLString, levelsFallbackURLString, levelsRawFallbackURLString] {
             guard let base = URL(string: baseString) else { continue }
             var comps = URLComponents(url: base, resolvingAgainstBaseURL: false)
             comps?.queryItems = [URLQueryItem(name: "t", value: String(Int(Date().timeIntervalSince1970)))]
