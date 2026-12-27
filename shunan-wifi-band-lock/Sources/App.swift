@@ -1,8 +1,11 @@
 import SwiftUI
 import Network
 
-// 淑楠随身WiFi锁频 1.1 / 构建1
+// 淑楠随身WiFi锁频 1.2 / 构建2
 // 路线：iPhone 连上随身WiFi 后，经局域网 TCP 8090 网络AT通道发指令。
+// 1.2：8090不通时自动找设备（常见网关×8090/23只读AT探测）+网页后台探测，
+// 并提醒连错网（家里路由器5GHz WiFi不是随身WiFi）。网页后台本身无锁频选项，
+// 只能确认连对设备；锁频仍走AT通道，查不到频段绝不写入。
 // 安全门：必须先只读查询 AT*BAND? 并解析出 8 个参数，才允许写入；
 // 写入只改第4位(TDD掩码)与第5位(FDD掩码)，其余原样写回；
 // 首次查询的原始参数自动保存，可一键恢复。8090 不通时只报错，不乱发。
@@ -43,7 +46,7 @@ final class ATSession {
     private var waiter: CheckedContinuation<String, Error>?
     private var timeoutWork: DispatchWorkItem?
 
-    func connect(host: String, port: UInt16) async throws {
+    func connect(host: String, port: UInt16, timeout: TimeInterval = 5) async throws {
         guard let nwPort = NWEndpoint.Port(rawValue: port) else {
             throw ATError.failed("端口不对")
         }
@@ -53,9 +56,9 @@ final class ATSession {
         try await withCheckedThrowingContinuation { (cont: CheckedContinuation<Void, Error>) in
             var done = false
             let work = DispatchWorkItem {
-                if !done { done = true; cont.resume(throwing: ATError.timeout("连接超时：8090通道没回应，确认已连随身WiFi、网关IP对不对")) }
+                if !done { done = true; cont.resume(throwing: ATError.timeout("连接超时：通道没回应，先确认连的是随身WiFi的WiFi（不是家里路由器），再点自动找设备")) }
             }
-            queue.asyncAfter(deadline: .now() + 5, execute: work)
+            queue.asyncAfter(deadline: .now() + timeout, execute: work)
             c.stateUpdateHandler = { state in
                 switch state {
                 case .ready:
@@ -212,6 +215,72 @@ final class Model: ObservableObject {
         s.close()
     }
 
+
+    // 网页后台探测：只读GET网关80/8080，看标题判断连的是不是随身WiFi后台
+    func probeWeb() async {
+        busy = true; defer { busy = false }
+        status = "正在探测网页后台…"
+        for urlText in ["http://\(ip)/", "http://\(ip):8080/"] {
+            guard let url = URL(string: urlText) else { continue }
+            var req = URLRequest(url: url); req.timeoutInterval = 4
+            do {
+                let (data, resp) = try await URLSession.shared.data(for: req)
+                let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
+                let html = String(data: data.prefix(65536), encoding: .utf8) ?? ""
+                var title = ""
+                if let a = html.range(of: "<title", options: .caseInsensitive),
+                   let b = html.range(of: ">", range: a.upperBound..<html.endIndex),
+                   let c = html.range(of: "</title>", options: .caseInsensitive, range: b.upperBound..<html.endIndex) {
+                    title = String(html[b.upperBound..<c.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines)
+                }
+                addLog("网页后台 \(urlText) 状态\(code) 标题：\(title.isEmpty ? "无" : title)")
+                status = "网页后台能打开（\(urlText)）。后台里只有仅4G、没有锁频，锁频点自动找设备走AT通道"
+                return
+            } catch {
+                addLog("网页后台 \(urlText) 打不开：\(error.localizedDescription)")
+            }
+        }
+        status = "网页后台也打不开：多半连错WiFi了。连上随身WiFi自己的WiFi（2.4G那个），关掉连接助理和VPN再试"
+    }
+
+    // 自动找设备：常见网关×AT端口逐个只读探测，查到频段才算找到
+    func autoFind() async {
+        busy = true; defer { busy = false }
+        status = "正在自动找随身WiFi…"
+        var candidates: [(String, UInt16)] = [(ip, port)]
+        for g in ["192.168.0.1", "192.168.1.1", "192.168.8.1", "192.168.100.1"] {
+            for pt: UInt16 in [8090, 23] { candidates.append((g, pt)) }
+        }
+        var seen = Set<String>()
+        for (g, pt) in candidates {
+            let key = "\(g):\(pt)"
+            if seen.contains(key) { continue }
+            seen.insert(key)
+            let s = ATSession()
+            do {
+                try await s.connect(host: g, port: pt, timeout: 3)
+                let resp = try await s.send("AT*BAND?", timeout: 4)
+                if let p = Self.parseBand(resp) {
+                    ip = g; portText = String(pt)
+                    currentParams = p
+                    selected = Set(Self.decode(p).filter { $0 != "B34" })
+                    if originalBand.isEmpty {
+                        originalBand = p.map(String.init).joined(separator: ",")
+                    }
+                    status = "找到随身WiFi \(g):\(pt)，当前频段：\(Self.decode(p).joined(separator: "、"))，可以直接锁"
+                    addLog(status)
+                    s.close(); return
+                }
+                addLog("\(key) 通了但不是AT频段通道")
+            } catch {
+                addLog("\(key) 不通")
+            }
+            s.close()
+        }
+        status = "没找到：确认连的是随身WiFi自己的WiFi（不是家里路由器5G WiFi），关连接助理/VPN，允许本地网络，再点自动找设备。还不行就是这台固件没开网络AT，只能电脑USB锁"
+        addLog(status)
+    }
+
     func apply(selectedBands: Set<String>, label: String) async {
         guard currentParams.count == 8 else {
             status = "先查询当前频段，查到才能锁"
@@ -294,7 +363,7 @@ struct ContentView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     Text("淑楠随身WiFi锁频").font(.title2).bold()
-                    Text("版本1.1 构建1 · 连上随身WiFi就能锁，不用电脑")
+                    Text("版本1.2 构建2 · 连上随身WiFi就能锁，不用电脑")
                         .font(.footnote).foregroundColor(.secondary)
 
                     GroupBox(label: Text("连接")) {
@@ -317,6 +386,8 @@ struct ContentView: View {
                                         .font(.caption)
                                 }
                             }
+                            Text("先连随身WiFi自己的WiFi（一般2.4G），不要连家里路由器5G WiFi。网关IP看WiFi详情里路由器那一项。")
+                                .font(.caption).foregroundColor(.orange)
                             Text("网关IP在手机WiFi详情里看路由器那一项，填那个。")
                                 .font(.caption).foregroundColor(.secondary)
                             Button(m.busy ? "处理中…" : "查询当前频段") {
@@ -324,6 +395,15 @@ struct ContentView: View {
                             }
                             .buttonStyle(.borderedProminent)
                             .disabled(m.busy)
+                            HStack {
+                                Button("自动找设备") { Task { await m.autoFind() } }
+                                    .buttonStyle(.borderedProminent).disabled(m.busy)
+                                Button("探测网页后台") { Task { await m.probeWeb() } }
+                                    .buttonStyle(.bordered).disabled(m.busy)
+                                if let u = URL(string: "http://\(m.ip)/") {
+                                    Link("打开后台", destination: u).font(.callout)
+                                }
+                            }
                             Text(m.status).font(.callout)
                         }
                     }

@@ -14,8 +14,8 @@ targets:
         INFOPLIST_KEY_CFBundleDisplayName: "淑楠随身WiFi锁频"
         GENERATE_INFOPLIST_FILE: true
         TARGETED_DEVICE_FAMILY: "1"
-        MARKETING_VERSION: "1.1"
-        CURRENT_PROJECT_VERSION: "1"
+        MARKETING_VERSION: "1.2"
+        CURRENT_PROJECT_VERSION: "2"
     preBuildScripts:
       - name: MakeIcon
         script: |
@@ -28,6 +28,8 @@ targets:
       path: Sources/Info.plist
       properties:
         UILaunchScreen: {}
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
         NSLocalNetworkUsageDescription: "连接随身WiFi的局域网通道查询和锁定频段"
         CFBundleIcons:
           CFBundlePrimaryIcon:
