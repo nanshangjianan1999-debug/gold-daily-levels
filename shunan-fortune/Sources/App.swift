@@ -1,15 +1,15 @@
 import SwiftUI
 import Foundation
 
-// 淑楠算命 1.1 / 构建1
+// 淑楠算命 1.2 / 构建2
 // 全套离线命理参考：生辰八字、每日运势、黄历、抽签、塔罗、星座、姓名、合盘。
 // 算法口径：年柱以立春（约2月4日）为界、月柱以节气近似日期为界（非精确天文节气时刻，
 // 界日前后出生可能差一柱，界面已明示）；日柱以2000-01-01戊午日为锚点按天数推算，
 // 自检：2000-01-01=戊午、2000-01-07=甲子、1985-03-12=庚戌；23时后按次日日柱。
 // 传统命理参考娱乐，不保证准确，不做医疗/投资/赌博确定性承诺。
 
-let appVersion = "1.1"
-let appBuild = 1
+let appVersion = "1.2"
+let appBuild = 2
 let disclaimerText = "传统命理参考娱乐，不保证准确，重要决定请理性判断；健康、投资、赌博等事项请咨询专业人士，不要只靠本软件。"
 
 // MARK: - 基础数据
@@ -653,13 +653,14 @@ struct HuangliView: View {
         let yiPool = ["祈福", "出行", "签约", "开业", "搬家", "嫁娶", "求财", "学习", "会友", "修造"]
         let jiPool = ["动土", "远行", "借贷", "争执", "安葬", "开仓", "夜行", "手术"]
         let clash = zodiacs[mod(b.dayP.branch + 6, 12)]
+        let shaDir = ["东","南","西","北"][seededInt(seed, 1, 0...3)]
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 Card {
                     Text("\(y)年\(m)月\(d)日").font(.title3.bold()).foregroundColor(.yellow)
                     Text("农历\(lunarMonths[lm - 1])\(lunarDays[ld - 1])")
                     Text("干支：\(b.yearP.text)年 \(b.monthP.text)月 \(b.dayP.text)日")
-                    Text("生肖\(zodiacs[b.yearP.branch]) · 日冲\(clash)（冲\(clash)煞\(["东","南","西","北"][seededInt(seed, 1, 0...3)]）")
+                    Text("生肖\(zodiacs[b.yearP.branch]) · 日冲\(clash)（冲\(clash)煞\(shaDir)）")
                 }
                 Card {
                     Text("宜").font(.headline).foregroundColor(.green)
