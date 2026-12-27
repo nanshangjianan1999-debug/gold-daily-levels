@@ -4868,6 +4868,7 @@ struct FuluView: View {
         resultSection(proxy: proxy)
     }
 
+    @ViewBuilder
     func resultSection(proxy: ScrollViewProxy) -> some View {
         if let img = currentImage, let kind = currentKind {
             Card {
@@ -4986,6 +4987,7 @@ struct FuluView: View {
         resultSection(proxy: proxy)
     }
 
+    @ViewBuilder
     func historySection(proxy: ScrollViewProxy) -> some View {
         if store.fuluHistory.isEmpty {
             Card { Text("还没有生成记录，去「选符生成」点一种符画一张。").font(.subheadline) }
