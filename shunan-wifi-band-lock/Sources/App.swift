@@ -2,7 +2,7 @@ import SwiftUI
 import Network
 import CryptoKit
 
-// 淑楠随身WiFi锁频 1.8 / 构建8
+// 淑楠随身WiFi锁频 1.9 / 构建9
 // 1.8：一键全路探测（一次查完，只读不写入）。1.7真机：json_engineering_info通、
 // 当前lte.band=8、base.js写侧file清单为空、锁频关键词全无。
 // 本版一次查：①当前频段②全部json_info+device_management全部字段名
@@ -1182,6 +1182,250 @@ final class Model: ObservableObject {
         addLog(status)
     }
 
+    // MARK: 1.9 重试：全站爬设置页JS + backfile只读 + init无害探针 + AT严判
+    // 1.8只扫了base.js+首页，设置页自己的JS没扫；常见网关8090/23报"开"是假开
+    // (连上但AT无回应)。1.9补：①BFS爬全站页/JS找method=set写入口与锁频关键词
+    // ②backfile只读导出解析(不导入)③init1写无害标记回读后自动清空
+    // (只证明能存/是否过滤AT字符，不证明会执行，绝不盲写AT*BAND)
+    // ④AT严判：回应含*BAND八参数才算通。
+    func probeV19() async {
+        busy = true; defer { busy = false }
+        status = "正在1.9重试探测…"
+        addLog("===1.9重试开始：全站爬页/JS、backfile只读、init无害探针、AT严判===")
+        let c = DusterClient(host: ip, user: adminUser, password: adminPass)
+        var writeFilesAll = Set<String>()
+        var setContexts: [String] = []
+        var keywordHits: [String] = []
+        var visited: [String] = []
+        var backfileHit = ""
+        var initResult = "未测"
+        var atFound = ""
+        func masked(_ k: String, _ v: String) -> String {
+            ["imei", "imsi", "iccid", "password", "passwd", "psk", "serial", "mac", "key"]
+                .contains { k.lowercased().contains($0) } ? "***" : v
+        }
+        func vals(_ pattern: String, _ text: String) -> [String] {
+            guard let re = try? NSRegularExpression(pattern: pattern,
+                                                  options: .caseInsensitive) else { return [] }
+            let ns = text as NSString
+            return re.matches(in: text, range: NSRange(location: 0, length: ns.length))
+                .compactMap { m in
+                    m.numberOfRanges > 1 && m.range(at: 1).location != NSNotFound
+                        ? ns.substring(with: m.range(at: 1)) : nil
+                }
+        }
+        func normalize(_ raw: String) -> String? {
+            var p = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            let low0 = p.lowercased()
+            if p.isEmpty || p.hasPrefix("#") || low0.hasPrefix("javascript:") ||
+               low0.hasPrefix("mailto:") { return nil }
+            if let r = p.range(of: "://") {
+                let rest = String(p[r.upperBound...])
+                guard rest.hasPrefix(ip) else { return nil }
+                p = String(rest.dropFirst(ip.count))
+                if p.isEmpty { p = "/" }
+            }
+            if let h = p.firstIndex(of: "#") { p = String(p[..<h]) }
+            if !p.hasPrefix("/") { p = "/" + p }
+            let low = p.lowercased()
+            for bad in ["restart", "restore", "upgrade", "logout", "shutdown",
+                        "reboot", "lock_cell_clear", "backfile", "xml_action"]
+            where low.contains(bad) { return nil }
+            for ext in [".png", ".jpg", ".jpeg", ".gif", ".css", ".ico",
+                        ".woff", ".ttf", ".svg"] where low.contains(ext) { return nil }
+            return p
+        }
+        let interest = ["band", "earfcn", "cell", "lock", "init", "network_param",
+                        "prefer", "plmn", "cmd", "command", "engineer", "factory",
+                        "debug", "telnet", "adb", "super", "manual", "choose",
+                        "advance", "atcmd", "at_cmd", "acs", "tr069"]
+        do {
+            let kind = try await c.login()
+            addLog("【1/5】后台登录成功，类型\(kind)，网关\(ip)")
+            if let st = try? await c.get("status1") {
+                let band = Self.xmlLeaves(st)
+                    .first { $0.0.lowercased() == "band" }?.1 ?? "?"
+                addLog("当前驻留band=\(band)")
+            }
+            var baseline: [String: String] = [:]
+            var init1Before: String? = nil
+            if let wan = try? await c.get("wan") {
+                for (t, v) in Self.xmlLeaves(wan) {
+                    if baseline[t] == nil { baseline[t] = v }
+                    if t.lowercased() == "init1" { init1Before = v }
+                    if t.lowercased() == "init2" { addLog("wan.init2=\(v)") }
+                }
+                addLog("wan字段\(baseline.count)个，init1=\(init1Before ?? "无此字段")")
+            }
+            // ② BFS爬全站设置页与JS（只读GET）
+            addLog("【2/5】全站爬设置页与JS（只读，最多80个）…")
+            var queue = ["/", "/js/base.js"]
+            var seen = Set<String>()
+            let keywords = ["method=set", "band_lock", "lock_band", "lock_cell",
+                            "at_cmd", "AT*BAND", "net_advace", "wan_choose",
+                            "app_fun", "super", "init1"]
+            while !queue.isEmpty && visited.count < 80 {
+                let path = queue.removeFirst()
+                if seen.contains(path) { continue }
+                seen.insert(path)
+                guard let (code, body) = try? await c.rawGetStatus(path),
+                      code == 200, body.count >= 20 else { continue }
+                visited.append(path)
+                var found: [String] = []
+                found += vals("(?:href|src|action)=[\"']([^\"']+)[\"']", body)
+                found += vals("[\"']([A-Za-z0-9_\\-/\\.]+\\.(?:html|htm|js|cgi))[\"']", body)
+                for f in found {
+                    if let n = normalize(f), !seen.contains(n) { queue.append(n) }
+                }
+                for v in vals("file=([A-Za-z0-9_\\-]+)", body) {
+                    writeFilesAll.insert(v)
+                }
+                var start = body.startIndex
+                while setContexts.count < 30,
+                      let r = body.range(of: "method=set", range: start..<body.endIndex) {
+                    let a = body.index(r.lowerBound, offsetBy: -80,
+                                       limitedBy: body.startIndex) ?? body.startIndex
+                    let b = body.index(r.upperBound, offsetBy: 120,
+                                       limitedBy: body.endIndex) ?? body.endIndex
+                    setContexts.append("\(path)：…\(body[a..<b].replacingOccurrences(of: "\n", with: " "))…")
+                    start = r.upperBound
+                }
+                let lowBody = body.lowercased()
+                for kw in keywords where lowBody.contains(kw.lowercased()) {
+                    keywordHits.append("\(path)含\(kw)")
+                }
+            }
+            addLog("爬到\(visited.count)个页/JS：\(visited.joined(separator: "、"))")
+            addLog("全站file=值：\(writeFilesAll.isEmpty ? "无" : writeFilesAll.sorted().joined(separator: "、"))")
+            addLog("全站method=set上下文\(setContexts.count)处")
+            for s in setContexts { addLog("  \(s)") }
+            addLog("锁频关键词命中：\(keywordHits.isEmpty ? "无" : keywordHits.prefix(40).joined(separator: "；"))")
+            // ③ backfile只读导出解析（不导入、不改）
+            addLog("【3/5】backfile只读导出解析（不导入不改）…")
+            if let (code, body) = try? await c.rawGetStatus(
+                "/xml_action.cgi?method=get&module=duster&file=backfile") {
+                addLog("backfile：HTTP\(code) \(body.count)字节（内容可能含密码，不记原文）")
+                if body.contains("<RGW>") {
+                    let leaves = Self.xmlLeaves(body)
+                    let show = leaves.filter { leaf in
+                        interest.contains { leaf.0.lowercased().contains($0) }
+                    }
+                    addLog("backfile字段\(leaves.count)个，相关\(show.count)个")
+                    for (t, v) in show.prefix(40) {
+                        addLog("  backfile.\(t)=\(masked(t, v))")
+                    }
+                    if !show.isEmpty {
+                        backfileHit = show.map { $0.0 }.joined(separator: "、")
+                    }
+                }
+            } else { addLog("backfile请求失败") }
+            // ④ init1无害探针：写标记→回读→自动清空复原
+            addLog("【4/5】init1无害探针（写标记→回读→自动清空）…")
+            let initReferenced = keywordHits.contains { $0.contains("init1") }
+            addLog("全站页面/JS引用init1：\(initReferenced ? "有" : "无")")
+            if let before = init1Before, before.isEmpty, initReferenced {
+                @MainActor func setInit(_ val: String) async -> Bool {
+                    let xml = "<RGW><wan><init1>\(val)</init1></wan></RGW>"
+                    guard let resp = try? await c.set("wan", xml) else { return false }
+                    addLog("init1写「\(val)」回应：\(Self.redact(resp).prefix(200))")
+                    return true
+                }
+                @MainActor func readInit() async -> (String?, [String]) {
+                    guard let wan = try? await c.get("wan") else { return (nil, []) }
+                    var cur: String? = nil
+                    var changed: [String] = []
+                    for (t, v) in Self.xmlLeaves(wan) {
+                        if t.lowercased() == "init1" { cur = v }
+                        else if let base = baseline[t], base != v { changed.append(t) }
+                    }
+                    return (cur, changed)
+                }
+                if await setInit("PROBE123") {
+                    try? await Task.sleep(nanoseconds: 2_000_000_000)
+                    let (v1, ch1) = await readInit()
+                    addLog("探针1回读init1=\(v1 ?? "读不到")，其他字段变化：\(ch1.isEmpty ? "无" : ch1.prefix(20).joined(separator: "、"))")
+                    if v1 == "PROBE123" {
+                        initResult = "标记能原样存（PROBE123）"
+                        if await setInit("PROBE*1,2=3") {
+                            try? await Task.sleep(nanoseconds: 2_000_000_000)
+                            let (v2, _) = await readInit()
+                            addLog("探针2回读init1=\(v2 ?? "读不到")")
+                            initResult += (v2 == "PROBE*1,2=3"
+                                ? "，AT字符*、逗号、=也不过滤"
+                                : "，AT字符被改成\(v2 ?? "读不到")")
+                        }
+                    } else {
+                        initResult = "标记没原样存，回读=\(v1 ?? "读不到")"
+                    }
+                } else { initResult = "写入请求失败" }
+                _ = await setInit("")
+                try? await Task.sleep(nanoseconds: 2_000_000_000)
+                let (vc, _) = await readInit()
+                if vc == nil || vc!.isEmpty {
+                    addLog("init1已清空复原")
+                } else {
+                    addLog("init1清空后仍=\(vc!)，再清一次")
+                    _ = await setInit("")
+                    try? await Task.sleep(nanoseconds: 2_000_000_000)
+                    let (vc2, _) = await readInit()
+                    addLog("init1二次清空后=\(vc2 ?? "读不到")")
+                    if !(vc2?.isEmpty ?? true) {
+                        initResult += "；警告清空未确认，日志截图发我"
+                    }
+                }
+            } else {
+                initResult = init1Before == nil ? "init1字段不存在，不动它"
+                    : (init1Before!.isEmpty
+                        ? "全站无init1引用，像死字段，未写标记"
+                        : "init1原本非空，不动它")
+                addLog(initResult)
+            }
+        } catch {
+            addLog("后台部分失败：\(error.localizedDescription)，继续查AT")
+        }
+        // ⑤ AT严判复查
+        addLog("【5/5】AT严判复查（回*BAND八参数才算通）…")
+        var gateways = [ip]
+        for g in ["192.168.0.1", "192.168.1.1", "192.168.8.1"] where g != ip {
+            gateways.append(g)
+        }
+        for g in gateways {
+            for p in [8090, 23, 2323] {
+                let s = ATSession()
+                do {
+                    try await s.connect(host: g, port: UInt16(p), timeout: 1.2)
+                    if let r = try? await s.send("AT*BAND?", timeout: 2),
+                       let params = Self.parseBand(r) {
+                        atFound = "\(g):\(p)"
+                        currentParams = params
+                        if originalBand.isEmpty {
+                            originalBand = params.map(String.init)
+                                .joined(separator: ",")
+                        }
+                        addLog("\(g):\(p)真AT通，查到频段\(Self.decode(params).joined(separator: "、"))")
+                    } else {
+                        addLog("\(g):\(p)连上但AT无有效回应（假开，不算通）")
+                    }
+                } catch { addLog("\(g):\(p)：关") }
+                s.close()
+            }
+        }
+        addLog("===1.9结论===")
+        addLog("全站写file：\(writeFilesAll.isEmpty ? "无" : writeFilesAll.sorted().joined(separator: "、"))")
+        addLog("method=set：\(setContexts.count)处；关键词命中\(keywordHits.count)处")
+        addLog("backfile相关字段：\(backfileHit.isEmpty ? "无" : backfileHit)")
+        addLog("init探针：\(initResult)（只证明存/过滤，不证明执行AT）")
+        addLog("AT通道：\(atFound.isEmpty ? "无" : atFound)")
+        if !atFound.isEmpty {
+            status = "1.9查完：AT通了\(atFound)，下面直接锁频"
+        } else if !setContexts.isEmpty || !keywordHits.isEmpty || !backfileHit.isEmpty {
+            status = "1.9查完：有新线索，日志截图发我定版"
+        } else {
+            status = "1.9查完仍无WiFi锁频入口，init探针结果看日志，截图发我"
+        }
+        addLog(status)
+    }
+
     // 只在真找到空命令字段时，透传一条只读AT*BAND?查询
     func atPassthroughQuery() async {
         guard let (file, field) = atCmdField else {
@@ -1360,7 +1604,7 @@ struct ContentView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     Text("淑楠随身WiFi锁频").font(.title2).bold()
-                    Text("版本1.8 构建8 · 连上随身WiFi就能锁，不用电脑")
+                    Text("版本1.9 构建9 · 连上随身WiFi就能锁，不用电脑")
                         .font(.footnote).foregroundColor(.secondary)
 
                     GroupBox(label: Text("连接")) {
@@ -1466,6 +1710,12 @@ struct ContentView: View {
                                 Task { await m.probeV18() }
                             }
                             .buttonStyle(.borderedProminent).disabled(m.busy)
+                            Button("1.9重试探测（爬全站+init探针）") {
+                                confirm = ("1.9重试？会往init1写无害标记再自动清空", {
+                                    Task { await m.probeV19() }
+                                })
+                            }
+                            .buttonStyle(.borderedProminent).disabled(m.busy)
                             Button("透传查询频段 AT*BAND?") {
                                 Task { await m.atPassthroughQuery() }
                             }
@@ -1551,7 +1801,7 @@ struct ContentView: View {
             Button("取消", role: .cancel) { confirm = nil }
             Button("确定") { confirm?.action(); confirm = nil }
         } message: {
-            Text("锁频后会断网重扫几十秒，属正常。")
+            Text("操作后可能断网重扫几十秒，属正常。1.9的init探针会自动清空复原。")
         }
     }
 
