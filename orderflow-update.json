@@ -1,23 +1,23 @@
 {
-  "version": 164,
-  "versionCode": 164,
-  "versionName": "1.164",
-  "marketingVersion": "1.164",
-  "apkVersionName": "1.164",
-  "exeVersion": "1.164",
-  "build": 164,
-  "buildNumber": 164,
-  "notes": "真164：版本号1.164构建164，全局透明99真透不留底限、实色按钮弹窗遮罩随透明，更新只查新鲜三地址取最大、历史版本直接跳过到最新，全部客户端同步，更新自动弹出不用手动检测，装完不再重复推送",
-  "releaseNotes": "真164：版本号1.164构建164，全局透明99真透不留底限、实色按钮弹窗遮罩随透明，更新只查新鲜三地址取最大、历史版本直接跳过到最新，全部客户端同步，更新自动弹出不用手动检测，装完不再重复推送",
+  "version": 165,
+  "versionCode": 165,
+  "versionName": "1.165",
+  "marketingVersion": "1.165",
+  "apkVersionName": "1.165",
+  "exeVersion": "1.165",
+  "build": 165,
+  "buildNumber": 165,
+  "notes": "真165：版本号1.165构建165，液态主题用了背景图也保留立体凹凸感、边缘高光阴影与全局透明解耦99真透仍立体，更新只查新鲜三地址取最大、历史版本直接跳过到最新，全部客户端同步，更新自动弹出不用手动检测，装完不再重复推送",
+  "releaseNotes": "真165：版本号1.165构建165，液态主题用了背景图也保留立体凹凸感、边缘高光阴影与全局透明解耦99真透仍立体，更新只查新鲜三地址取最大、历史版本直接跳过到最新，全部客户端同步，更新自动弹出不用手动检测，装完不再重复推送",
   "downloads": {
-    "ipa": "https://muse.ai/files/1526880180507078/1498324225063922/r8rjy10mwqxf1y1847sttdqz/FabuOrderFlow-unsigned.ipa",
-    "apk": "https://muse.ai/files/1526880180507078/2460126784746355/nmiihobh767bgkv7dosatn2m/fabu-orderflow.apk",
-    "exe": "https://muse.ai/files/1526880180507078/1741035320717743/c01mcom2ptl9x9u5t9ybp9t9/_____.exe"
+    "ipa": "https://muse.ai/files/1526880180507078/1642382844584163/m92lk2sira52jthxuuc9e7lv/FabuOrderFlow-unsigned.ipa",
+    "apk": "https://muse.ai/files/1526880180507078/1482443087333614/i356hqqlkhfrag83hm7v3bpr/fabu-orderflow.apk",
+    "exe": "https://muse.ai/files/1526880180507078/1016947114399789/o3hrrt2pb1m1en203vps0u7w/_____.exe"
   },
-  "ipaUrl": "https://muse.ai/files/1526880180507078/1498324225063922/r8rjy10mwqxf1y1847sttdqz/FabuOrderFlow-unsigned.ipa",
-  "apkUrl": "https://muse.ai/files/1526880180507078/2460126784746355/nmiihobh767bgkv7dosatn2m/fabu-orderflow.apk",
-  "exeUrl": "https://muse.ai/files/1526880180507078/1741035320717743/c01mcom2ptl9x9u5t9ybp9t9/_____.exe",
+  "ipaUrl": "https://muse.ai/files/1526880180507078/1642382844584163/m92lk2sira52jthxuuc9e7lv/FabuOrderFlow-unsigned.ipa",
+  "apkUrl": "https://muse.ai/files/1526880180507078/1482443087333614/i356hqqlkhfrag83hm7v3bpr/fabu-orderflow.apk",
+  "exeUrl": "https://muse.ai/files/1526880180507078/1016947114399789/o3hrrt2pb1m1en203vps0u7w/_____.exe",
   "downloadPending": false,
-  "updatedAt": "2026-12-27T09:50:46Z",
-  "generatedAt": "2026-12-27T09:50:46Z"
+  "updatedAt": "2026-12-27T10:01:12Z",
+  "generatedAt": "2026-12-27T10:01:12Z"
 }
