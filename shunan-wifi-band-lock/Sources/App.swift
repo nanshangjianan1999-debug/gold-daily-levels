@@ -2,7 +2,13 @@ import SwiftUI
 import Network
 import CryptoKit
 
-// 淑楠随身WiFi锁频 1.4 / 构建4
+// 淑楠随身WiFi锁频 1.5 / 构建5
+// 1.5：工程模式AT透传探测。1.4真机日志：wan里Engineering_mode=1已开、
+// NW_mode=2、prefer_lte_type=1、network_param=30、init1/init2为空，wan无频段字段。
+// 登录后逐个读全部duster xml文件(wan/statistics/diagnostic/detailed_log/admin/acs/
+// device_management/message/sysinfo等+at/engineering/factory/debug/modem候选)，
+// 找at/cmd/command/engineering/band/init等透传字段；base.js全量扒file=/页面/AT上下文。
+// 只读不写入；只有真找到空的命令字段才允许发只读AT*BAND?透传查询。
 // 1.4：xml_action接口锁频。1.3探测确认这台是Marvell duster后台：
 // /login.cgi Digest登录(realm Highwmg) + /xml_action.cgi?method=get/set&module=duster&file=wan/status1。
 // 登录后读status1当前频段与wan全部字段；只写wan里设备自己报出的频段字段
@@ -261,6 +267,7 @@ final class Model: ObservableObject {
     @AppStorage("adminPass") var adminPass: String = "admin"
     @Published var xmlBandFields: [(String, String)] = []
     @Published var xmlReady = false
+    @Published var atCmdField: (String, String)? = nil
     @Published var busy = false
     @Published var status = "先连上随身WiFi，再点查询"
     @Published var currentParams: [Int] = []
@@ -566,6 +573,119 @@ final class Model: ObservableObject {
         }
     }
 
+
+    // MARK: 工程模式AT透传探测（只读）
+    func probeEngineering() async {
+        busy = true; defer { busy = false }
+        status = "正在工程模式AT透传探测（只读）…"
+        let c = DusterClient(host: ip, user: adminUser, password: adminPass)
+        do {
+            let kind = try await c.login()
+            addLog("后台登录成功，类型\(kind)")
+            let files = ["wan","status1","statistics","pin_puk","device_management",
+                "custom_fw","message","wlan_setting","wlan_security","firewall","locale",
+                "management","detailed_log","diagnostic","sysinfo","admin","acs","lan",
+                "theme","time_setting","internet_access_control","phonebook",
+                "at","atcmd","at_cmd","engineering","engineer","factory","debug",
+                "modem","cellular","network","radio","rf","band","ussd","smart",
+                "status","status2","wan2","net","lte","cell","test","advanced"]
+            let keys = ["at","cmd","command","engineer","factory","debug","band","freq",
+                        "lock","telnet","adb","shell","diag","init","network_param",
+                        "nw_mode","prefer","prod","uart","serial","console"]
+            var hits = 0
+            for f in files {
+                guard let body = try? await c.get(f), body.contains("<RGW>") else { continue }
+                let leaves = Self.xmlLeaves(body)
+                if leaves.isEmpty { continue }
+                let interesting = leaves.filter { leaf in
+                    keys.contains { leaf.0.lowercased().contains($0) }
+                }
+                addLog("xml文件 \(f)：\(body.count)字节 字段\(leaves.count)个")
+                for (t, v) in interesting.prefix(30) {
+                    hits += 1
+                    let safeV = ["imei","imsi","iccid","password","passwd","psk"]
+                        .contains { t.lowercased().contains($0) } ? "***" : v
+                    addLog("  \(f).\(t)=\(safeV)")
+                    let low = t.lowercased()
+                    if (low.contains("atcmd") || low.contains("at_cmd") ||
+                        low == "at" || low.contains("command") || low.hasSuffix("_cmd")) && v.isEmpty {
+                        atCmdField = (f, t)
+                        addLog("  找到空命令字段 \(f).\(t)，可透传只读查询")
+                    }
+                }
+            }
+            // base.js 全量：file=清单、页面清单、AT/工程上下文
+            if let js = try? await c.rawGet("/js/base.js"), js.count > 1000 {
+                addLog("base.js \(js.count)字节")
+                func allMatches(_ pattern: String) -> [String] {
+                    guard let re = try? NSRegularExpression(pattern: pattern) else { return [] }
+                    let ns = js as NSString
+                    return re.matches(in: js, range: NSRange(location: 0, length: ns.length))
+                        .compactMap { m in
+                            for g in 1..<m.numberOfRanges where m.range(at: g).location != NSNotFound {
+                                return ns.substring(with: m.range(at: g))
+                            }
+                            return nil
+                        }
+                }
+                let fileNames = Array(Set(allMatches("file=([A-Za-z0-9_\\-]+)"))).sorted()
+                addLog("base.js file清单：\(fileNames.joined(separator: "、"))")
+                let pages = Array(Set(allMatches("([A-Za-z0-9_\\-/]+\\.html)"))).sorted()
+                addLog("base.js页面清单：\(pages.prefix(60).joined(separator: "、"))")
+                for kw in ["Engineering", "engineering", "AT*", "atcmd", "diagnostic",
+                           "factory", "debug", "band", "init1", "network_param"] {
+                    var start = js.startIndex; var shown = 0
+                    while shown < 3, let r = js.range(of: kw, range: start..<js.endIndex) {
+                        let a = js.index(r.lowerBound, offsetBy: -60, limitedBy: js.startIndex) ?? js.startIndex
+                        let b = js.index(r.upperBound, offsetBy: 80, limitedBy: js.endIndex) ?? js.endIndex
+                        addLog("base.js含\(kw)：…\(js[a..<b].replacingOccurrences(of: "\n", with: " "))…")
+                        start = r.upperBound; shown += 1
+                    }
+                }
+            }
+            status = atCmdField != nil
+                ? "找到AT透传命令字段\(atCmdField!.0).\(atCmdField!.1)，点下面透传查询"
+                : "透传探测完：相关字段\(hits)条，没找到现成AT命令字段。日志截图发我定版"
+            addLog(status)
+        } catch {
+            status = error.localizedDescription
+            addLog(status)
+        }
+    }
+
+    // 只在真找到空命令字段时，透传一条只读AT*BAND?查询
+    func atPassthroughQuery() async {
+        guard let (file, field) = atCmdField else {
+            status = "还没找到AT透传字段，先点工程模式探测"
+            return
+        }
+        busy = true; defer { busy = false }
+        let c = DusterClient(host: ip, user: adminUser, password: adminPass)
+        do {
+            _ = try await c.login()
+            let xml = "<RGW><\(file)><\(field)>AT*BAND?</\(field)></\(file)></RGW>"
+            addLog("透传写入 \(xml)")
+            let resp = try await c.set(file, xml)
+            addLog("透传回应：\(Self.redact(resp).prefix(400))")
+            try? await Task.sleep(nanoseconds: 2_000_000_000)
+            let back = try await c.get(file)
+            addLog("透传后读回：\(Self.redact(back).prefix(600))")
+            if let p = Self.parseBand(back) ?? Self.parseBand(resp) {
+                currentParams = p
+                if originalBand.isEmpty {
+                    originalBand = p.map(String.init).joined(separator: ",")
+                }
+                status = "透传查到频段：\(Self.decode(p).joined(separator: "、"))，可以锁了"
+            } else {
+                status = "透传已发但没读回频段，日志截图发我"
+            }
+            addLog(status)
+        } catch {
+            status = error.localizedDescription
+            addLog(status)
+        }
+    }
+
     // 只认两种明确格式：逗号频段表(如1,3,8) / 逐频段开关(band1=1)
     func xmlWritableField() -> (String, String)? {
         for (t, v) in xmlBandFields {
@@ -711,7 +831,7 @@ struct ContentView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     Text("淑楠随身WiFi锁频").font(.title2).bold()
-                    Text("版本1.4 构建4 · 连上随身WiFi就能锁，不用电脑")
+                    Text("版本1.5 构建5 · 连上随身WiFi就能锁，不用电脑")
                         .font(.footnote).foregroundColor(.secondary)
 
                     GroupBox(label: Text("连接")) {
@@ -793,6 +913,23 @@ struct ContentView: View {
                             }
                             .buttonStyle(.bordered)
                             .disabled(m.busy || !m.xmlReady)
+                        }
+                    }
+
+
+                    GroupBox(label: Text("工程模式AT透传")) {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text("你这台工程模式已开。先探测全部后台文件找AT透传字段，只读不改设备。")
+                                .font(.caption).foregroundColor(.secondary)
+                            Button("工程模式AT透传探测（只读）") {
+                                Task { await m.probeEngineering() }
+                            }
+                            .buttonStyle(.borderedProminent).disabled(m.busy)
+                            Button("透传查询频段 AT*BAND?") {
+                                Task { await m.atPassthroughQuery() }
+                            }
+                            .buttonStyle(.bordered)
+                            .disabled(m.busy || m.atCmdField == nil)
                         }
                     }
 
