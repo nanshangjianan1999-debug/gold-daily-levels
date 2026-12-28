@@ -1,21 +1,21 @@
 {
-  "version": "1.5",
-  "versionName": "1.5",
-  "marketingVersion": "1.5",
-  "build": 5,
-  "buildNumber": 5,
-  "versionCode": 5,
-  "fileName": "淑楠现货金银交易5.ipa",
-  "notes": "淑楠现货金银交易5：三源金十主法布东财备自动切换补K，哪个出问题自动切下一个接上；价格新鲜才开单，过期明示不可开单；打开自动弹更新只推最新。",
-  "releaseNotes": "淑楠现货金银交易5：三源金十主法布东财备自动切换补K，哪个出问题自动切下一个接上；价格新鲜才开单，过期明示不可开单；打开自动弹更新只推最新。",
+  "version": "1.6",
+  "versionName": "1.6",
+  "marketingVersion": "1.6",
+  "build": 6,
+  "buildNumber": 6,
+  "versionCode": 6,
+  "notes": "淑楠现货金银交易6：加手动选源四档自动/金十/法布/东财记住选择，手动选哪家只看哪家金银K线报价、断了标未连接/已过期不偷切，自动才金十主法布东财备轮切补K；价格新鲜才开单，打开自动弹只推最新，设置保留。",
   "downloads": {
-    "ipa": "https://muse.ai/files/1526880180507078/1811899109881748/xeb24jqjnd6yrfu04q82ipx0/________5.ipa"
+    "ipa": "https://muse.ai/files/1526880180507078/1182324697727380/bfkv3q6p77qznyodrfwcqc9k/________6.ipa"
   },
-  "ipaUrl": "https://muse.ai/files/1526880180507078/1811899109881748/xeb24jqjnd6yrfu04q82ipx0/________5.ipa",
-  "sha256": "eea095b3addce243de10c3d10a37657be0e5125f2caf577cad8a7c39add8fb86",
-  "sizeBytes": 1927900,
+  "ipaUrl": "https://muse.ai/files/1526880180507078/1182324697727380/bfkv3q6p77qznyodrfwcqc9k/________6.ipa",
+  "sha256": "e5db388d738d799add69f39e6b74626070d34b6b73283088cb6b2e81030ca8c9",
+  "sizeBytes": 1939830,
+  "fileName": "淑楠现货金银交易6.ipa",
   "autoPopup": true,
   "onlyLatest": true,
-  "updatedAt": "2026-12-28T05:49:09Z",
-  "generatedAt": "2026-12-28T05:49:09Z"
+  "updatedAt": "2026-12-28T05:55:21Z",
+  "generatedAt": "2026-12-28T05:55:21Z",
+  "releaseNotes": "淑楠现货金银交易6：加手动选源四档自动/金十/法布/东财记住选择，手动选哪家只看哪家金银K线报价、断了标未连接/已过期不偷切，自动才金十主法布东财备轮切补K；价格新鲜才开单，打开自动弹只推最新，设置保留。"
 }
