@@ -1,0 +1,18 @@
+{
+  "version": "1.1",
+  "versionName": "1.1",
+  "marketingVersion": "1.1",
+  "build": 3,
+  "buildNumber": 3,
+  "versionCode": 3,
+  "notes": "淑楠黄金每日点位1.1构建3：三源自动切（金十主源、法布第一备用、东财第二备用），K线北京时间桶对齐、缺根自动补齐，当前源顶部标明；周期/历史线/可见根数设置保留，历史点位保留；打开自动查更新只推最新。",
+  "releaseNotes": "淑楠黄金每日点位1.1构建3：三源自动切（金十主源、法布第一备用、东财第二备用），K线北京时间桶对齐、缺根自动补齐，当前源顶部标明；周期/历史线/可见根数设置保留，历史点位保留；打开自动查更新只推最新。",
+  "downloads": {
+    "ipa": "https://muse.ai/files/1526880180507078/1717659276736902/qqeh29ytohri530h4tj9o5zw/GoldDailyLevels-1.1-3-unsigned.ipa"
+  },
+  "ipaUrl": "https://muse.ai/files/1526880180507078/1717659276736902/qqeh29ytohri530h4tj9o5zw/GoldDailyLevels-1.1-3-unsigned.ipa",
+  "sha256": "76d0ff1d3f68d7f7cde34e132f42287dbede1f3f0b2f7f92c84e53c75a7d1ea9",
+  "sizeBytes": 234881,
+  "updatedAt": "2026-12-28T05:26:35Z",
+  "generatedAt": "2026-12-28T05:26:35Z"
+}
