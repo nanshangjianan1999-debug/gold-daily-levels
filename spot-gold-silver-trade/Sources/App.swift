@@ -1,9 +1,12 @@
 import SwiftUI
 import Foundation
+import UIKit
 
-// 现货金银交易：打开自动拉中转 trade.json，每15秒自动刷新，也可下拉刷新，不用点更新。
-// 只读展示模拟纸面交易账户/持仓/日志，不接真实券商、不下真单。拉不到显示缓存和错误，不编数。
-// 数据源（无登录可拉，不含任何账号/密钥）：Cloudflare 中转 trade.json。
+// 淑楠现货金银交易构建5：三源直拉行情（金十主/法布备/东财备，哪个出问题
+// 自动切下一个，黄金白银独立报价、1分钟K线北京时间桶对齐缺根自动补），
+// 价格新鲜才显示可交易、过期明示不可开单；账户/持仓/日志照常拉中转
+// trade.json 每15秒自动刷新。打开自动查更新清单自动弹，只推最新。
+// 只读展示模拟纸面交易，不接真实券商、不下真单。拉不到显示缓存和错误，不编数。
 
 let tradeURLString = "https://gold-levels.shunan.workers.dev/trade.json"
 let tradeCacheKey = "spot_trade_cache_v1"
@@ -11,6 +14,35 @@ let tradeCacheDateKey = "spot_trade_cache_date_v1"
 let initialCapital: Double = 20000
 let defaultDailyTarget: Double = 5000
 let autoRefreshSeconds: UInt64 = 15
+let freshQuoteSeconds: TimeInterval = 45 // 价格新鲜才可交易，超过明示过期
+
+struct Candle: Identifiable {
+    var id: Int64 { t }
+    let t: Int64
+    let o: Double
+    let h: Double
+    let l: Double
+    let c: Double
+    let v: Double
+}
+
+// 三源直拉的单品种实时行情（金银独立，互不串源）
+struct LiveQuote {
+    let symbol: String
+    var bid: Double = 0
+    var ask: Double = 0
+    var latest: Double = 0
+    var at: Date? = nil
+    var source: String = "金十主源"
+    var candles: [Candle] = [] // 1分钟K（对齐补缺后）
+    var missingMinutes: Int = 0 // 近段仍缺的1分钟根数（休市大缺口不计）
+    var price: Double { latest > 0 ? latest : (bid > 0 && ask > 0 ? (bid + ask) / 2 : max(bid, ask)) }
+    var ageSeconds: Int? { at.map { max(0, Int(Date().timeIntervalSince($0))) } }
+    var isFresh: Bool {
+        guard let at, price > 0 else { return false }
+        return Date().timeIntervalSince(at) <= freshQuoteSeconds
+    }
+}
 
 // MARK: - 宽容解析（服务端字段名有多种写法时都能读，读不到就显示 --，不编数）
 
@@ -392,6 +424,12 @@ final class TradeStore: ObservableObject {
     @Published var cacheSavedAt: Date? = nil
     @Published var refreshCount: Int = 0
     @Published var hasRealData: Bool = false
+    @Published var liveQuotes: [String: LiveQuote] = [
+        "XAUUSD": LiveQuote(symbol: "XAUUSD"),
+        "XAGUSD": LiveQuote(symbol: "XAGUSD"),
+    ]
+    @Published var liveStatus: String = "三源连接中…"
+    @Published var liveTick: Int = 0 // 每秒跳动让价格年龄/新鲜徽章实时更新
 
     private var inFlight = false
 
@@ -459,7 +497,7 @@ final class TradeStore: ObservableObject {
             req.cachePolicy = .reloadIgnoringLocalCacheData
             req.timeoutInterval = 6
             req.setValue("application/json", forHTTPHeaderField: "Accept")
-            req.setValue("ShunanSpotTrading/4", forHTTPHeaderField: "User-Agent")
+            req.setValue("ShunanSpotTrading/5", forHTTPHeaderField: "User-Agent")
             do {
                 let (data, response) = try await Self.session.data(for: req)
                 if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
@@ -528,6 +566,83 @@ final class TradeStore: ObservableObject {
         return false
     }
 
+    // MARK: 三源直拉（金十主/法布备/东财备自动切，1分钟K对齐补缺）
+
+    private var liveTickCount = 0
+
+    /// 打开即跑：每3秒刷金银独立报价（金十报价帧触发，断线/过期由
+    /// Jin10Client 自动切法布→东财），每约15秒重拉1分钟K尾部补缺口。
+    func liveLoop() async {
+        Jin10Client.shared.ensureStarted()
+        await refreshLiveCandles()
+        while !Task.isCancelled {
+            await refreshLiveQuotes()
+            liveTickCount += 1
+            liveTick = liveTickCount
+            if liveTickCount % 5 == 0 { await refreshLiveCandles() }
+            do { try await Task.sleep(nanoseconds: 3_000_000_000) } catch { break }
+        }
+    }
+
+    func refreshLiveQuotes() async {
+        let jin = Jin10Client.shared
+        for symbol in ["XAUUSD", "XAGUSD"] {
+            if let q = await jin.quote(symbol: symbol), q.latest > 0 || q.bid > 0 {
+                var live = liveQuotes[symbol] ?? LiveQuote(symbol: symbol)
+                live.bid = q.bid; live.ask = q.ask; live.latest = q.latest
+                live.at = q.at
+                live.source = jin.sourceText(symbol: symbol)
+                liveQuotes[symbol] = live
+            }
+        }
+        liveStatus = jin.statusText
+    }
+
+    func refreshLiveCandles() async {
+        let jin = Jin10Client.shared
+        for symbol in ["XAUUSD", "XAGUSD"] {
+            var list: [Candle] = []
+            var source = jin.sourceText(symbol: symbol)
+            if let base = await jin.candles(symbol: symbol, fetchSeconds: 60,
+                                            lmt: 240, subscribe: true), !base.isEmpty {
+                list = base
+            } else if let r = await AltSources.fetch(symbol: symbol, fetchSeconds: 60, size: 240),
+                      !r.candles.isEmpty {
+                // 金十一时没K：法布→东财直拉兜底（AltSources内已对齐）
+                list = r.candles
+                source = r.source
+                if let q = r.quote {
+                    var live = liveQuotes[symbol] ?? LiveQuote(symbol: symbol)
+                    if !live.isFresh {
+                        live.bid = q.bid; live.ask = q.ask; live.latest = q.latest; live.at = q.at
+                    }
+                    live.source = r.source
+                    liveQuotes[symbol] = live
+                }
+            }
+            guard !list.isEmpty else { continue }
+            // 北京时间1分钟桶对齐+去重排序，缺根已由三源合并补齐；
+            // 这里再数一遍近段仍缺根数如实显示（休市大缺口不算缺K）
+            let aligned = AltSources.clean(symbol: symbol, sec: 60, list: list)
+            let tail = Array(aligned.suffix(180))
+            var missing = 0
+            if tail.count > 1 {
+                for i in 1..<tail.count {
+                    let gap = tail[i].t - tail[i - 1].t
+                    if gap > 60 && gap <= 7200 { missing += Int(gap / 60) - 1 }
+                }
+            }
+            var live = liveQuotes[symbol] ?? LiveQuote(symbol: symbol)
+            live.candles = tail
+            live.missingMinutes = missing
+            live.source = source
+            if let last = tail.last, !live.isFresh, live.price <= 0 {
+                live.latest = last.c
+            }
+            liveQuotes[symbol] = live
+        }
+        liveStatus = jin.statusText
+    }
 }
 
 // MARK: - 界面
@@ -567,6 +682,14 @@ struct RowItem: View {
 
 struct ContentView: View {
     @StateObject private var store = TradeStore()
+    // 设置保留：1分钟K小图开关存本地，覆盖装更新不重置
+    @AppStorage("spotTradeShowLiveChartV1") var showLiveChart: Bool = true
+    // app内更新（打开自动查、自动弹，只推最新，装完不重复弹）
+    @State var updateInfo: SpotTradeUpdateInfo? = nil
+    @State var updateChecking: Bool = false
+    @State var showUpdateAlert: Bool = false
+    @State var updateMessage: String = ""
+    @State var showUpdateMessage: Bool = false
 
     var body: some View {
         NavigationStack {
@@ -599,8 +722,23 @@ struct ContentView: View {
                 .padding(16)
             }
             .navigationTitle("淑楠现货金银交易")
-            .refreshable { _ = await store.refresh() }
+            .refreshable { _ = await store.refresh(); await store.refreshLiveQuotes() }
             .task { await store.autoRefreshLoop() }
+            .task { await store.liveLoop() }
+            .onAppear { checkForAppUpdate(manual: false) }
+            .alert("有新版", isPresented: $showUpdateAlert) {
+                Button("下载更新") {
+                    if let url = updateInfo?.ipaUrl { UIApplication.shared.open(url) }
+                }
+                Button("稍后再说", role: .cancel) {}
+            } message: {
+                Text(updateAlertMessage)
+            }
+            .alert("检查更新", isPresented: $showUpdateMessage) {
+                Button("知道了", role: .cancel) {}
+            } message: {
+                Text(updateMessage)
+            }
         }
     }
 
@@ -609,7 +747,7 @@ struct ContentView: View {
         HStack(alignment: .center, spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("淑楠现货金银交易").font(.title2).fontWeight(.bold)
-                Text("发财金币 · 自动实时更新").font(.caption).foregroundColor(.secondary)
+                Text("发财金币 · 三源自动切换 · 自动实时更新").font(.caption).foregroundColor(.secondary)
             }
             Spacer()
         }
@@ -645,6 +783,11 @@ struct ContentView: View {
                 }
                 Spacer()
             }
+            RowItem(label: "行情源（三源自动切）", value: store.liveStatus)
+            RowItem(label: "黄金价格", value: tradableText("XAUUSD"),
+                    color: (store.liveQuotes["XAUUSD"]?.isFresh ?? false) ? .red : .orange, bold: true)
+            RowItem(label: "白银价格", value: tradableText("XAGUSD"),
+                    color: (store.liveQuotes["XAGUSD"]?.isFresh ?? false) ? .red : .orange, bold: true)
             if let note = store.snapshot?.marketNote, !note.isEmpty {
                 Text(note).font(.caption).foregroundColor(.secondary)
             }
@@ -704,20 +847,65 @@ struct ContentView: View {
         }
     }
 
+    private func tradableText(_ symbol: String) -> String {
+        _ = store.liveTick // 跟随每秒刷新重算年龄
+        guard let live = store.liveQuotes[symbol], live.price > 0, let age = live.ageSeconds else {
+            return "暂无三源报价，不可开单"
+        }
+        return live.isFresh
+            ? "新鲜（\(age)秒前 · \(live.source)）可交易"
+            : "已过期（\(age)秒前 · \(live.source)）不可开单"
+    }
+
+    private func sparkline(_ candles: [Candle], symbol: String) -> some View {
+        let closes = candles.map { $0.c }
+        let lo = closes.min() ?? 0
+        let hi = closes.max() ?? 1
+        let span = max(hi - lo, symbol.contains("XAG") ? 0.001 : 0.01)
+        let up = (closes.last ?? 0) >= (closes.first ?? 0)
+        return GeometryReader { geo in
+            Path { path in
+                guard closes.count > 1 else { return }
+                for (i, c) in closes.enumerated() {
+                    let x = geo.size.width * CGFloat(i) / CGFloat(closes.count - 1)
+                    let y = geo.size.height * (1 - CGFloat((c - lo) / span))
+                    if i == 0 { path.move(to: CGPoint(x: x, y: y)) }
+                    else { path.addLine(to: CGPoint(x: x, y: y)) }
+                }
+            }
+            .stroke(up ? Color.red : Color.green, lineWidth: 1.5)
+        }
+        .frame(height: 56)
+    }
+
     private func quoteSection(_ s: TradeSnapshot) -> some View {
-        Card(title: "现货行情") {
+        _ = store.liveTick // 价格年龄每秒重算
+        return Card(title: "现货行情（三源直拉）") {
+            Toggle("显示1分钟K小图", isOn: $showLiveChart)
+                .font(.caption)
             ForEach(s.quotes) { q in
+                let live = store.liveQuotes[q.symbol]
+                let livePrice = (live?.price ?? 0) > 0 ? live?.price : nil
+                let showPrice = livePrice ?? q.price ?? q.bid
                 VStack(alignment: .leading, spacing: 4) {
-                    HStack {
+                    HStack(spacing: 8) {
                         Text("\(q.name) \(q.symbol)").font(.subheadline).fontWeight(.semibold)
+                        // 当前源徽章：金十主源/法布备用/东财备用
+                        Text(live?.source ?? "三源连接中")
+                            .font(.caption2).fontWeight(.bold).foregroundColor(.white)
+                            .padding(.horizontal, 8).padding(.vertical, 2)
+                            .background((live?.source ?? "").contains("金十") ? Color.red : Color.orange)
+                            .clipShape(Capsule())
                         Spacer()
-                        Text(fmtPrice(q.price ?? q.bid, symbol: q.symbol))
+                        Text(fmtPrice(showPrice, symbol: q.symbol))
                             .font(.title3).fontWeight(.bold)
                             .foregroundColor(pnlColor(q.change))
                     }
                     HStack(spacing: 14) {
-                        if q.bid != nil || q.ask != nil {
-                            Text("买 \(fmtPrice(q.bid, symbol: q.symbol)) · 卖 \(fmtPrice(q.ask, symbol: q.symbol))")
+                        if let live, live.bid > 0 || live.ask > 0 {
+                            Text("买 \(fmtPrice(live.bid > 0 ? live.bid : nil, symbol: q.symbol)) · 卖 \(fmtPrice(live.ask > 0 ? live.ask : nil, symbol: q.symbol))")
+                        } else if q.bid != nil || q.ask != nil {
+                            Text("买 \(fmtPrice(q.bid, symbol: q.symbol)) · 卖 \(fmtPrice(q.ask, symbol: q.symbol))（中转）")
                         }
                         if let chg = q.change {
                             Text("涨跌 \(chg > 0 ? "+" : "")\(fmtPrice(chg, symbol: q.symbol))")
@@ -727,14 +915,30 @@ struct ContentView: View {
                             Text(String(format: "%@%.2f%%", pct > 0 ? "+" : "", pct))
                                 .foregroundColor(pnlColor(pct))
                         }
-                        if q.price == nil && q.bid == nil {
+                        if showPrice == nil {
                             Text("暂无报价（--）").foregroundColor(.secondary)
                         }
                     }
                     .font(.caption).foregroundColor(.secondary)
+                    // 价格新鲜才可交易，过期明示不可开单
+                    Text(tradableText(q.symbol))
+                        .font(.caption).fontWeight(.bold)
+                        .foregroundColor((live?.isFresh ?? false) ? .red : .orange)
+                    if let live, !live.candles.isEmpty {
+                        Text("1分钟K \(live.candles.count) 根 · 对齐补缺\(live.missingMinutes == 0 ? "已补齐" : "后仍缺 \(live.missingMinutes) 根") · 尾根 \(prettyLocalTime(Date(timeIntervalSince1970: TimeInterval(live.candles.last?.t ?? 0))))")
+                            .font(.caption2).foregroundColor(.secondary)
+                        if showLiveChart {
+                            sparkline(live.candles, symbol: q.symbol)
+                        }
+                    } else {
+                        Text("1分钟K加载中（三源自动补）…")
+                            .font(.caption2).foregroundColor(.secondary)
+                    }
                 }
                 if q.id != s.quotes.last?.id { Divider() }
             }
+            Text("三源顺序：金十主源 → 法布备用（K线有延迟）→ 东财备用（无买卖价），哪个出问题自动切下一个，金十恢复自动切回；账户/持仓/日志走中转 trade.json。")
+                .font(.caption2).foregroundColor(.secondary)
         }
     }
 
@@ -830,9 +1034,13 @@ struct ContentView: View {
     }
 
     private var footerSection: some View {
-        VStack(spacing: 4) {
+        VStack(spacing: 6) {
+            Button(updateChecking ? "检查更新中…" : "检查更新（当前版本 \(SpotTradeUpdateChecker.currentVersion) 构建\(SpotTradeUpdateChecker.currentBuild)）") {
+                checkForAppUpdate(manual: true)
+            }
+            .font(.footnote)
             Text("模拟纸面交易，不接真实券商、不下真单；红涨绿跌。")
-            Text("数据源：中转 trade.json · 包名 com.li.spottrading · 构建4")
+            Text("行情三源：金十主/法布备/东财备 · 账户中转 trade.json · 包名 com.li.spottrading · 构建5")
         }
         .font(.caption2).foregroundColor(.secondary)
         .frame(maxWidth: .infinity)
