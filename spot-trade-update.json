@@ -1,0 +1,21 @@
+{
+  "version": "1.4",
+  "versionName": "1.4",
+  "marketingVersion": "1.4",
+  "build": 4,
+  "buildNumber": 4,
+  "versionCode": 4,
+  "fileName": "淑楠现货金银交易4.ipa",
+  "notes": "淑楠现货金银交易4：打开自动弹更新只推最新",
+  "releaseNotes": "淑楠现货金银交易4：打开自动弹更新只推最新",
+  "downloads": {
+    "ipa": "https://muse.ai/files/1526880180507078/1689777865978678/0d11y9y207w9lpw6rqykbikl/________4.ipa"
+  },
+  "ipaUrl": "https://muse.ai/files/1526880180507078/1689777865978678/0d11y9y207w9lpw6rqykbikl/________4.ipa",
+  "sha256": "57e2fda4b4febd0c9caa24306ed172d6ddc945dc62d5fe6727c399716571b23f",
+  "sizeBytes": 1796470,
+  "autoPopup": true,
+  "onlyLatest": true,
+  "updatedAt": "2026-12-28T05:34:01Z",
+  "generatedAt": "2026-12-28T05:34:01Z"
+}

@@ -10,14 +10,17 @@
   "notes": "真166：版本号1.166构建166，修复黄金白银K线漏段自动检测缺口分页补齐，更新自动弹出只推最新，装完不再重复推送",
   "releaseNotes": "真166：版本号1.166构建166，修复黄金白银K线漏段自动检测缺口分页补齐，更新自动弹出只推最新，装完不再重复推送",
   "downloads": {
-    "ipa": "https://muse.ai/files/1526880180507078/1121899224186799/2nqkwjl58m5ulkcjyiybkkis/FabuOrderFlow-1.166-unsigned.ipa",
+    "ipa": "https://muse.ai/files/1526880180507078/1138048775903407/xdposv06i32tacw93ixo0u8t/_____166.ipa",
     "apk": "https://muse.ai/files/1526880180507078/1482443087333614/i356hqqlkhfrag83hm7v3bpr/fabu-orderflow.apk",
     "exe": "https://muse.ai/files/1526880180507078/1016947114399789/o3hrrt2pb1m1en203vps0u7w/_____.exe"
   },
-  "ipaUrl": "https://muse.ai/files/1526880180507078/1121899224186799/2nqkwjl58m5ulkcjyiybkkis/FabuOrderFlow-1.166-unsigned.ipa",
+  "ipaUrl": "https://muse.ai/files/1526880180507078/1138048775903407/xdposv06i32tacw93ixo0u8t/_____166.ipa",
   "apkUrl": "https://muse.ai/files/1526880180507078/1482443087333614/i356hqqlkhfrag83hm7v3bpr/fabu-orderflow.apk",
   "exeUrl": "https://muse.ai/files/1526880180507078/1016947114399789/o3hrrt2pb1m1en203vps0u7w/_____.exe",
   "downloadPending": false,
-  "updatedAt": "2026-12-28T04:55:58Z",
-  "generatedAt": "2026-12-28T04:55:58Z"
+  "updatedAt": "2026-12-28T05:34:01Z",
+  "generatedAt": "2026-12-28T05:34:01Z",
+  "fileName": "淑楠订单流166.ipa",
+  "autoPopup": true,
+  "onlyLatest": true
 }
