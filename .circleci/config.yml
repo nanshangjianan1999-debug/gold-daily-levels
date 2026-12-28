@@ -12,16 +12,18 @@ jobs:
           name: Verify build number and levels sources
           command: |
             set -e
-            grep -q 'CURRENT_PROJECT_VERSION: "3"' project.yml
+            grep -q 'CURRENT_PROJECT_VERSION: "4"' project.yml
             grep -q 'PRODUCT_BUNDLE_IDENTIFIER: com.li.goldlevels' project.yml
             grep -q 'let levelsURLString = "https://gold-levels.shunan.workers.dev/levels.json"' Sources/App.swift
             grep -q 'let levelsFallbackURLString = "https://nanshangjianan1999-debug.github.io/gold-daily-levels/levels.json"' Sources/App.swift
             grep -q 'let levelsRawFallbackURLString = "https://raw.githubusercontent.com/nanshangjianan1999-debug/gold-daily-levels/main/levels.json"' Sources/App.swift
             grep -q '\[levelsURLString, levelsFallbackURLString, levelsRawFallbackURLString\]' Sources/App.swift
-            grep -q 'MARKETING_VERSION: "1.1"' project.yml
+            grep -q 'MARKETING_VERSION: "1.2"' project.yml
             test -f Sources/Jin10.swift && test -f Sources/AltSources.swift && test -f Sources/AppUpdate.swift
             grep -q 'gold-levels-update.json' Sources/AppUpdate.swift
             grep -q '金十主源' Sources/App.swift
+            grep -q 'checkBreakoutRecalc' Sources/App.swift
+            grep -q '跌破支撑一' Sources/App.swift
       - run:
           name: Install XcodeGen
           command: brew install xcodegen
@@ -29,7 +31,7 @@ jobs:
           name: Generate project
           command: xcodegen generate
       - run:
-          name: Archive unsigned IPA (build 3)
+          name: Archive unsigned IPA (build 4)
           command: |
             set -e
             xcodebuild archive \
@@ -46,7 +48,7 @@ jobs:
             cp -R build/GoldDailyLevels.xcarchive/Products/Applications/GoldDailyLevels.app Payload/
             test -f Payload/GoldDailyLevels.app/Info.plist
             /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' Payload/GoldDailyLevels.app/Info.plist | tee ipa-build-number.txt
-            grep -qx '3' ipa-build-number.txt
+            grep -qx '4' ipa-build-number.txt
             /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' Payload/GoldDailyLevels.app/Info.plist | tee ipa-bundle-id.txt
             grep -qx 'com.li.goldlevels' ipa-bundle-id.txt
             zip -qry GoldDailyLevels-unsigned.ipa Payload

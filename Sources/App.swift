@@ -220,6 +220,11 @@ final class LevelsStore: ObservableObject {
     @Published var levelsStatus: String = "内置点位，点更新拉最新"
     @Published var updating: Bool = false
     @Published var quoteUpdatedAt: Date? = nil
+    // 破支撑一/阻力一自动重算：现价破位即标过期并自动重拉中转
+    // 最新点位（服务端重算），同一期同一方向10分钟内只触发一次
+    @Published var breakoutText: String = ""
+    private var breakoutRecalcKey: String = ""
+    private var breakoutRecalcAt: Date? = nil
 
     var midPrice: Double {
         if bid > 0 && ask > 0 { return (bid + ask) / 2 }
@@ -357,11 +362,33 @@ final class LevelsStore: ObservableObject {
             sourceLabel = jin.activeSourceText
             extendWithLivePrice()
         }
+        checkBreakoutRecalc()
         // 每约15秒重拉K线尾部：新根进来、缺口补齐、源切换都跟上
         tickCount += 1
         if tickCount % 6 == 0 {
             await loadCandles()
         }
+    }
+
+    // 现价跌破支撑一/突破阻力一：本期点位标过期，自动重拉三源
+    // 中转最新点位（服务端按现价重算）；没破位清提示不打扰
+    func checkBreakoutRecalc() {
+        let mid = midPrice
+        guard mid > 0, let issue = issues.first else { return }
+        var side = ""
+        if let sup = issue.levels.first(where: { $0.name == "支撑一" }), mid < sup.low {
+            side = "跌破支撑一\(fmtPrice(sup.low))"
+        } else if let res = issue.levels.first(where: { $0.name == "阻力一" }), mid > res.high {
+            side = "突破阻力一\(fmtPrice(res.high))"
+        }
+        guard !side.isEmpty else { breakoutText = ""; return }
+        breakoutText = "现价已\(side)，本期点位已过期，自动重算中…"
+        let key = "\(issue.updatedAt)|\(side)"
+        if key == breakoutRecalcKey, let at = breakoutRecalcAt,
+           Date().timeIntervalSince(at) < 600 { return }
+        breakoutRecalcKey = key
+        breakoutRecalcAt = Date()
+        Task { await updateLevels() }
     }
 
     // 最新价实时续接：把实时中间价续到最后一根/新一根
@@ -468,7 +495,7 @@ struct ContentView: View {
                 sessionSection
                 calendarSection
                 issueList
-                Text("三源自动切：金十主源、法布第一备用（K线延迟约10-20分钟）、东财第二备用（当日1分钟聚合、无买卖价），当前源在顶部标明，金十恢复自动切回。K线按北京时间周期桶对齐、缺根自动补齐，现价实时买卖中间价每2-3秒刷新、最后一根K线实时续接。一天更新4次（北京时间）：08:10亚盘、14:30欧盘、20:00美盘、次日05:20复盘。周六周日为复盘报告+周一分析。打开App点「更新点位」即可，设置和历史点位覆盖装保留。")
+                Text("三源自动切：金十主源、法布第一备用（K线延迟约10-20分钟）、东财第二备用（当日1分钟聚合、无买卖价），当前源在顶部标明，金十恢复自动切回。K线按北京时间周期桶对齐、缺根自动补齐，现价跌破支撑一或突破阻力一自动标过期并重算点位，现价实时买卖中间价每2-3秒刷新、最后一根K线实时续接。一天更新4次（北京时间）：08:10亚盘、14:30欧盘、20:00美盘、次日05:20复盘。周六周日为复盘报告+周一分析。打开App点「更新点位」即可，设置和历史点位覆盖装保留。")
                     .font(.footnote)
                     .foregroundColor(.gray)
             }
@@ -526,6 +553,9 @@ struct ContentView: View {
                     .font(.caption).foregroundColor(.gray)
             }
             Text(store.status).font(.caption).foregroundColor(.gray)
+            if !store.breakoutText.isEmpty {
+                Text(store.breakoutText).font(.caption).bold().foregroundColor(.orange)
+            }
         }
     }
 
