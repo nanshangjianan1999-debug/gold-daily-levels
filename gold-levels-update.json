@@ -1,21 +1,21 @@
 {
-  "version": "1.1",
-  "versionName": "1.1",
-  "marketingVersion": "1.1",
-  "build": 3,
-  "buildNumber": 3,
-  "versionCode": 3,
-  "notes": "黄金每日点位3：欧盘重算，分界3610阻力3614到3619支撑3595到3600，破支撑一阻力一自动重算；三源金十主法布东财备自动切换补K；打开自动弹只推最新。",
-  "releaseNotes": "黄金每日点位3：欧盘重算，分界3610阻力3614到3619支撑3595到3600，破支撑一阻力一自动重算；三源金十主法布东财备自动切换补K；打开自动弹只推最新。",
+  "version": "1.2",
+  "versionName": "1.2",
+  "marketingVersion": "1.2",
+  "build": 4,
+  "buildNumber": 4,
+  "versionCode": 4,
+  "notes": "黄金每日点位4：三源自动切换补K（金十主、法布备、东财备，断线/报价过期/漏K自动切下一个、K线对齐去重补缺、金十恢复自动切回、顶部标当前源），破支撑一阻力一自动重算（现价破位标过期自动重拉最新点位）；打开自动弹只推最新，设置和历史点位保留。",
+  "releaseNotes": "黄金每日点位4：三源自动切换补K（金十主、法布备、东财备，断线/报价过期/漏K自动切下一个、K线对齐去重补缺、金十恢复自动切回、顶部标当前源），破支撑一阻力一自动重算（现价破位标过期自动重拉最新点位）；打开自动弹只推最新，设置和历史点位保留。",
   "downloads": {
-    "ipa": "https://muse.ai/files/1526880180507078/1201871185643129/onkyhz5twrjcfuf65g5wcvvl/______3.ipa"
+    "ipa": "https://muse.ai/files/1526880180507078/1518995269567639/j311p5kldd1trrk4415t0pvo/______4.ipa"
   },
-  "ipaUrl": "https://muse.ai/files/1526880180507078/1201871185643129/onkyhz5twrjcfuf65g5wcvvl/______3.ipa",
-  "sha256": "76d0ff1d3f68d7f7cde34e132f42287dbede1f3f0b2f7f92c84e53c75a7d1ea9",
-  "sizeBytes": 234881,
-  "updatedAt": "2026-12-28T05:34:01Z",
-  "generatedAt": "2026-12-28T05:34:01Z",
-  "fileName": "黄金每日点位3.ipa",
+  "ipaUrl": "https://muse.ai/files/1526880180507078/1518995269567639/j311p5kldd1trrk4415t0pvo/______4.ipa",
+  "sha256": "e6601b12049c4fd9a8cac860e4dff20fe4659586120bf28193b6fb5aef67f1fc",
+  "sizeBytes": 236704,
+  "updatedAt": "2026-12-28T05:45:14Z",
+  "generatedAt": "2026-12-28T05:45:14Z",
+  "fileName": "黄金每日点位4.ipa",
   "autoPopup": true,
   "onlyLatest": true
 }
