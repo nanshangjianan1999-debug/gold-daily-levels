@@ -1,7 +1,10 @@
 import SwiftUI
 import Foundation
+import UIKit
 
-// 黄金每日点位：法布现货黄金K线 + 每日点位画线，点「更新点位」联网拉最新点位。
+// 淑楠黄金每日点位：三源现货黄金K线（金十主/法布备/东财备自动切、
+// K线北京时间桶对齐缺根自动补）+ 每日点位画线，点「更新点位」联网拉最新点位。
+// 设置（周期/历史线/可见根数）存本地，覆盖装更新保留不重置。
 // 点位源顺序：中转主源 > GitHub Pages 兜底 > GitHub raw 兜底（无登录可拉，不含账号信息）。一天更新4次：08:10亚盘/14:30欧盘/20:00美盘/次日05:20复盘（北京时间）。
 
 let levelsURLString = "https://gold-levels.shunan.workers.dev/levels.json"
@@ -154,14 +157,33 @@ struct ChartPeriod: Identifiable, Equatable {
     let peiod: Int
     let num: Int
     let seconds: Int64
+    let baseSeconds: Int64 // 金十基础周期（15分=5分聚合、4时=1时聚合）
+    let factor: Int
 }
 
 let chartPeriods: [ChartPeriod] = [
-    ChartPeriod(name: "15分", peiod: 0, num: 15, seconds: 900),
-    ChartPeriod(name: "1时", peiod: 1, num: 1, seconds: 3600),
-    ChartPeriod(name: "4时", peiod: 1, num: 4, seconds: 14400),
-    ChartPeriod(name: "日线", peiod: 2, num: 1, seconds: 86400),
+    ChartPeriod(name: "15分", peiod: 0, num: 15, seconds: 900, baseSeconds: 300, factor: 3),
+    ChartPeriod(name: "1时", peiod: 1, num: 1, seconds: 3600, baseSeconds: 3600, factor: 1),
+    ChartPeriod(name: "4时", peiod: 1, num: 4, seconds: 14400, baseSeconds: 3600, factor: 4),
+    ChartPeriod(name: "日线", peiod: 2, num: 1, seconds: 86400, baseSeconds: 86400, factor: 1),
 ]
+
+// 基础K聚合成目标周期，北京时间桶对齐（4时锚07:00、日线北京零点），
+// 与空间 market.ts 同口径，三源同一根K同一个时间。
+func aggregateCandles(_ base: [Candle], periodSec: Int64) -> [Candle] {
+    var out: [Candle] = []
+    for c in base.sorted(by: { $0.t < $1.t }) {
+        let t = AltSources.align(t: c.t, sec: periodSec)
+        if var last = out.last, last.t == t {
+            last = Candle(t: t, o: last.o, h: max(last.h, c.h),
+                          l: min(last.l, c.l), c: c.c, v: last.v + c.v)
+            out[out.count - 1] = last
+        } else {
+            out.append(Candle(t: t, o: c.o, h: c.h, l: c.l, c: c.c, v: c.v))
+        }
+    }
+    return out
+}
 
 let seedIssues: [LevelIssue] = [
     LevelIssue(
@@ -185,10 +207,15 @@ final class LevelsStore: ObservableObject {
     @Published var candles: [Candle] = []
     @Published var bid: Double = 0
     @Published var ask: Double = 0
-    @Published var period: ChartPeriod = chartPeriods[0]
+    // 设置保留：周期/历史线开关读本地存档，覆盖装不重置（旧键不改名）
+    @Published var period: ChartPeriod =
+        chartPeriods.first(where: { $0.name == UserDefaults.standard.string(forKey: "goldLevelsPeriodV1") })
+        ?? chartPeriods[0]
     @Published var issues: [LevelIssue] = seedIssues
     @Published var selectedDate: String = "2026-12-23"
-    @Published var showHistory: Bool = true
+    @Published var showHistory: Bool =
+        UserDefaults.standard.object(forKey: "goldLevelsShowHistoryV1") as? Bool ?? true
+    @Published var sourceLabel: String = "金十主源"
     @Published var status: String = "加载中…"
     @Published var levelsStatus: String = "内置点位，点更新拉最新"
     @Published var updating: Bool = false
@@ -221,9 +248,15 @@ final class LevelsStore: ObservableObject {
 
     func switchPeriod(_ p: ChartPeriod) {
         period = p
+        UserDefaults.standard.set(p.name, forKey: "goldLevelsPeriodV1")
         candles = []
         status = "加载中…"
         Task { await loadCandles() }
+    }
+
+    func toggleHistory() {
+        showHistory.toggle()
+        UserDefaults.standard.set(showHistory, forKey: "goldLevelsShowHistoryV1")
     }
 
     // MARK: 点位联网更新
@@ -275,69 +308,59 @@ final class LevelsStore: ObservableObject {
         levelsStatus = "点位更新失败（\(lastError.prefix(80))），显示缓存"
     }
 
-    // MARK: 法布K线（只用法布）
+    // MARK: 三源K线（金十主/法布备/东财备自动切，缺根自动补）
 
-    private func fetchFabu(beginMs: Int64, size: Int) async -> (candles: [Candle], bid: Double, ask: Double)? {
-        guard let url = URL(string: "https://api.fastbull.cn/fastbull-quotes-service/api/v2/postCt4Kline") else { return nil }
-        var req = URLRequest(url: url, timeoutInterval: 20)
-        req.httpMethod = "POST"
-        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        req.setValue("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)", forHTTPHeaderField: "User-Agent")
-        req.setValue("https://www.fastbull.cn", forHTTPHeaderField: "Origin")
-        req.setValue("https://www.fastbull.cn/", forHTTPHeaderField: "Referer")
-        req.setValue("FB", forHTTPHeaderField: "dataPlatform")
-        let payload: [String: Any] = [
-            "beginTimestamp": beginMs, "marketType": "8500",
-            "peiod": period.peiod, "periodNum": period.num,
-            "size": size, "symbol": "XAUUSD", "exType": 0, "type": 1,
-            "symbolId": "8500_XAUUSD",
-        ]
-        req.httpBody = try? JSONSerialization.data(withJSONObject: payload)
-        guard let (data, _) = try? await URLSession.shared.data(for: req),
-              let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let bodyStr = root["bodyMessage"] as? String,
-              let bodyData = bodyStr.data(using: .utf8),
-              let body = try? JSONSerialization.jsonObject(with: bodyData) as? [String: Any]
-        else { return nil }
-        func doubles(_ key: String) -> [Double] {
-            (body[key] as? [Any] ?? []).map { ($0 as? NSNumber)?.doubleValue ?? Double("\($0)") ?? 0 }
-        }
-        let ts = (body["t"] as? [Any] ?? []).map { Int64("\($0)") ?? 0 }
-        let oArr = doubles("o"), hArr = doubles("h"), lArr = doubles("l"), cArr = doubles("c"), vArr = doubles("v")
-        var out: [Candle] = []
-        for i in 0..<ts.count where i < oArr.count && i < hArr.count && i < lArr.count && i < cArr.count {
-            out.append(Candle(t: ts[i], o: oArr[i], h: hArr[i], l: lArr[i], c: cArr[i], v: i < vArr.count ? vArr[i] : 0))
-        }
-        out.sort { $0.t < $1.t }
-        let askV = (body["askPrice"] as? NSNumber)?.doubleValue ?? 0
-        let bidV = (body["bidPrice"] as? NSNumber)?.doubleValue ?? 0
-        return (out, bidV, askV)
-    }
+    private var tickCount = 0
 
     func loadCandles() async {
-        let size = 2000
-        let nowSec = Int64(Date().timeIntervalSince1970)
-        let beginMs = (nowSec - period.seconds * Int64(size)) * 1000
-        if let r = await fetchFabu(beginMs: beginMs, size: size), !r.candles.isEmpty {
-            candles = r.candles
-            if r.bid > 0 { bid = r.bid }
-            if r.ask > 0 { ask = r.ask }
-            if bid > 0 && ask > 0 { quoteUpdatedAt = Date() }
-            status = "法布K线 \(r.candles.count) 根（延迟约10-20分钟）"
+        let want = 2000
+        let jin = Jin10Client.shared
+        if let base = await jin.candles(symbol: "XAUUSD",
+                                        fetchSeconds: period.baseSeconds,
+                                        lmt: want * period.factor,
+                                        subscribe: true,
+                                        waitForDisk: true),
+           !base.isEmpty {
+            candles = Array(aggregateCandles(base, periodSec: period.seconds).suffix(want))
+            sourceLabel = jin.activeSourceText
+            status = "\(jin.statusText) · K线 \(candles.count) 根"
+            if let q = await jin.quote(symbol: "XAUUSD") {
+                bid = min(q.bid, q.ask); ask = max(q.bid, q.ask)
+                quoteUpdatedAt = q.at
+            }
+            extendWithLivePrice()
+            return
+        }
+        // 金十一时没数据：法布→东财直拉目标周期兜底（对齐聚合在 AltSources）
+        if let r = await AltSources.fetch(symbol: "XAUUSD",
+                                          fetchSeconds: period.seconds,
+                                          size: want),
+           !r.candles.isEmpty {
+            candles = Array(r.candles.suffix(want))
+            sourceLabel = r.source
+            status = "\(r.source) · K线 \(candles.count) 根（金十恢复自动切回）"
+            if let q = r.quote {
+                bid = min(q.bid, q.ask); ask = max(q.bid, q.ask)
+                quoteUpdatedAt = q.at
+            }
             extendWithLivePrice()
         } else {
-            status = "K线加载失败，下拉或点更新重试"
+            status = "三源K线都没拉到，下拉或点更新重试"
         }
     }
 
     func refreshQuote() async {
-        let nowSec = Int64(Date().timeIntervalSince1970)
-        let beginMs = (nowSec - period.seconds * 5) * 1000
-        if let r = await fetchFabu(beginMs: beginMs, size: 5) {
-            if r.bid > 0 { bid = r.bid }
-            if r.ask > 0 { ask = r.ask }
-            if bid > 0 && ask > 0 { quoteUpdatedAt = Date() }
+        let jin = Jin10Client.shared
+        if let q = await jin.quote(symbol: "XAUUSD"), q.bid > 0, q.ask > 0 {
+            bid = min(q.bid, q.ask); ask = max(q.bid, q.ask)
+            quoteUpdatedAt = q.at
+            sourceLabel = jin.activeSourceText
             extendWithLivePrice()
+        }
+        // 每约15秒重拉K线尾部：新根进来、缺口补齐、源切换都跟上
+        tickCount += 1
+        if tickCount % 6 == 0 {
+            await loadCandles()
         }
     }
 
@@ -346,7 +369,7 @@ final class LevelsStore: ObservableObject {
         let mid = midPrice
         guard mid > 0, var last = candles.last else { return }
         let nowSec = Int64(Date().timeIntervalSince1970)
-        let bucket = (nowSec / period.seconds) * period.seconds
+        let bucket = AltSources.align(t: nowSec, sec: period.seconds)
         if bucket > last.t {
             candles.append(Candle(t: bucket, o: mid, h: mid, l: mid, c: mid, v: 0))
         } else {
@@ -414,7 +437,7 @@ func isWeekendDate(_ text: String) -> Bool {
 
 struct ContentView: View {
     @StateObject var store = LevelsStore()
-    @State var visibleBars: Double = 120
+    @AppStorage("goldLevelsVisibleBarsV1") var visibleBars: Double = 120
     @State var offsetBars: Double = 0
     @State var yScale: Double = 1
     @State var crosshair: CGPoint? = nil
@@ -423,18 +446,29 @@ struct ContentView: View {
     @State var dragStartYScale: Double = 1
     @State var pinchStartBars: Double = 120
     @State var calendarMonth: Date = Date()
+    // app内更新（打开自动查、自动弹，只推最新）
+    @State var updateInfo: GoldLevelsUpdateInfo? = nil
+    @State var updateChecking: Bool = false
+    @State var showUpdateAlert: Bool = false
+    @State var updateMessage: String = ""
+    @State var showUpdateMessage: Bool = false
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
                 headerView
                 updateButton
+                Button(updateChecking ? "检查更新中…" : "检查更新（当前版本 \(GoldLevelsUpdateChecker.currentVersion) 构建\(GoldLevelsUpdateChecker.currentBuild)）") {
+                    checkForAppUpdate(manual: true)
+                }
+                .font(.footnote)
+                .foregroundColor(.yellow)
                 periodBar
                 chartView
                 sessionSection
                 calendarSection
                 issueList
-                Text("K线只用法布 FastBull 现货黄金，延迟约10-20分钟，现价为法布实时买卖中间价每2-3秒刷新、最后一根K线实时续接。一天更新4次（北京时间）：08:10亚盘、14:30欧盘、20:00美盘、次日05:20复盘。周六周日为复盘报告+周一分析。打开App点「更新点位」即可。")
+                Text("三源自动切：金十主源、法布第一备用（K线延迟约10-20分钟）、东财第二备用（当日1分钟聚合、无买卖价），当前源在顶部标明，金十恢复自动切回。K线按北京时间周期桶对齐、缺根自动补齐，现价实时买卖中间价每2-3秒刷新、最后一根K线实时续接。一天更新4次（北京时间）：08:10亚盘、14:30欧盘、20:00美盘、次日05:20复盘。周六周日为复盘报告+周一分析。打开App点「更新点位」即可，设置和历史点位覆盖装保留。")
                     .font(.footnote)
                     .foregroundColor(.gray)
             }
@@ -442,19 +476,37 @@ struct ContentView: View {
         }
         .background(Color.black)
         .foregroundColor(.white)
-        .onAppear { store.start() }
+        .onAppear {
+            store.start()
+            checkForAppUpdate(manual: false)
+        }
+        .alert("有新版", isPresented: $showUpdateAlert) {
+            Button("下载更新") {
+                if let url = updateInfo?.ipaUrl {
+                    UIApplication.shared.open(url)
+                }
+            }
+            Button("稍后再说", role: .cancel) {}
+        } message: {
+            Text(updateAlertMessage)
+        }
+        .alert("检查更新", isPresented: $showUpdateMessage) {
+            Button("知道了", role: .cancel) {}
+        } message: {
+            Text(updateMessage)
+        }
     }
 
     var headerView: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
-                Text("黄金每日点位").font(.title2).bold()
+                Text("淑楠黄金每日点位").font(.title2).bold()
                 Spacer()
                 VStack(alignment: .trailing, spacing: 1) {
                     Text(store.midPrice > 0 ? fmtPrice(store.midPrice) : "--")
                         .font(.system(size: 30, weight: .bold))
                         .foregroundColor(.yellow)
-                    Text(store.bid > 0 && store.ask > 0 ? "现货实时 买\(fmtPrice(store.bid)) 卖\(fmtPrice(store.ask))" : "现货实时价加载中")
+                    Text(store.bid > 0 && store.ask > 0 ? "\(store.sourceLabel) 买\(fmtPrice(store.bid)) 卖\(fmtPrice(store.ask))" : "现货实时价加载中")
                         .font(.caption2).foregroundColor(.gray)
                     Text(store.quoteUpdatedAt.map { "更新 \(quoteTimeText($0)) · 每2-3秒" } ?? "等待实时价")
                         .font(.caption2).foregroundColor(.gray)
@@ -507,7 +559,7 @@ struct ContentView: View {
             }
             Spacer()
             Button(store.showHistory ? "历史线开" : "历史线关") {
-                store.showHistory.toggle()
+                store.toggleHistory()
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 6)
