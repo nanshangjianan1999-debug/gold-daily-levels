@@ -104,6 +104,13 @@ final class Jin10Client: @unchecked Sendable {
     private var altAttemptAt: [String: Date] = [:]
     private var altBusy: Set<String> = []
     private(set) var activeSourceText = "金十主源"
+    // 手动选源四档（自动/金十/法布/东财）记住选择；手动法布/东财用
+    // 独立缓存只看那一家，断了标未连接/过期不偷切；自动才三源轮切。
+    private var sourceMode: SourceMode = SourceMode.current
+    private var manualBars: [String: [Int64: Candle]] = [:]
+    private var manualQuotes: [String: JinQuote] = [:]
+    private var manualAttemptAt: [String: Date] = [:]
+    private var manualBusy: Set<String> = []
     private var pausedFlag = false
     // 构建56 K线持久缓存（楠哥：退出软件K线从0重新读、疯狂重复读取）：
     // 旧版 bars 只在内存，进程一退全丢，重开从最新一页往更早整段重翻。
@@ -138,6 +145,77 @@ final class Jin10Client: @unchecked Sendable {
     func controlState() -> (connected: Bool, paused: Bool, reconnecting: Bool) {
         lock.lock(); defer { lock.unlock() }
         return (gatewayReady, pausedFlag, connecting && !gatewayReady && !pausedFlag)
+    }
+    func sourceModeValue() -> SourceMode {
+        lock.lock(); defer { lock.unlock() }
+        return sourceMode
+    }
+    // 当前选择与实际源明示：选择自动/金十/法布/东财 · 实际xxx
+    func sourceStateText() -> String {
+        lock.lock(); defer { lock.unlock() }
+        return "选择\(sourceMode.label)·实际\(activeSourceText)"
+    }
+    func setSourceMode(_ m: SourceMode) {
+        SourceMode.save(m)
+        lock.lock()
+        sourceMode = m
+        manualAttemptAt = [:]
+        altAttemptAt = [:]
+        switch m {
+        case .auto: activeSourceText = "金十主源"; statusText = "自动选源：金十主、法布东财备"
+        case .jin10: activeSourceText = "金十（手动）"; statusText = "手动金十：断线不自动切源"
+        case .fastbull: activeSourceText = "法布连接中（手动）"; statusText = "手动法布连接中，不自动切源"
+        case .eastmoney: activeSourceText = "东财连接中（手动）"; statusText = "手动东财连接中，不自动切源"
+        }
+        lock.unlock()
+        if m == .auto || m == .jin10 { ensureStarted() }
+    }
+    // 手动法布/东财：只拉选的那一家，对齐去重合并独立缓存，失败标未连接
+    private func fetchManual(symbol: String, fetchSeconds sec: Int64, want: Int) {
+        let code = Self.code(symbol)
+        let type = Self.timeType(fetchSeconds: sec)
+        let key = "\(code)|\(type)"
+        lock.lock()
+        let mode = sourceMode
+        let throttled = manualAttemptAt[key].map { Date().timeIntervalSince($0) < 8 } ?? false
+        let busy = manualBusy.contains(key)
+        if mode.isManualAlt && !throttled && !busy {
+            manualAttemptAt[key] = Date(); manualBusy.insert(key)
+        }
+        lock.unlock()
+        guard mode.isManualAlt, !throttled, !busy else { return }
+        Task {
+            let r = await AltSources.fetch(symbol: symbol, fetchSeconds: sec,
+                                           size: max(want, 600), only: mode)
+            self.lock.lock(); self.manualBusy.remove(key)
+            guard self.sourceMode == mode else { self.lock.unlock(); return }
+            guard let r, let last = r.candles.last else {
+                self.activeSourceText = "\(mode.label)未连接（手动）"
+                self.statusText = "手动\(mode.label)未连接/已过期，不自动切源；改选自动可三源轮切"
+                self.lock.unlock(); return
+            }
+            var dict = self.manualBars[key] ?? [:]
+            for c in r.candles { dict[c.t] = c } // 对齐去重，同根以新拉为准补缺
+            self.manualBars[key] = dict
+            if let q = r.quote { self.manualQuotes[code] = q }
+            else {
+                self.manualQuotes[code] = JinQuote(
+                    latest: last.c, bid: last.c, ask: last.c, open: 0, prevClose: 0,
+                    at: Date(timeIntervalSince1970: TimeInterval(last.t + max(sec, 60))))
+            }
+            let now = Int64(Date().timeIntervalSince1970)
+            let stale = sec <= 3600 && now - last.t > max(3 * sec, 240)
+            if stale {
+                self.activeSourceText = "\(mode.label)已过期（手动）"
+                self.statusText = "手动\(mode.label)K线已过期（尾根停在旧时间），不自动切源"
+            } else {
+                self.activeSourceText = "\(mode.label)（手动）"
+                self.statusText = mode == .fastbull
+                    ? "手动法布已连接（K线有延迟，不自动切源）"
+                    : "手动东财已连接（无买卖价，不自动切源）"
+            }
+            self.lock.unlock()
+        }
     }
     func setAutoReconnect(_ on: Bool) {
         lock.lock(); autoReconnectFlag = on; lock.unlock()
@@ -188,6 +266,17 @@ final class Jin10Client: @unchecked Sendable {
     }
 
     func quote(symbol: String) async -> JinQuote? {
+        if sourceModeValue().isManualAlt {
+            fetchManual(symbol: symbol, fetchSeconds: 60, want: 600)
+            let code = Self.code(symbol)
+            for _ in 0..<20 {
+                lock.lock(); let q = manualQuotes[code]; lock.unlock()
+                if let q { return q }
+                try? await Task.sleep(nanoseconds: 100_000_000)
+            }
+            lock.lock(); defer { lock.unlock() }
+            return manualQuotes[code]
+        }
         ensureStarted()
         maybeFallback(symbol: symbol, fetchSeconds: 60, want: 600)
         let code = Self.code(symbol)
@@ -210,6 +299,20 @@ final class Jin10Client: @unchecked Sendable {
         let code = Self.code(symbol)
         let type = Self.timeType(fetchSeconds: fetchSeconds)
         let key = "\(code)|\(type)"
+        if sourceModeValue().isManualAlt {
+            let want = max(1, lmt)
+            fetchManual(symbol: symbol, fetchSeconds: fetchSeconds, want: want)
+            for _ in 0..<25 {
+                lock.lock(); let dict = manualBars[key]; lock.unlock()
+                if let dict, !dict.isEmpty { break }
+                try? await Task.sleep(nanoseconds: 100_000_000)
+            }
+            lock.lock()
+            let sorted = (manualBars[key] ?? [:]).values.sorted { $0.t < $1.t }
+            lock.unlock()
+            guard !sorted.isEmpty else { return nil }
+            return Array(sorted.suffix(want))
+        }
         if subscribe { setSubscription(code: code, type: type) }
         // 构建57：只有首屏/历史等磁盘缓存；每秒tick不等盘（先拿内存/
         // 网络最近根轻量出图），旧版每秒tick都 await 磁盘加载轮询，
@@ -262,6 +365,18 @@ final class Jin10Client: @unchecked Sendable {
     // 金十不健康（断线/报价过期>20秒/尾根过期）或有内部漏段时，
     // 后台拉法布→东财补K对齐合并；金十恢复后报价帧自动切回主源。
     func maybeFallback(symbol: String, fetchSeconds sec: Int64, want: Int) {
+        // 手动选源不自动切：手动金十只看金十，手动法布/东财走独立缓存
+        guard sourceModeValue() == .auto else {
+            if sourceModeValue() == .jin10 {
+                lock.lock()
+                if !gatewayReady {
+                    activeSourceText = "金十未连接（手动）"
+                    statusText = "手动金十未连接/已过期，不自动切源；改选自动可三源轮切"
+                }
+                lock.unlock()
+            }
+            return
+        }
         let code = Self.code(symbol)
         let type = Self.timeType(fetchSeconds: sec)
         let key = "\(code)|\(type)"
@@ -294,8 +409,8 @@ final class Jin10Client: @unchecked Sendable {
                 self.quotes[code] = q
             }
             if !jinFresh || tailStale {
-                self.activeSourceText = r.source
-                self.statusText = r.source == "法布备用" ? "金十断线·法布备用（K线有延迟）" : "金十/法布断线·东财备用"
+                self.activeSourceText = "\(r.source)备用"
+                self.statusText = r.source == "法布" ? "金十断线·法布备用（K线有延迟）" : "金十/法布断线·东财备用"
             }
             self.gapScanCount[key] = nil // 补完重扫漏段
             self.lock.unlock()
@@ -314,6 +429,7 @@ final class Jin10Client: @unchecked Sendable {
     }
 
     func isHistoryExhausted(symbol: String, fetchSeconds: Int64) -> Bool {
+        if sourceModeValue().isManualAlt { return true }
         let key = "\(Self.code(symbol))|\(Self.timeType(fetchSeconds: fetchSeconds))"
         lock.lock(); defer { lock.unlock() }
         return historyExhausted.contains(key)
@@ -601,7 +717,8 @@ final class Jin10Client: @unchecked Sendable {
             let q = JinQuote(latest: cur, bid: bid, ask: ask, // 缺一侧保持0，显示--不双边同价
                              open: open, prevClose: prevClose, at: Date())
             lock.lock(); quotes[code] = q; lastJinQuoteAt[code] = Date()
-            if activeSourceText != "金十主源" { activeSourceText = "金十主源"; statusText = "金十已连接" }
+            if sourceMode == .auto && activeSourceText != "金十主源" { activeSourceText = "金十主源"; statusText = "金十已连接" }
+            if sourceMode == .jin10 { activeSourceText = "金十（手动）"; statusText = "手动金十已连接，不自动切源" }
             lock.unlock()
         case 10007: // 首批K线
             let code = r.str(); let type = Int(r.i8()); let count = Int(r.u32())

@@ -429,6 +429,7 @@ final class TradeStore: ObservableObject {
         "XAGUSD": LiveQuote(symbol: "XAGUSD"),
     ]
     @Published var liveStatus: String = "三源连接中…"
+    @Published var sourceMode: SourceMode = SourceMode.current // 手动选源四档记住
     @Published var liveTick: Int = 0 // 每秒跳动让价格年龄/新鲜徽章实时更新
 
     private var inFlight = false
@@ -572,6 +573,15 @@ final class TradeStore: ObservableObject {
 
     /// 打开即跑：每3秒刷金银独立报价（金十报价帧触发，断线/过期由
     /// Jin10Client 自动切法布→东财），每约15秒重拉1分钟K尾部补缺口。
+    func setSourceMode(_ m: SourceMode) {
+        sourceMode = m
+        Jin10Client.shared.setSourceMode(m)
+        // 清旧源报价/K线防串源，立刻按新源拉
+        liveQuotes = ["XAUUSD": LiveQuote(symbol: "XAUUSD"),
+                      "XAGUSD": LiveQuote(symbol: "XAGUSD")]
+        liveStatus = Jin10Client.shared.statusText
+        Task { await refreshLiveQuotes(); await refreshLiveCandles() }
+    }
     func liveLoop() async {
         Jin10Client.shared.ensureStarted()
         await refreshLiveCandles()
@@ -606,17 +616,18 @@ final class TradeStore: ObservableObject {
             if let base = await jin.candles(symbol: symbol, fetchSeconds: 60,
                                             lmt: 240, subscribe: true), !base.isEmpty {
                 list = base
-            } else if let r = await AltSources.fetch(symbol: symbol, fetchSeconds: 60, size: 240),
+            } else if sourceMode == .auto,
+                      let r = await AltSources.fetch(symbol: symbol, fetchSeconds: 60, size: 240),
                       !r.candles.isEmpty {
                 // 金十一时没K：法布→东财直拉兜底（AltSources内已对齐）
                 list = r.candles
-                source = r.source
+                source = "选择自动·实际\(r.source)备用"
                 if let q = r.quote {
                     var live = liveQuotes[symbol] ?? LiveQuote(symbol: symbol)
                     if !live.isFresh {
                         live.bid = q.bid; live.ask = q.ask; live.latest = q.latest; live.at = q.at
                     }
-                    live.source = r.source
+                    live.source = "选择自动·实际\(r.source)备用"
                     liveQuotes[symbol] = live
                 }
             }
@@ -696,6 +707,7 @@ struct ContentView: View {
             ScrollView {
                 LazyVStack(spacing: 14) {
                     brandHeader
+                    sourceModeBar
                     headerSection
                     if let err = store.errorText {
                         errorSection(err)
@@ -747,11 +759,29 @@ struct ContentView: View {
         HStack(alignment: .center, spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("淑楠现货金银交易").font(.title2).fontWeight(.bold)
-                Text("发财金币 · 三源自动切换 · 自动实时更新").font(.caption).foregroundColor(.secondary)
+                Text("发财金币 · 手动选源四档 · 自动实时更新").font(.caption).foregroundColor(.secondary)
             }
             Spacer()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var sourceModeBar: some View {
+        Card(title: "选源（记住选择）") {
+            HStack(spacing: 8) {
+                ForEach(SourceMode.allCases, id: \.rawValue) { m in
+                    Button(m.label) { store.setSourceMode(m) }
+                        .font(.subheadline).fontWeight(.bold)
+                        .padding(.horizontal, 14).padding(.vertical, 7)
+                        .background(store.sourceMode == m ? Color.yellow : Color.gray.opacity(0.25))
+                        .foregroundColor(store.sourceMode == m ? Color.black : Color.primary)
+                        .clipShape(Capsule())
+                }
+                Spacer()
+            }
+            Text("选自动才金十主、法布备、东财备轮切；手动选哪家只看哪家K线报价，断了标未连接/已过期不偷切。")
+                .font(.caption2).foregroundColor(.secondary)
+        }
     }
 
     private var marketBadge: (String, Color) {
@@ -783,7 +813,7 @@ struct ContentView: View {
                 }
                 Spacer()
             }
-            RowItem(label: "行情源（三源自动切）", value: store.liveStatus)
+            RowItem(label: "行情源（选择·实际）", value: store.liveStatus)
             RowItem(label: "黄金价格", value: tradableText("XAUUSD"),
                     color: (store.liveQuotes["XAUUSD"]?.isFresh ?? false) ? .red : .orange, bold: true)
             RowItem(label: "白银价格", value: tradableText("XAGUSD"),
@@ -880,7 +910,7 @@ struct ContentView: View {
 
     private func quoteSection(_ s: TradeSnapshot) -> some View {
         _ = store.liveTick // 价格年龄每秒重算
-        return Card(title: "现货行情（三源直拉）") {
+        return Card(title: "现货行情（选源直拉）") {
             Toggle("显示1分钟K小图", isOn: $showLiveChart)
                 .font(.caption)
             ForEach(s.quotes) { q in
@@ -931,13 +961,13 @@ struct ContentView: View {
                             sparkline(live.candles, symbol: q.symbol)
                         }
                     } else {
-                        Text("1分钟K加载中（三源自动补）…")
+                        Text("1分钟K加载中（对齐补缺）…")
                             .font(.caption2).foregroundColor(.secondary)
                     }
                 }
                 if q.id != s.quotes.last?.id { Divider() }
             }
-            Text("三源顺序：金十主源 → 法布备用（K线有延迟）→ 东财备用（无买卖价），哪个出问题自动切下一个，金十恢复自动切回；账户/持仓/日志走中转 trade.json。")
+            Text("选自动：金十主源 → 法布备用（K线有延迟）→ 东财备用（无买卖价），哪个出问题自动切下一个；手动选哪家只看哪家，断了标未连接/已过期不偷切；账户/持仓/日志走中转 trade.json。")
                 .font(.caption2).foregroundColor(.secondary)
         }
     }

@@ -1,5 +1,5 @@
-# 黄金每日点位 + 淑楠现货金银交易 iOS 未签名 IPA（CircleCI 免费额度，m4pro.medium）
-# spot-trade-unsigned-ipa 构建 spot-gold-silver-trade/ 子目录（1.5构建5，三源金十主法布东财备），与每日点位 job 各自硬校验、同时跑，互不覆盖。
+# 黄金每日点位1.3构建5 + 淑楠现货金银交易1.6构建6 iOS 未签名 IPA（CircleCI 免费额度，m4pro.medium）
+# 两 job 各自硬校验手动选源四档、同时跑互不覆盖；spot 子目录构建。
 # 主源中转 > Pages 兜底 > raw 兜底；构建号硬校验，升构建号必须同步改 project.yml 与本文件。
 version: 2.1
 jobs:
@@ -13,13 +13,14 @@ jobs:
           name: Verify build number and levels sources
           command: |
             set -e
-            grep -q 'CURRENT_PROJECT_VERSION: "4"' project.yml
+            grep -q 'CURRENT_PROJECT_VERSION: "5"' project.yml
+            grep -q 'enum SourceMode' Sources/AltSources.swift && grep -q 'setSourceMode' Sources/Jin10.swift && grep -q 'sourceModeBar' Sources/App.swift
             grep -q 'PRODUCT_BUNDLE_IDENTIFIER: com.li.goldlevels' project.yml
             grep -q 'let levelsURLString = "https://gold-levels.shunan.workers.dev/levels.json"' Sources/App.swift
             grep -q 'let levelsFallbackURLString = "https://nanshangjianan1999-debug.github.io/gold-daily-levels/levels.json"' Sources/App.swift
             grep -q 'let levelsRawFallbackURLString = "https://raw.githubusercontent.com/nanshangjianan1999-debug/gold-daily-levels/main/levels.json"' Sources/App.swift
             grep -q '\[levelsURLString, levelsFallbackURLString, levelsRawFallbackURLString\]' Sources/App.swift
-            grep -q 'MARKETING_VERSION: "1.2"' project.yml
+            grep -q 'MARKETING_VERSION: "1.3"' project.yml
             test -f Sources/Jin10.swift && test -f Sources/AltSources.swift && test -f Sources/AppUpdate.swift
             grep -q 'gold-levels-update.json' Sources/AppUpdate.swift
             grep -q '金十主源' Sources/App.swift
@@ -32,7 +33,7 @@ jobs:
           name: Generate project
           command: xcodegen generate
       - run:
-          name: Archive unsigned IPA (build 4)
+          name: Archive unsigned IPA (build 5)
           command: |
             set -e
             xcodebuild archive \
@@ -49,7 +50,7 @@ jobs:
             cp -R build/GoldDailyLevels.xcarchive/Products/Applications/GoldDailyLevels.app Payload/
             test -f Payload/GoldDailyLevels.app/Info.plist
             /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' Payload/GoldDailyLevels.app/Info.plist | tee ipa-build-number.txt
-            grep -qx '4' ipa-build-number.txt
+            grep -qx '5' ipa-build-number.txt
             /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' Payload/GoldDailyLevels.app/Info.plist | tee ipa-bundle-id.txt
             grep -qx 'com.li.goldlevels' ipa-bundle-id.txt
             zip -qry GoldDailyLevels-unsigned.ipa Payload
@@ -72,21 +73,21 @@ jobs:
     steps:
       - checkout
       - run:
-          name: Verify spot trade bundle id, build 5 and three sources
+          name: Verify spot trade bundle id, build 6 and manual source switch
           command: |
             set -e
             cd spot-gold-silver-trade
-            grep -q 'CURRENT_PROJECT_VERSION: "5"' project.yml
-            grep -q 'MARKETING_VERSION: "1.5"' project.yml
+            grep -q 'CURRENT_PROJECT_VERSION: "6"' project.yml
+            grep -q 'MARKETING_VERSION: "1.6"' project.yml
             grep -q 'PRODUCT_BUNDLE_IDENTIFIER: com.li.spottrading' project.yml
             grep -q 'INFOPLIST_KEY_CFBundleDisplayName: "淑楠现货金银交易"' project.yml
             grep -q 'let tradeURLString = "https://gold-levels.shunan.workers.dev/trade.json"' Sources/App.swift
             grep -q 'autoRefreshSeconds: UInt64 = 15' Sources/App.swift
             test -f Sources/Jin10.swift && test -f Sources/AltSources.swift && test -f Sources/AppUpdate.swift
             grep -q 'spot-trade-update.json' Sources/AppUpdate.swift
-            grep -q '金十主源' Sources/App.swift
-            grep -q '法布备用' Sources/AltSources.swift
-            grep -q '东财备用' Sources/AltSources.swift
+            grep -q 'enum SourceMode' Sources/AltSources.swift
+            grep -q 'setSourceMode' Sources/Jin10.swift
+            grep -q 'sourceModeBar' Sources/App.swift
             grep -q '"principal"' Sources/App.swift
             grep -q '"todayPnl"' Sources/App.swift
             grep -q '"dailyTarget"' Sources/App.swift
@@ -100,7 +101,7 @@ jobs:
             cd spot-gold-silver-trade
             xcodegen generate
       - run:
-          name: Archive spot trade unsigned IPA (build 5)
+          name: Archive spot trade unsigned IPA (build 6)
           command: |
             set -e
             cd spot-gold-silver-trade
@@ -118,9 +119,9 @@ jobs:
             cp -R build/SpotGoldSilverTrade.xcarchive/Products/Applications/SpotGoldSilverTrade.app Payload/
             test -f Payload/SpotGoldSilverTrade.app/Info.plist
             /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' Payload/SpotGoldSilverTrade.app/Info.plist | tee spot-ipa-build-number.txt
-            grep -qx '5' spot-ipa-build-number.txt
+            grep -qx '6' spot-ipa-build-number.txt
             /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Payload/SpotGoldSilverTrade.app/Info.plist | tee spot-ipa-version.txt
-            grep -qx '1.5' spot-ipa-version.txt
+            grep -qx '1.6' spot-ipa-version.txt
             /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' Payload/SpotGoldSilverTrade.app/Info.plist | tee spot-ipa-bundle-id.txt
             grep -qx 'com.li.spottrading' spot-ipa-bundle-id.txt
             zip -qry SpotGoldSilverTrade-unsigned.ipa Payload

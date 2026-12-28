@@ -215,7 +215,8 @@ final class LevelsStore: ObservableObject {
     @Published var selectedDate: String = "2026-12-23"
     @Published var showHistory: Bool =
         UserDefaults.standard.object(forKey: "goldLevelsShowHistoryV1") as? Bool ?? true
-    @Published var sourceLabel: String = "金十主源"
+    @Published var sourceLabel: String = "选择自动·实际金十主源"
+    @Published var sourceMode: SourceMode = SourceMode.current // 手动选源四档记住
     @Published var status: String = "加载中…"
     @Published var levelsStatus: String = "内置点位，点更新拉最新"
     @Published var updating: Bool = false
@@ -259,6 +260,14 @@ final class LevelsStore: ObservableObject {
         Task { await loadCandles() }
     }
 
+    func setSourceMode(_ m: SourceMode) {
+        sourceMode = m
+        Jin10Client.shared.setSourceMode(m)
+        candles = []; bid = 0; ask = 0; quoteUpdatedAt = nil // 清旧源价格防串源
+        sourceLabel = Jin10Client.shared.sourceStateText()
+        status = "按\(m.label)源加载中…"
+        Task { await loadCandles() }
+    }
     func toggleHistory() {
         showHistory.toggle()
         UserDefaults.standard.set(showHistory, forKey: "goldLevelsShowHistoryV1")
@@ -327,7 +336,7 @@ final class LevelsStore: ObservableObject {
                                         waitForDisk: true),
            !base.isEmpty {
             candles = Array(aggregateCandles(base, periodSec: period.seconds).suffix(want))
-            sourceLabel = jin.activeSourceText
+            sourceLabel = jin.sourceStateText()
             status = "\(jin.statusText) · K线 \(candles.count) 根"
             if let q = await jin.quote(symbol: "XAUUSD") {
                 bid = min(q.bid, q.ask); ask = max(q.bid, q.ask)
@@ -336,21 +345,26 @@ final class LevelsStore: ObservableObject {
             extendWithLivePrice()
             return
         }
-        // 金十一时没数据：法布→东财直拉目标周期兜底（对齐聚合在 AltSources）
+        // 手动选源没数据如实标未连接，不偷切；只有自动才法布→东财直拉兜底
+        if sourceMode != .auto {
+            sourceLabel = jin.sourceStateText()
+            status = "\(jin.statusText) · K线暂无（手动不自动切源）"
+            return
+        }
         if let r = await AltSources.fetch(symbol: "XAUUSD",
                                           fetchSeconds: period.seconds,
                                           size: want),
            !r.candles.isEmpty {
             candles = Array(r.candles.suffix(want))
-            sourceLabel = r.source
-            status = "\(r.source) · K线 \(candles.count) 根（金十恢复自动切回）"
+            sourceLabel = "选择自动·实际\(r.source)备用"
+            status = "\(r.source)备用 · K线 \(candles.count) 根（金十恢复自动切回）"
             if let q = r.quote {
                 bid = min(q.bid, q.ask); ask = max(q.bid, q.ask)
                 quoteUpdatedAt = q.at
             }
             extendWithLivePrice()
         } else {
-            status = "三源K线都没拉到，下拉或点更新重试"
+            status = "三源K线都没拉到（未连接），下拉或点更新重试"
         }
     }
 
@@ -359,7 +373,7 @@ final class LevelsStore: ObservableObject {
         if let q = await jin.quote(symbol: "XAUUSD"), q.bid > 0, q.ask > 0 {
             bid = min(q.bid, q.ask); ask = max(q.bid, q.ask)
             quoteUpdatedAt = q.at
-            sourceLabel = jin.activeSourceText
+            sourceLabel = jin.sourceStateText()
             extendWithLivePrice()
         }
         checkBreakoutRecalc()
@@ -491,11 +505,12 @@ struct ContentView: View {
                 .font(.footnote)
                 .foregroundColor(.yellow)
                 periodBar
+                sourceModeBar
                 chartView
                 sessionSection
                 calendarSection
                 issueList
-                Text("三源自动切：金十主源、法布第一备用（K线延迟约10-20分钟）、东财第二备用（当日1分钟聚合、无买卖价），当前源在顶部标明，金十恢复自动切回。K线按北京时间周期桶对齐、缺根自动补齐，现价跌破支撑一或突破阻力一自动标过期并重算点位，现价实时买卖中间价每2-3秒刷新、最后一根K线实时续接。一天更新4次（北京时间）：08:10亚盘、14:30欧盘、20:00美盘、次日05:20复盘。周六周日为复盘报告+周一分析。打开App点「更新点位」即可，设置和历史点位覆盖装保留。")
+                Text("手动选源四档记住选择：选自动才金十主、法布备（K线延迟约10-20分钟）、东财备（当日1分钟聚合、无买卖价）轮切；手动选哪家只看哪家，断了标未连接/已过期不偷切，选择与实际源在顶部标明。K线按北京时间周期桶对齐、缺根自动补齐，现价跌破支撑一或突破阻力一自动标过期并重算点位，现价实时买卖中间价每2-3秒刷新、最后一根K线实时续接。一天更新4次（北京时间）：08:10亚盘、14:30欧盘、20:00美盘、次日05:20复盘。周六周日为复盘报告+周一分析。打开App点「更新点位」即可，设置和历史点位覆盖装保留。")
                     .font(.footnote)
                     .foregroundColor(.gray)
             }
@@ -557,6 +572,21 @@ struct ContentView: View {
                 Text(store.breakoutText).font(.caption).bold().foregroundColor(.orange)
             }
         }
+    }
+
+    var sourceModeBar: some View {
+        HStack(spacing: 8) {
+            Text("选源").font(.footnote).bold()
+            ForEach(SourceMode.allCases, id: \.rawValue) { m in
+                Button(m.label) { store.setSourceMode(m) }
+                    .padding(.horizontal, 12).padding(.vertical, 6)
+                    .background(store.sourceMode == m ? Color.yellow : Color.gray.opacity(0.3))
+                    .foregroundColor(store.sourceMode == m ? Color.black : Color.white)
+                    .cornerRadius(8)
+            }
+            Spacer()
+        }
+        .font(.footnote)
     }
 
     var updateButton: some View {

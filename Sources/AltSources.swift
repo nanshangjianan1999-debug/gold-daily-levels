@@ -6,6 +6,28 @@ import Foundation
 // 已有金十K线。黄金XAUUSD/白银XAGUSD独立取数、独立价格校验，
 // 防金银串源。法布未登录K线有延迟（状态栏明示），东财无买卖价
 // （bid=ask=最新价，状态栏明示东财备用）。
+// 手动选源四档：自动/金十/法布/东财，记住选择（覆盖装保留）。
+// 手动选哪个只看哪个、断了如实标未连接/过期不偷切；自动才
+// 金十主→法布备→东财备轮切。K线对齐去重、缺根自动补。
+enum SourceMode: String, CaseIterable {
+    case auto, jin10, fastbull, eastmoney
+    var label: String {
+        switch self {
+        case .auto: return "自动"
+        case .jin10: return "金十"
+        case .fastbull: return "法布"
+        case .eastmoney: return "东财"
+        }
+    }
+    var isManualAlt: Bool { self == .fastbull || self == .eastmoney }
+    static var current: SourceMode {
+        SourceMode(rawValue: UserDefaults.standard.string(forKey: "sourceModeV1") ?? "") ?? .auto
+    }
+    static func save(_ m: SourceMode) {
+        UserDefaults.standard.set(m.rawValue, forKey: "sourceModeV1")
+    }
+}
+
 struct AltResult {
     let source: String
     let candles: [Candle]
@@ -49,10 +71,29 @@ enum AltSources {
         return byT.values.sorted { $0.t < $1.t }
     }
 
-    static func fetch(symbol: String, fetchSeconds sec: Int64, size: Int) async -> AltResult? {
-        if let r = await fastBull(symbol: symbol, sec: sec, size: size), !r.candles.isEmpty { return r }
-        if let r = await eastMoney(symbol: symbol, sec: sec, size: size), !r.candles.isEmpty { return r }
-        return nil
+    static func fetch(symbol: String, fetchSeconds sec: Int64, size: Int,
+                      only: SourceMode = .auto) async -> AltResult? {
+        // 手动锁源：只拉选的那一家，失败就回空（上层标未连接），绝不偷切另一家
+        if only == .fastbull {
+            let r = await fastBull(symbol: symbol, sec: sec, size: size)
+            return (r?.candles.isEmpty == false) ? r : nil
+        }
+        if only == .eastmoney {
+            let r = await eastMoney(symbol: symbol, sec: sec, size: size)
+            return (r?.candles.isEmpty == false) ? r : nil
+        }
+        if only == .jin10 { return nil }
+        // 自动：法布优先，尾根太旧（延迟/假死只回旧段）再查东财取更新的一家
+        let fb = await fastBull(symbol: symbol, sec: sec, size: size)
+        let now = Int64(Date().timeIntervalSince1970)
+        if let fb, let last = fb.candles.last,
+           now - last.t <= max(6 * max(sec, 60), 1800) { return fb }
+        let em = await eastMoney(symbol: symbol, sec: sec, size: size)
+        if let em, let emLast = em.candles.last {
+            if let fbLast = fb?.candles.last, fbLast.t > emLast.t { return fb }
+            return em
+        }
+        return (fb?.candles.isEmpty == false) ? fb : nil
     }
 
     // 法布：POST postCt4Kline，beginTimestamp为起始、往后size根，分页接齐到现在
@@ -116,7 +157,7 @@ enum AltSources {
             begin = last.t + max(sec, 60)
         }
         guard !all.isEmpty else { return nil }
-        return AltResult(source: "法布备用", candles: Array(all.suffix(want)), quote: quote)
+        return AltResult(source: "法布", candles: Array(all.suffix(want)), quote: quote)
     }
 
     // 东财：push2delay优先、push2his/push2兜底；secid 122.XAU/122.XAG；
@@ -156,8 +197,8 @@ enum AltSources {
             guard !cleaned.isEmpty, let last = cleaned.last else { continue }
             let pre = (d["prePrice"] as? NSNumber)?.doubleValue ?? 0
             let quote = JinQuote(latest: last.c, bid: last.c, ask: last.c,
-                                 open: 0, prevClose: pre, at: Date())
-            return AltResult(source: "东财备用", candles: cleaned, quote: quote)
+                                 open: 0, prevClose: pre, at: Date(timeIntervalSince1970: TimeInterval(last.t + max(sec, 60))))
+            return AltResult(source: "东财", candles: cleaned, quote: quote)
         }
         return nil
     }
