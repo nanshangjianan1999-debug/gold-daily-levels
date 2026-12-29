@@ -79,7 +79,7 @@ jobs:
           command: |
             set -e
             cd spot-gold-silver-trade
-            grep -q 'CURRENT_PROJECT_VERSION: "7"' project.yml
+            grep -q 'CURRENT_PROJECT_VERSION: "6"' project.yml
             grep -q 'MARKETING_VERSION: "1.6"' project.yml
             grep -q 'PRODUCT_BUNDLE_IDENTIFIER: com.li.spottrading' project.yml
             grep -q 'INFOPLIST_KEY_CFBundleDisplayName: "淑楠现货金银交易"' project.yml
