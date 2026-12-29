@@ -14,8 +14,8 @@ targets:
         INFOPLIST_KEY_CFBundleDisplayName: "淑楠现货金银交易"
         GENERATE_INFOPLIST_FILE: true
         TARGETED_DEVICE_FAMILY: "1"
-        MARKETING_VERSION: "1.7"
-        CURRENT_PROJECT_VERSION: "7"
+        MARKETING_VERSION: "1.8"
+        CURRENT_PROJECT_VERSION: "8"
     preBuildScripts:
       - name: MakeIcon
         script: |

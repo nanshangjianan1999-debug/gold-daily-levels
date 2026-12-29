@@ -688,6 +688,20 @@ struct Card<Content: View>: View {
     }
 }
 
+
+struct FoldCard<Content: View>: View {
+    let title: String
+    @Binding var expanded: Bool
+    @ViewBuilder let content: Content
+    var body: some View {
+        Card(title: title) {
+            Button(expanded ? "收起" : "展开") { withAnimation { expanded.toggle() } }
+                .font(.caption).fontWeight(.bold).foregroundColor(gold)
+            if expanded { content }
+        }
+    }
+}
+
 struct RowItem: View {
     let label: String
     let value: String
@@ -710,6 +724,13 @@ struct ContentView: View {
     @StateObject private var store = TradeStore()
     // 设置保留：1分钟K小图开关存本地，覆盖装更新不重置
     @AppStorage("spotTradeShowLiveChartV1") var showLiveChart: Bool = true
+    @AppStorage("spotTradeFoldSourceV1") var foldSource: Bool = false
+    @AppStorage("spotTradeFoldHeaderV1") var foldHeader: Bool = false
+    @AppStorage("spotTradeFoldAccountV1") var foldAccount: Bool = false
+    @AppStorage("spotTradeFoldDailyV1") var foldDaily: Bool = false
+    @AppStorage("spotTradeFoldQuoteDetailV1") var foldQuoteDetail: Bool = false
+    @AppStorage("spotTradeFoldRecordsV1") var foldRecords: Bool = false
+    @AppStorage("spotTradeFoldLogsV1") var foldLogs: Bool = false
     // app内更新（打开自动查、自动弹，只推最新，装完不重复弹）
     @State var updateInfo: SpotTradeUpdateInfo? = nil
     @State var updateChecking: Bool = false
@@ -811,8 +832,10 @@ struct ContentView: View {
                 }
                 Spacer()
             }
-            Text("选自动才金十主、法布备、东财备轮切；手动选哪家只看哪家K线报价，断了标未连接/已过期不偷切。")
-                .font(.caption2).foregroundColor(dimText)
+            DisclosureGroup("选源说明", isExpanded: $foldSource) {
+                Text("选自动才金十主、法布备、东财备轮切；手动选哪家只看哪家K线报价，断了标未连接/已过期不偷切。")
+                    .font(.caption2).foregroundColor(dimText)
+            }.font(.caption).foregroundColor(gold)
         }
     }
 
@@ -850,6 +873,7 @@ struct ContentView: View {
                     color: (store.liveQuotes["XAUUSD"]?.isFresh ?? false) ? .red : .orange, bold: true)
             RowItem(label: "白银价格", value: tradableText("XAGUSD"),
                     color: (store.liveQuotes["XAGUSD"]?.isFresh ?? false) ? .red : .orange, bold: true)
+            DisclosureGroup("状态详情", isExpanded: $foldHeader) {
             if let note = store.snapshot?.marketNote, !note.isEmpty {
                 Text(note).font(.caption).foregroundColor(dimText)
             }
@@ -864,6 +888,7 @@ struct ContentView: View {
             if store.usingCache {
                 RowItem(label: "数据来源", value: "本地缓存（\(prettyLocalTime(store.cacheSavedAt))）", color: .orange, bold: true)
             }
+            }.font(.caption).foregroundColor(gold)
         }
     }
 
@@ -878,7 +903,7 @@ struct ContentView: View {
     }
 
     private func accountSection(_ s: TradeSnapshot) -> some View {
-        Card(title: "账户（美元）") {
+        FoldCard(title: "账户（美元）", expanded: $foldAccount) {
             RowItem(label: "初始本金（固定，不追加）", value: fmtMoney(s.initialBalance ?? initialCapital), bold: true)
             RowItem(label: "账户余额", value: fmtMoney(s.balance), bold: true)
             RowItem(label: "账户净值", value: fmtMoney(s.equity), bold: true)
@@ -893,7 +918,7 @@ struct ContentView: View {
         let profit = s.dailyProfit
         let ratio = profit.map { min(max($0 / target, 0), 1) } ?? 0
         let remaining = s.dailyRemaining ?? profit.map { target - $0 }
-        return Card(title: "每日盈利 · 目标进度") {
+        return FoldCard(title: "每日盈利 · 目标进度", expanded: $foldDaily) {
             RowItem(label: "今日净盈利", value: fmtSignedMoney(profit) + " 美元",
                     color: pnlColor(profit), bold: true)
             RowItem(label: "每日目标", value: fmtMoney(target) + " 美元")
@@ -943,8 +968,11 @@ struct ContentView: View {
     private func quoteSection(_ s: TradeSnapshot) -> some View {
         _ = store.liveTick // 价格年龄每秒重算
         return Card(title: "现货行情（选源直拉）") {
-            Toggle("显示1分钟K小图", isOn: $showLiveChart)
-                .font(.caption)
+            DisclosureGroup("行情详情", isExpanded: $foldQuoteDetail) {
+                Toggle("显示1分钟K小图", isOn: $showLiveChart).font(.caption)
+                Text("选自动：金十主源 → 法布备用（K线有延迟）→ 东财备用（无买卖价），哪个出问题自动切下一个；手动选哪家只看哪家，断了标未连接/已过期不偷切；账户/持仓/日志走中转 trade.json。")
+                    .font(.caption2).foregroundColor(dimText)
+            }.font(.caption).foregroundColor(gold)
             ForEach(s.quotes) { q in
                 let live = store.liveQuotes[q.symbol]
                 let livePrice = (live?.price ?? 0) > 0 ? live?.price : nil
@@ -999,8 +1027,6 @@ struct ContentView: View {
                 }
                 if q.id != s.quotes.last?.id { Divider() }
             }
-            Text("选自动：金十主源 → 法布备用（K线有延迟）→ 东财备用（无买卖价），哪个出问题自动切下一个；手动选哪家只看哪家，断了标未连接/已过期不偷切；账户/持仓/日志走中转 trade.json。")
-                .font(.caption2).foregroundColor(dimText)
         }
     }
 
@@ -1056,7 +1082,7 @@ struct ContentView: View {
     }
 
     private func dailyRecordsSection(_ s: TradeSnapshot) -> some View {
-        Card(title: "每日盈利记录") {
+        FoldCard(title: "每日盈利记录", expanded: $foldRecords) {
             ForEach(s.dailyRecords) { d in
                 HStack {
                     Text(d.date).font(.subheadline)
@@ -1074,7 +1100,7 @@ struct ContentView: View {
     }
 
     private func logSection(_ s: TradeSnapshot) -> some View {
-        Card(title: "交易日志（\(s.logs.count) 条）") {
+        FoldCard(title: "交易日志（\(s.logs.count) 条）", expanded: $foldLogs) {
             if s.logs.isEmpty {
                 Text(store.hasRealData ? "暂无日志" : "正在拉取，日志暂未确认").font(.subheadline).foregroundColor(dimText)
             } else {
@@ -1109,7 +1135,7 @@ struct ContentView: View {
             }
             .font(.footnote)
             Text("模拟纸面交易，不接真实券商、不下真单；红涨绿跌。")
-            Text("行情三源：金十主/法布备/东财备 · 账户中转 trade.json · 包名 com.li.spottrading · 构建5")
+            Text("行情三源：金十主/法布备/东财备 · 账户中转 trade.json · 包名 com.li.spottrading · 版本 \(SpotTradeUpdateChecker.currentVersion) 构建\(SpotTradeUpdateChecker.currentBuild)")
         }
         .font(.caption2).foregroundColor(dimText)
         .frame(maxWidth: .infinity)
