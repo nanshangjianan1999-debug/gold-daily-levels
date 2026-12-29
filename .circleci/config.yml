@@ -1,4 +1,4 @@
-# 黄金每日点位1.5构建7 + 淑楠现货金银交易1.6构建6 iOS 未签名 IPA（CircleCI 免费额度，m4pro.medium）
+# 淑楠每日点位1.6构建8 + 淑楠现货金银交易1.6构建6 iOS 未签名 IPA（CircleCI 免费额度，m4pro.medium）
 # 两 job 各自硬校验手动选源四档、同时跑互不覆盖；spot 子目录构建。
 # 主源中转 > Pages 兜底 > raw 兜底；构建号硬校验，升构建号必须同步改 project.yml 与本文件。
 version: 2.1
@@ -13,19 +13,21 @@ jobs:
           name: Verify build number and levels sources
           command: |
             set -e
-            grep -q 'CURRENT_PROJECT_VERSION: "7"' project.yml
+            grep -q 'CURRENT_PROJECT_VERSION: "8"' project.yml
             grep -q 'enum SourceMode' Sources/AltSources.swift && grep -q 'setSourceMode' Sources/Jin10.swift && grep -q 'sourceModeBar' Sources/App.swift
             grep -q 'PRODUCT_BUNDLE_IDENTIFIER: com.li.goldlevels' project.yml
             grep -q 'let levelsURLString = "https://gold-levels.shunan.workers.dev/levels.json"' Sources/App.swift
             grep -q 'let levelsFallbackURLString = "https://nanshangjianan1999-debug.github.io/gold-daily-levels/levels.json"' Sources/App.swift
             grep -q 'let levelsRawFallbackURLString = "https://raw.githubusercontent.com/nanshangjianan1999-debug/gold-daily-levels/main/levels.json"' Sources/App.swift
             grep -q '\[levelsURLString, levelsFallbackURLString, levelsRawFallbackURLString\]' Sources/App.swift
-            grep -q 'MARKETING_VERSION: "1.5"' project.yml
+            grep -q 'MARKETING_VERSION: "1.6"' project.yml
             test -f Sources/Jin10.swift && test -f Sources/AltSources.swift && test -f Sources/AppUpdate.swift
             grep -q 'gold-levels-update.json' Sources/AppUpdate.swift
             grep -q '金十主源' Sources/App.swift
             grep -q 'checkBreakoutRecalc' Sources/App.swift
             grep -q '跌破支撑一' Sources/App.swift
+            grep -q '淑楠每日点位' Sources/App.swift && grep -q 'INFOPLIST_KEY_CFBundleDisplayName: "淑楠每日点位"' project.yml
+            grep -q '1.6构建8' Sources/App.swift
       - run:
           name: Install XcodeGen
           command: brew install xcodegen
@@ -33,7 +35,7 @@ jobs:
           name: Generate project
           command: xcodegen generate
       - run:
-          name: Archive unsigned IPA (build 7)
+          name: Archive unsigned IPA (build 8)
           command: |
             set -e
             xcodebuild archive \
@@ -50,7 +52,7 @@ jobs:
             cp -R build/GoldDailyLevels.xcarchive/Products/Applications/GoldDailyLevels.app Payload/
             test -f Payload/GoldDailyLevels.app/Info.plist
             /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' Payload/GoldDailyLevels.app/Info.plist | tee ipa-build-number.txt
-            grep -qx '7' ipa-build-number.txt
+            grep -qx '8' ipa-build-number.txt
             /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' Payload/GoldDailyLevels.app/Info.plist | tee ipa-bundle-id.txt
             grep -qx 'com.li.goldlevels' ipa-bundle-id.txt
             zip -qry GoldDailyLevels-unsigned.ipa Payload
@@ -77,7 +79,7 @@ jobs:
           command: |
             set -e
             cd spot-gold-silver-trade
-            grep -q 'CURRENT_PROJECT_VERSION: "6"' project.yml
+            grep -q 'CURRENT_PROJECT_VERSION: "7"' project.yml
             grep -q 'MARKETING_VERSION: "1.6"' project.yml
             grep -q 'PRODUCT_BUNDLE_IDENTIFIER: com.li.spottrading' project.yml
             grep -q 'INFOPLIST_KEY_CFBundleDisplayName: "淑楠现货金银交易"' project.yml

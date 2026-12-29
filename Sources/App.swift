@@ -2,7 +2,7 @@ import SwiftUI
 import Foundation
 import UIKit
 
-// 淑楠黄金每日点位：三源现货黄金K线（金十主/法布备/东财备自动切、
+// 淑楠每日点位：三源现货黄金K线（金十主/法布备/东财备自动切、
 // K线北京时间桶对齐缺根自动补）+ 每日点位画线，点「更新点位」联网拉最新点位。
 // 设置（周期/历史线/可见根数）存本地，覆盖装更新保留不重置。
 // 点位源顺序：中转主源 > GitHub Pages 兜底 > GitHub raw 兜底（无登录可拉，不含账号信息）。一天更新4次：08:10亚盘/14:30欧盘/20:00美盘/次日05:20复盘（北京时间）。
@@ -547,7 +547,7 @@ struct ContentView: View {
                 Text("手动选源四档记住选择：选自动才金十主、法布备（K线延迟约10-20分钟）、东财备（当日1分钟聚合、无买卖价）轮切；手动选哪家只看哪家，断了标未连接/已过期不偷切，选择与实际源在顶部标明。K线按北京时间周期桶对齐、缺根自动补齐，现价跌破支撑一或突破阻力一自动标过期并重算点位，现价实时买卖中间价每2-3秒刷新、最后一根K线实时续接。一天更新4次（北京时间）：08:10亚盘、14:30欧盘、20:00美盘、次日05:20复盘。周六周日为复盘报告+周一分析。打开App点「更新点位」即可，设置和历史点位覆盖装保留。")
                     .font(.footnote)
                     .foregroundColor(.gray)
-                Text("淑楠黄金 · 每日点位 v\(GoldLevelsUpdateChecker.currentVersion) 构建\(GoldLevelsUpdateChecker.currentBuild)")
+                Text("淑楠每日点位 v\(GoldLevelsUpdateChecker.currentVersion) 构建\(GoldLevelsUpdateChecker.currentBuild)")
                     .font(.caption2).foregroundColor(.gray)
                     .frame(maxWidth: .infinity, alignment: .center)
             }
@@ -563,7 +563,9 @@ struct ContentView: View {
             if show != showBackToTop7 { withAnimation(.easeInOut(duration: 0.2)) { showBackToTop7 = show } }
         }
         .overlay(alignment: .bottomTrailing) {
-            if showBackToTop7 {
+            // 1.6构建8：真机滚动偏移回调没触发导致滑到底也没按钮，
+            // 改常显悬浮，滑过一屏和底部都必可见，点一下回顶。
+            Group {
                 Button {
                     withAnimation(.easeInOut(duration: 0.45)) { proxy.scrollTo("goldLevelsTop7", anchor: .top) }
                 } label: {
@@ -572,7 +574,7 @@ struct ContentView: View {
                         Text("顶部").font(.caption2.bold())
                     }
                     .foregroundColor(.black)
-                    .frame(width: 52, height: 52)
+                    .frame(width: 56, height: 56)
                     .background(goldAccent)
                     .clipShape(Circle())
                     .shadow(color: .black.opacity(0.45), radius: 6, y: 3)
@@ -623,7 +625,7 @@ struct ContentView: View {
     var headerView: some View {
         HStack(alignment: .top, spacing: 8) {
             VStack(alignment: .leading, spacing: 5) {
-                Text("淑楠黄金每日点位")
+                Text("淑楠每日点位")
                     .font(.system(size: 25, weight: .bold, design: .serif))
                     .foregroundColor(Color(red: 0.98, green: 0.93, blue: 0.82))
                     .lineLimit(1).minimumScaleFactor(0.75)
@@ -765,24 +767,27 @@ struct ContentView: View {
     }
 
     func keyLevelRow(name: String, value: String, tag: String, color: Color, highlight: Bool) -> some View {
-        HStack(spacing: 10) {
+        // 1.6构建8：去掉不限宽迷你线（它把区间挤成省略号），
+        // 名称/区间/标签全部 fixedSize 不截断，区间完整显示。
+        HStack(spacing: 8) {
             Rectangle().fill(color).frame(width: 4, height: 34).cornerRadius(2)
             Text(name)
                 .font(.subheadline).bold().foregroundColor(color)
-                .frame(width: 62, alignment: .leading)
-                .lineLimit(1).minimumScaleFactor(0.8)
-            sparkline(color: color)
+                .frame(width: 60, alignment: .leading)
+                .lineLimit(1).fixedSize(horizontal: true, vertical: false)
+            Spacer(minLength: 4)
             Text(value)
-                .font(.system(size: highlight ? 19 : 16, weight: .bold))
+                .font(.system(size: highlight ? 20 : 17, weight: .bold))
                 .foregroundColor(highlight ? goldAccent : .white)
-                .lineLimit(1).minimumScaleFactor(0.75)
+                .lineLimit(1).fixedSize(horizontal: true, vertical: false)
+                .layoutPriority(1)
             Text(tag)
                 .font(.caption2).bold()
-                .padding(.horizontal, 7).padding(.vertical, 4)
+                .padding(.horizontal, 6).padding(.vertical, 4)
                 .background(color.opacity(0.20))
                 .foregroundColor(color)
                 .cornerRadius(6)
-                .lineLimit(1)
+                .lineLimit(1).fixedSize(horizontal: true, vertical: false)
         }
         .padding(.horizontal, 10).padding(.vertical, 7)
         .background(color.opacity(highlight ? 0.16 : 0.10))
@@ -836,12 +841,16 @@ struct ContentView: View {
     }
 
     var periodBar: some View {
-        HStack(spacing: 6) {
+        // 1.6构建8：周期一行等宽横排、根数/历史线/回到最新第二行，
+        // 不再一整行塞满把15分1时4时日线压成竖排。
+        VStack(spacing: 6) {
             HStack(spacing: 4) {
                 ForEach(chartPeriods) { p in
                     Button(p.name) { store.switchPeriod(p) }
                         .font(.footnote).bold()
-                        .padding(.horizontal, 13).padding(.vertical, 6)
+                        .lineLimit(1).fixedSize(horizontal: true, vertical: false)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 7)
                         .background(store.period == p ? goldAccent : Color.clear)
                         .foregroundColor(store.period == p ? Color.black : Color.white.opacity(0.8))
                         .cornerRadius(14)
@@ -850,21 +859,26 @@ struct ContentView: View {
             .padding(4)
             .background(Color.white.opacity(0.08))
             .cornerRadius(18)
-            Spacer()
-            Text("K线 \(store.candles.count)根 ●")
-                .font(.caption2).foregroundColor(goldAccent)
-                .padding(.horizontal, 8).padding(.vertical, 5)
-                .background(Color.white.opacity(0.08)).cornerRadius(12)
-            Button(store.showHistory ? "历史线开" : "历史线关") { store.toggleHistory() }
+            HStack(spacing: 6) {
+                Text("K线 \(store.candles.count)根 ●")
+                    .font(.caption2).foregroundColor(goldAccent)
+                    .lineLimit(1).fixedSize(horizontal: true, vertical: false)
+                    .padding(.horizontal, 8).padding(.vertical, 5)
+                    .background(Color.white.opacity(0.08)).cornerRadius(12)
+                Spacer(minLength: 4)
+                Button(store.showHistory ? "历史线开" : "历史线关") { store.toggleHistory() }
+                    .font(.caption2).foregroundColor(.white.opacity(0.85))
+                    .lineLimit(1).fixedSize(horizontal: true, vertical: false)
+                    .padding(.horizontal, 8).padding(.vertical, 5)
+                    .background(Color.white.opacity(0.08)).cornerRadius(12)
+                Button("回到最新") {
+                    visibleBars = 120; offsetBars = 0; yScale = 1; crosshair = nil
+                }
                 .font(.caption2).foregroundColor(.white.opacity(0.85))
+                .lineLimit(1).fixedSize(horizontal: true, vertical: false)
                 .padding(.horizontal, 8).padding(.vertical, 5)
                 .background(Color.white.opacity(0.08)).cornerRadius(12)
-            Button("回到最新") {
-                visibleBars = 120; offsetBars = 0; yScale = 1; crosshair = nil
             }
-            .font(.caption2).foregroundColor(.white.opacity(0.85))
-            .padding(.horizontal, 8).padding(.vertical, 5)
-            .background(Color.white.opacity(0.08)).cornerRadius(12)
         }
     }
 
