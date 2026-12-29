@@ -495,6 +495,11 @@ func isWeekendDate(_ text: String) -> Bool {
     return wd == 1 || wd == 7
 }
 
+struct GoldLevelsScrollOffsetKey7: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
+}
+
 struct ContentView: View {
     @StateObject var store = LevelsStore()
     @AppStorage("goldLevelsVisibleBarsV1") var visibleBars: Double = 120
@@ -512,11 +517,13 @@ struct ContentView: View {
     @State var showUpdateAlert: Bool = false
     @State var updateMessage: String = ""
     @State var showUpdateMessage: Bool = false
+    @State var showBackToTop7: Bool = false
 
     var body: some View {
+        ScrollViewReader { proxy in
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                headerView
+                headerView.id("goldLevelsTop7")
                 directionCard
                 keyLevelsView
                 VStack(spacing: 8) {
@@ -546,6 +553,35 @@ struct ContentView: View {
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
+            .background(GeometryReader { geo in
+                Color.clear.preference(key: GoldLevelsScrollOffsetKey7.self, value: geo.frame(in: .named("goldLevelsScroll7")).minY)
+            })
+        }
+        .coordinateSpace(name: "goldLevelsScroll7")
+        .onPreferenceChange(GoldLevelsScrollOffsetKey7.self) { minY in
+            let show = minY < -600
+            if show != showBackToTop7 { withAnimation(.easeInOut(duration: 0.2)) { showBackToTop7 = show } }
+        }
+        .overlay(alignment: .bottomTrailing) {
+            if showBackToTop7 {
+                Button {
+                    withAnimation(.easeInOut(duration: 0.45)) { proxy.scrollTo("goldLevelsTop7", anchor: .top) }
+                } label: {
+                    VStack(spacing: 1) {
+                        Image(systemName: "chevron.up")
+                        Text("顶部").font(.caption2.bold())
+                    }
+                    .foregroundColor(.black)
+                    .frame(width: 52, height: 52)
+                    .background(goldAccent)
+                    .clipShape(Circle())
+                    .shadow(color: .black.opacity(0.45), radius: 6, y: 3)
+                }
+                .padding(.trailing, 16)
+                .padding(.bottom, 22)
+                .transition(.opacity)
+            }
+        }
         }
         .background(Color.black)
         .foregroundColor(.white)
