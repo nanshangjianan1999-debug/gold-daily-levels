@@ -420,12 +420,31 @@ final class LevelsStore: ObservableObject {
     }
 }
 
+let goldAccent = Color(red: 0.96, green: 0.80, blue: 0.42)
+let goldDeep = Color(red: 0.85, green: 0.62, blue: 0.20)
+let cardBg = Color(red: 0.09, green: 0.08, blue: 0.07)
+
 func levelColor(_ kind: String) -> Color {
     switch kind {
-    case "resistance": return Color.green
-    case "support": return Color.red
-    default: return Color.yellow
+    case "resistance": return Color(red: 0.95, green: 0.32, blue: 0.30)
+    case "support": return Color(red: 0.20, green: 0.85, blue: 0.55)
+    default: return goldAccent
     }
+}
+
+func chineseTimeText(_ iso: String) -> String {
+    let f = ISO8601DateFormatter()
+    f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+    var d = f.date(from: iso)
+    if d == nil {
+        f.formatOptions = [.withInternetDateTime]
+        d = f.date(from: iso)
+    }
+    guard let date = d else { return iso }
+    let out = DateFormatter()
+    out.dateFormat = "yyyy年M月d日 HH:mm"
+    out.timeZone = TimeZone(identifier: "Asia/Shanghai")
+    return out.string(from: date)
 }
 
 func fmtPrice(_ v: Double) -> String {
@@ -496,25 +515,37 @@ struct ContentView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 14) {
                 headerView
+                directionCard
+                keyLevelsView
+                VStack(spacing: 8) {
+                    periodBar
+                    chartView
+                }
+                .padding(10)
+                .background(Color(red: 0.05, green: 0.07, blue: 0.12))
+                .cornerRadius(16)
+                .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.white.opacity(0.10), lineWidth: 1))
+                sourceModeBar
                 updateButton
+                sessionSection
+                calendarSection
+                issueList
                 Button(updateChecking ? "检查更新中…" : "检查更新（当前版本 \(GoldLevelsUpdateChecker.currentVersion) 构建\(GoldLevelsUpdateChecker.currentBuild)）") {
                     checkForAppUpdate(manual: true)
                 }
                 .font(.footnote)
-                .foregroundColor(.yellow)
-                periodBar
-                sourceModeBar
-                chartView
-                sessionSection
-                calendarSection
-                issueList
+                .foregroundColor(goldAccent)
                 Text("手动选源四档记住选择：选自动才金十主、法布备（K线延迟约10-20分钟）、东财备（当日1分钟聚合、无买卖价）轮切；手动选哪家只看哪家，断了标未连接/已过期不偷切，选择与实际源在顶部标明。K线按北京时间周期桶对齐、缺根自动补齐，现价跌破支撑一或突破阻力一自动标过期并重算点位，现价实时买卖中间价每2-3秒刷新、最后一根K线实时续接。一天更新4次（北京时间）：08:10亚盘、14:30欧盘、20:00美盘、次日05:20复盘。周六周日为复盘报告+周一分析。打开App点「更新点位」即可，设置和历史点位覆盖装保留。")
                     .font(.footnote)
                     .foregroundColor(.gray)
+                Text("淑楠黄金 · 每日点位 v\(GoldLevelsUpdateChecker.currentVersion) 构建\(GoldLevelsUpdateChecker.currentBuild)")
+                    .font(.caption2).foregroundColor(.gray)
+                    .frame(maxWidth: .infinity, alignment: .center)
             }
-            .padding(12)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
         }
         .background(Color.black)
         .foregroundColor(.white)
@@ -539,54 +570,210 @@ struct ContentView: View {
         }
     }
 
+    var dayChange: (diff: Double, pct: Double)? {
+        let mid = store.midPrice
+        guard mid > 0, !store.candles.isEmpty else { return nil }
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: "Asia/Shanghai") ?? TimeZone.current
+        let startOfDay = cal.startOfDay(for: Date())
+        let openTime = cal.date(byAdding: .hour, value: 7, to: startOfDay) ?? startOfDay
+        let target = Int64(openTime.timeIntervalSince1970)
+        let base = store.candles.last(where: { $0.t <= target })?.c ?? store.candles.first?.o ?? 0
+        guard base > 0 else { return nil }
+        let diff = mid - base
+        return (diff, diff / base * 100)
+    }
+
     var headerView: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                Text("淑楠黄金每日点位").font(.title2).bold()
-                Spacer()
-                VStack(alignment: .trailing, spacing: 1) {
-                    Text(store.midPrice > 0 ? fmtPrice(store.midPrice) : "--")
-                        .font(.system(size: 30, weight: .bold))
-                        .foregroundColor(.yellow)
-                    Text(store.bid > 0 && store.ask > 0 ? "\(store.sourceLabel) 买\(fmtPrice(store.bid)) 卖\(fmtPrice(store.ask))" : "现货实时价加载中")
-                        .font(.caption2).foregroundColor(.gray)
+        HStack(alignment: .top, spacing: 8) {
+            VStack(alignment: .leading, spacing: 5) {
+                Text("淑楠黄金每日点位")
+                    .font(.system(size: 25, weight: .bold, design: .serif))
+                    .foregroundColor(Color(red: 0.98, green: 0.93, blue: 0.82))
+                    .lineLimit(1).minimumScaleFactor(0.75)
+                Rectangle().fill(goldAccent).frame(width: 44, height: 2)
+                Text("◆ XAUUSD · 每日交易计划")
+                    .font(.caption).foregroundColor(Color.gray)
+                Text("更新：08:10亚盘 · 14:30欧盘 · 20:00美盘 · 次日05:20复盘")
+                    .font(.caption2).foregroundColor(goldAccent.opacity(0.85))
+                    .lineLimit(1).minimumScaleFactor(0.7)
+            }
+            Spacer(minLength: 4)
+            VStack(alignment: .trailing, spacing: 3) {
+                Text(store.midPrice > 0 ? fmtPrice(store.midPrice) : "--.--")
+                    .font(.system(size: 34, weight: .heavy))
+                    .foregroundColor(goldAccent)
+                    .lineLimit(1).minimumScaleFactor(0.7)
+                if let ch = dayChange {
+                    Text("\(ch.diff >= 0 ? "▲" : "▼") \(String(format: "%+.2f", ch.diff))  \(String(format: "%+.2f%%", ch.pct))")
+                        .font(.caption).bold()
+                        .padding(.horizontal, 8).padding(.vertical, 3)
+                        .background((ch.diff >= 0 ? Color.red : Color.green).opacity(0.22))
+                        .foregroundColor(ch.diff >= 0 ? Color.red : Color(red: 0.35, green: 0.95, blue: 0.55))
+                        .cornerRadius(6)
+                }
+                Text(store.bid > 0 && store.ask > 0 ? "买 \(fmtPrice(store.bid))  卖 \(fmtPrice(store.ask))" : "现货实时价加载中")
+                    .font(.caption2).foregroundColor(.gray)
+                HStack(spacing: 4) {
+                    Circle().fill(store.quoteUpdatedAt == nil ? Color.orange : Color.green).frame(width: 6, height: 6)
                     Text(store.quoteUpdatedAt.map { "更新 \(quoteTimeText($0)) · 每2-3秒" } ?? "等待实时价")
                         .font(.caption2).foregroundColor(.gray)
                 }
-            }
-            Text("更新：08:10亚盘 · 14:30欧盘 · 20:00美盘 · 次日05:20复盘")
-                .font(.caption).foregroundColor(.yellow)
-            if let issue = store.selectedIssue {
-                if isWeekendDate(issue.date) || issue.reportType == "weekend" {
-                    Text("复盘报告").font(.headline).foregroundColor(.yellow)
-                }
-                Text("\(issue.date) · \(issue.title ?? issue.direction)")
-                    .font(.subheadline).bold()
-                Text(issue.scenario).font(.footnote)
-                Text(issue.event).font(.footnote).foregroundColor(.orange)
-                Text("点位更新于 \(issue.updatedAt) · \(store.levelsStatus)")
-                    .font(.caption).foregroundColor(.gray)
-            }
-            Text(store.status).font(.caption).foregroundColor(.gray)
-            if !store.breakoutText.isEmpty {
-                Text(store.breakoutText).font(.caption).bold().foregroundColor(.orange)
+                Text(store.sourceLabel)
+                    .font(.caption2).foregroundColor(goldAccent.opacity(0.9))
+                    .lineLimit(1).minimumScaleFactor(0.7)
             }
         }
     }
 
+    var directionCard: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if let issue = store.selectedIssue {
+                let parts = issue.direction.split(separator: "，", maxSplits: 1).map(String.init)
+                let head = parts.first ?? issue.direction
+                let tail = parts.count > 1 ? parts[1] : (issue.title ?? "")
+                let bearish = head.contains("空") || head.contains("跌")
+                let dirColor = bearish ? Color(red: 1.0, green: 0.38, blue: 0.38) : Color(red: 0.35, green: 0.95, blue: 0.55)
+                Text("\(issue.date) · 今日方向\(isWeekendDate(issue.date) || issue.reportType == "weekend" ? " · 复盘报告" : "")")
+                    .font(.caption).foregroundColor(goldAccent.opacity(0.85))
+                HStack(alignment: .center, spacing: 10) {
+                    Text(head)
+                        .font(.system(size: 34, weight: .heavy))
+                        .foregroundColor(dirColor)
+                    Image(systemName: bearish ? "arrow.down.circle.fill" : "arrow.up.circle.fill")
+                        .font(.system(size: 26)).foregroundColor(dirColor)
+                    Spacer()
+                    Image(systemName: "chart.bar.fill")
+                        .font(.system(size: 30)).foregroundColor(goldAccent.opacity(0.75))
+                }
+                if !tail.isEmpty {
+                    Text(tail)
+                        .font(.system(size: 27, weight: .heavy))
+                        .foregroundColor(.white)
+                    Rectangle().fill(goldAccent).frame(width: 52, height: 2)
+                }
+                Text(issue.scenario)
+                    .font(.footnote).lineSpacing(4)
+                    .foregroundColor(Color.white.opacity(0.92))
+                if !issue.event.isEmpty {
+                    HStack(alignment: .top, spacing: 6) {
+                        Image(systemName: "clock.fill").foregroundColor(goldAccent)
+                        Text(issue.event).font(.caption).foregroundColor(goldAccent.opacity(0.95)).lineSpacing(3)
+                    }
+                }
+                Divider().background(Color.white.opacity(0.15))
+                Text("点位更新于 \(chineseTimeText(issue.updatedAt)) · \(store.levelsStatus)")
+                    .font(.caption2).foregroundColor(.gray)
+            } else {
+                Text("点位加载中…").font(.headline).foregroundColor(goldAccent)
+            }
+            Text(store.status).font(.caption2).foregroundColor(.gray)
+            if !store.breakoutText.isEmpty {
+                Text(store.breakoutText).font(.caption).bold().foregroundColor(.orange)
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(LinearGradient(colors: [Color(red: 0.16, green: 0.09, blue: 0.06), Color(red: 0.07, green: 0.06, blue: 0.05)],
+                                   startPoint: .topLeading, endPoint: .bottomTrailing))
+        .cornerRadius(18)
+        .overlay(RoundedRectangle(cornerRadius: 18).stroke(goldAccent.opacity(0.45), lineWidth: 1))
+    }
+
+    func sparkline(color: Color) -> some View {
+        Canvas { ctx, size in
+            let closes = store.candles.suffix(80).map { $0.c }
+            guard closes.count > 1, let lo = closes.min(), let hi = closes.max(), hi > lo else { return }
+            var path = Path()
+            for (i, v) in closes.enumerated() {
+                let x = size.width * CGFloat(i) / CGFloat(closes.count - 1)
+                let y = size.height - CGFloat((v - lo) / (hi - lo)) * (size.height - 4) - 2
+                if i == 0 { path.move(to: CGPoint(x: x, y: y)) } else { path.addLine(to: CGPoint(x: x, y: y)) }
+            }
+            ctx.stroke(path, with: .color(color.opacity(0.75)), lineWidth: 1.2)
+        }
+        .frame(height: 22)
+    }
+
+    var keyLevelsView: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            HStack {
+                Rectangle().fill(goldAccent).frame(width: 4, height: 18)
+                Text("关键点位").font(.title3).bold()
+                Spacer()
+                Text("现价 \(store.midPrice > 0 ? fmtPrice(store.midPrice) : "--.--")")
+                    .font(.subheadline).bold().foregroundColor(goldAccent)
+            }
+            if let issue = store.selectedIssue {
+                let order = ["阻力二", "阻力一", "多空分界", "支撑一", "支撑二"]
+                let sorted = issue.levels.sorted {
+                    (order.firstIndex(of: $0.name) ?? 99) < (order.firstIndex(of: $1.name) ?? 99)
+                }
+                ForEach(sorted) { lv in
+                    if lv.name == "支撑一" {
+                        keyLevelRow(name: "现价", value: store.midPrice > 0 ? fmtPrice(store.midPrice) : "--.--",
+                                    tag: "● 当前", color: goldAccent, highlight: true)
+                    }
+                    keyLevelRow(name: lv.name,
+                                value: lv.high != lv.low ? "\(fmtPrice(lv.low)) - \(fmtPrice(lv.high))" : fmtPrice(lv.low),
+                                tag: lv.name == "阻力二" ? "压力区" : lv.name == "阻力一" ? "反抽承压" :
+                                     lv.name == "多空分界" ? "分水岭" : lv.name == "支撑一" ? "首要支撑" : "强支撑",
+                                color: levelColor(lv.kind), highlight: false)
+                }
+                if !sorted.contains(where: { $0.name == "支撑一" }) {
+                    keyLevelRow(name: "现价", value: store.midPrice > 0 ? fmtPrice(store.midPrice) : "--.--",
+                                tag: "● 当前", color: goldAccent, highlight: true)
+                }
+            }
+        }
+    }
+
+    func keyLevelRow(name: String, value: String, tag: String, color: Color, highlight: Bool) -> some View {
+        HStack(spacing: 10) {
+            Rectangle().fill(color).frame(width: 4, height: 34).cornerRadius(2)
+            Text(name)
+                .font(.subheadline).bold().foregroundColor(color)
+                .frame(width: 62, alignment: .leading)
+                .lineLimit(1).minimumScaleFactor(0.8)
+            sparkline(color: color)
+            Text(value)
+                .font(.system(size: highlight ? 19 : 16, weight: .bold))
+                .foregroundColor(highlight ? goldAccent : .white)
+                .lineLimit(1).minimumScaleFactor(0.75)
+            Text(tag)
+                .font(.caption2).bold()
+                .padding(.horizontal, 7).padding(.vertical, 4)
+                .background(color.opacity(0.20))
+                .foregroundColor(color)
+                .cornerRadius(6)
+                .lineLimit(1)
+        }
+        .padding(.horizontal, 10).padding(.vertical, 7)
+        .background(color.opacity(highlight ? 0.16 : 0.10))
+        .cornerRadius(10)
+        .overlay(RoundedRectangle(cornerRadius: 10).stroke(color.opacity(highlight ? 0.85 : 0.35), lineWidth: highlight ? 1.4 : 1))
+    }
+
     var sourceModeBar: some View {
         HStack(spacing: 8) {
-            Text("选源").font(.footnote).bold()
-            ForEach(SourceMode.allCases, id: \.rawValue) { m in
-                Button(m.label) { store.setSourceMode(m) }
-                    .padding(.horizontal, 12).padding(.vertical, 6)
-                    .background(store.sourceMode == m ? Color.yellow : Color.gray.opacity(0.3))
-                    .foregroundColor(store.sourceMode == m ? Color.black : Color.white)
-                    .cornerRadius(8)
+            Text("数据源").font(.footnote).foregroundColor(.gray)
+            HStack(spacing: 4) {
+                ForEach(SourceMode.allCases, id: \.rawValue) { m in
+                    Button(m.label) { store.setSourceMode(m) }
+                        .font(.footnote).bold()
+                        .padding(.horizontal, 14).padding(.vertical, 7)
+                        .background(store.sourceMode == m ? goldAccent : Color.clear)
+                        .foregroundColor(store.sourceMode == m ? Color.black : Color.white.opacity(0.85))
+                        .cornerRadius(16)
+                }
             }
+            .padding(4)
+            .background(Color.white.opacity(0.08))
+            .cornerRadius(20)
             Spacer()
+            Text(store.updating ? "更新中…" : "已更新")
+                .font(.caption).foregroundColor(.gray)
         }
-        .font(.footnote)
     }
 
     var updateButton: some View {
@@ -596,47 +783,53 @@ struct ContentView: View {
                 await store.loadCandles()
             }
         }) {
-            Text(store.updating ? "更新中…" : "更新点位")
-                .font(.headline)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 12)
-                .background(Color.yellow)
-                .foregroundColor(.black)
-                .cornerRadius(10)
+            HStack(spacing: 8) {
+                Image(systemName: "arrow.clockwise")
+                Text(store.updating ? "更新中…" : "更新点位")
+            }
+            .font(.headline).bold()
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 15)
+            .background(LinearGradient(colors: [Color(red: 1.0, green: 0.88, blue: 0.55), goldDeep],
+                                       startPoint: .leading, endPoint: .trailing))
+            .foregroundColor(.black)
+            .cornerRadius(14)
+            .shadow(color: goldAccent.opacity(0.35), radius: 10, y: 4)
         }
         .disabled(store.updating)
     }
 
     var periodBar: some View {
-        HStack(spacing: 8) {
-            ForEach(chartPeriods) { p in
-                Button(p.name) { store.switchPeriod(p) }
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 6)
-                    .background(store.period == p ? Color.yellow : Color.gray.opacity(0.3))
-                    .foregroundColor(store.period == p ? Color.black : Color.white)
-                    .cornerRadius(8)
+        HStack(spacing: 6) {
+            HStack(spacing: 4) {
+                ForEach(chartPeriods) { p in
+                    Button(p.name) { store.switchPeriod(p) }
+                        .font(.footnote).bold()
+                        .padding(.horizontal, 13).padding(.vertical, 6)
+                        .background(store.period == p ? goldAccent : Color.clear)
+                        .foregroundColor(store.period == p ? Color.black : Color.white.opacity(0.8))
+                        .cornerRadius(14)
+                }
             }
+            .padding(4)
+            .background(Color.white.opacity(0.08))
+            .cornerRadius(18)
             Spacer()
-            Button(store.showHistory ? "历史线开" : "历史线关") {
-                store.toggleHistory()
-            }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 6)
-            .background(Color.gray.opacity(0.3))
-            .cornerRadius(8)
+            Text("K线 \(store.candles.count)根 ●")
+                .font(.caption2).foregroundColor(goldAccent)
+                .padding(.horizontal, 8).padding(.vertical, 5)
+                .background(Color.white.opacity(0.08)).cornerRadius(12)
+            Button(store.showHistory ? "历史线开" : "历史线关") { store.toggleHistory() }
+                .font(.caption2).foregroundColor(.white.opacity(0.85))
+                .padding(.horizontal, 8).padding(.vertical, 5)
+                .background(Color.white.opacity(0.08)).cornerRadius(12)
             Button("回到最新") {
-                visibleBars = 120
-                offsetBars = 0
-                yScale = 1
-                crosshair = nil
+                visibleBars = 120; offsetBars = 0; yScale = 1; crosshair = nil
             }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 6)
-            .background(Color.gray.opacity(0.3))
-            .cornerRadius(8)
+            .font(.caption2).foregroundColor(.white.opacity(0.85))
+            .padding(.horizontal, 8).padding(.vertical, 5)
+            .background(Color.white.opacity(0.08)).cornerRadius(12)
         }
-        .font(.footnote)
     }
 
     // 可见K线窗口：offsetBars>0 看历史，<0 右边空白
@@ -670,11 +863,42 @@ struct ContentView: View {
         return (lo: lo, hi: hi)
     }
 
+
+    struct ChartLabel: Identifiable {
+        var id: String { text }
+        let text: String
+        let kind: String
+        let y: CGFloat
+    }
+
+    func makeChartLabels(issue: LevelIssue, height: CGFloat, yFor: (Double) -> CGFloat) -> [ChartLabel] {
+        var items: [ChartLabel] = issue.levels.map { lv in
+            ChartLabel(text: "\(lv.name)  \(fmtPrice(lv.low))\(lv.high != lv.low ? "-\(fmtPrice(lv.high))" : "")",
+                       kind: lv.kind,
+                       y: max(12, min(height - 40, yFor((lv.low + lv.high) / 2))))
+        }
+        if store.midPrice > 0 {
+            items.append(ChartLabel(text: "现价  \(fmtPrice(store.midPrice))", kind: "pivot",
+                                    y: max(12, min(height - 40, yFor(store.midPrice)))))
+        }
+        items.sort { $0.y < $1.y }
+        var placed: [CGFloat] = []
+        var out: [ChartLabel] = []
+        for item in items {
+            var y = item.y
+            for py in placed where abs(y - py) < 24 { y = py + 24 }
+            y = min(y, height - 40)
+            placed.append(y)
+            out.append(ChartLabel(text: item.text, kind: item.kind, y: y))
+        }
+        return out
+    }
+
     var chartView: some View {
         GeometryReader { geo in
             let width = geo.size.width
-            let height: CGFloat = 420
-            let axisW: CGFloat = 64
+            let height: CGFloat = 360
+            let axisW: CGFloat = 46
             let plotW = max(50, width - axisW)
             let bars = windowCandles()
             let count = max(15, min(800, Int(visibleBars)))
@@ -699,7 +923,7 @@ struct ContentView: View {
                                 let y1 = yFor(lv.high)
                                 let y2 = yFor(lv.low)
                                 let rect = CGRect(x: 0, y: min(y1, y2), width: plotW, height: max(1, abs(y2 - y1)))
-                                ctx.fill(Path(rect), with: .color(levelColor(lv.kind).opacity(0.08)))
+                                ctx.fill(Path(rect), with: .color(levelColor(lv.kind).opacity(0.05)))
                             }
                         }
                     }
@@ -709,7 +933,7 @@ struct ContentView: View {
                             let y1 = yFor(lv.high)
                             let y2 = yFor(lv.low)
                             let rect = CGRect(x: 0, y: min(y1, y2), width: plotW, height: max(1.5, abs(y2 - y1)))
-                            ctx.fill(Path(rect), with: .color(levelColor(lv.kind).opacity(0.22)))
+                            ctx.fill(Path(rect), with: .color(levelColor(lv.kind).opacity(0.13)))
                             var line = Path()
                             line.move(to: CGPoint(x: 0, y: y1))
                             line.addLine(to: CGPoint(x: plotW, y: y1))
@@ -755,28 +979,26 @@ struct ContentView: View {
                     _ = size
                 }
                 .frame(width: width, height: height)
-                // 右侧点位标签
+                // 点位标签在图内右侧完整显示，纵向避让不重叠不裁切
                 if let issue = store.selectedIssue {
-                    ForEach(issue.levels) { lv in
-                        Text("\(lv.name) \(fmtPrice(lv.low))\(lv.high != lv.low ? "-\(fmtPrice(lv.high))" : "")")
-                            .font(.system(size: 10, weight: .bold))
-                            .padding(.horizontal, 4)
-                            .padding(.vertical, 2)
-                            .background(levelColor(lv.kind))
-                            .foregroundColor(.black)
-                            .cornerRadius(4)
-                            .position(x: plotW + axisW / 2, y: max(10, min(height - 10, yFor((lv.low + lv.high) / 2))))
+                    ForEach(makeChartLabels(issue: issue, height: height, yFor: yFor)) { item in
+                        Text(item.text)
+                            .font(.system(size: 11, weight: .bold))
+                            .lineLimit(1)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(levelColor(item.kind).opacity(0.88))
+                            .foregroundColor(.white)
+                            .cornerRadius(7)
+                            .frame(width: 172, alignment: .trailing)
+                            .position(x: plotW - 90, y: item.y)
                     }
-                }
-                if store.midPrice > 0 {
-                    Text(fmtPrice(store.midPrice))
-                        .font(.system(size: 10, weight: .bold))
-                        .padding(.horizontal, 4)
-                        .padding(.vertical, 2)
-                        .background(Color.yellow)
-                        .foregroundColor(.black)
-                        .cornerRadius(4)
-                        .position(x: plotW + axisW / 2, y: max(10, min(height - 10, yFor(store.midPrice))))
+                    ForEach(0..<5, id: \.self) { i in
+                        let price = pHi - (pHi - pLo) * Double(i) / 4
+                        Text(fmtPrice(price))
+                            .font(.system(size: 9)).foregroundColor(.gray)
+                            .position(x: plotW + axisW / 2, y: 12 + (height - 52) * CGFloat(i) / 4)
+                    }
                 }
                 if let cp = crosshair {
                     let price = pHi - Double(cp.y / height) * (pHi - pLo)
@@ -868,12 +1090,17 @@ struct ContentView: View {
             .cornerRadius(10)
             .clipped()
         }
-        .frame(height: 420)
+        .frame(height: 360)
     }
 
     var sessionSection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(isWeekendDate(store.selectedDate) ? "复盘报告 · 周一分析" : "亚盘 / 欧盘 / 美盘分别分析").font(.headline)
+            HStack {
+                Rectangle().fill(goldAccent).frame(width: 4, height: 20)
+                Text(isWeekendDate(store.selectedDate) ? "复盘报告 · 周一分析" : "亚盘 / 欧盘 / 美盘分析").font(.title3).bold()
+                Spacer()
+                Text("查看复盘 >").font(.caption).foregroundColor(goldAccent)
+            }
             if let issue = store.selectedIssue {
                 if isWeekendDate(issue.date) || issue.reportType == "weekend" {
                     Text(issue.reviewText ?? issue.scenario).font(.footnote)
@@ -884,11 +1111,14 @@ struct ContentView: View {
                 ForEach(defaults, id: \.0) { pair in
                     let found = issue.sessions?.first(where: { $0.name.contains(pair.0) })
                     VStack(alignment: .leading, spacing: 3) {
-                        HStack {
-                            Text(pair.0).bold().foregroundColor(.yellow)
+                        HStack(spacing: 8) {
+                            Image(systemName: pair.0 == "亚盘" ? "sun.max.fill" : pair.0 == "欧盘" ? "globe" : pair.0 == "美盘" ? "moon.fill" : "doc.text.fill")
+                                .foregroundColor(pair.0 == "亚盘" ? goldAccent : pair.0 == "欧盘" ? Color.cyan : Color.purple)
+                            Text(pair.0).bold().foregroundColor(goldAccent)
                             Text(found?.time ?? pair.1).font(.caption).foregroundColor(.gray)
                             Spacer()
                             Text(found?.direction ?? "待更新").font(.footnote).bold()
+                                .multilineTextAlignment(.trailing)
                         }
                         if let kl = found?.keyLevel, !kl.isEmpty {
                             Text(kl).font(.caption).foregroundColor(.yellow)
@@ -900,8 +1130,9 @@ struct ContentView: View {
                     }
                     .padding(10)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Color.gray.opacity(0.15))
-                    .cornerRadius(10)
+                    .background(cardBg)
+                    .cornerRadius(12)
+                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.white.opacity(0.10), lineWidth: 1))
                 }
                 if let review = issue.reviewText, !isWeekendDate(issue.date) {
                     VStack(alignment: .leading, spacing: 3) {
@@ -1018,7 +1249,7 @@ struct ContentView: View {
                             }
                         }
                     }
-                    Text("更新于 \(issue.updatedAt)").font(.caption2).foregroundColor(.gray)
+                    Text("更新于 \(chineseTimeText(issue.updatedAt))").font(.caption2).foregroundColor(.gray)
                 }
                 .padding(10)
                 .frame(maxWidth: .infinity, alignment: .leading)
