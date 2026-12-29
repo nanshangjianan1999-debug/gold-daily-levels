@@ -130,6 +130,9 @@ struct PositionInfo: Identifiable {
     let lots: Double?
     let entry: Double?
     let stopLoss: Double?
+    let initialStopLoss: Double?
+    let breakeven: Bool?
+    let trailingStop: Double?
     let takeProfit1: Double?
     let takeProfit2: Double?
     let takeProfit3: Double?
@@ -306,7 +309,12 @@ func parseSnapshot(_ root: [String: Any]) -> TradeSnapshot {
             direction: dir,
             lots: num(p, ["lots", "lot", "volume", "size", "quantity", "手数"]),
             entry: entry,
-            stopLoss: num(p, ["stopLoss", "stopLossPrice", "sl", "stop", "止损"]),
+            // 中转字段是 stopPrice（当前止损，保本/移动后更新）+ initialStop（原止损）；
+            // 旧版只认 stopLoss 导致止损行恒为 --，此处全部别名对齐。
+            stopLoss: num(p, ["stopPrice", "currentStop", "currentStopLoss", "stopLoss", "stopLossPrice", "sl", "stop", "止损", "当前止损"]),
+            initialStopLoss: num(p, ["initialStop", "initialStopLoss", "originalStop", "originalStopLoss", "原止损"]),
+            breakeven: boolVal(p, ["breakeven", "isBreakeven", "保本"]),
+            trailingStop: num(p, ["trailingStop", "trailingStopPrice", "移动止损"]),
             takeProfit1: num(p, ["takeProfit1", "tp1", "takeProfit", "tp", "止盈一", "止盈1"]) ?? (tpArray.count > 0 ? tpArray[0] : nil),
             takeProfit2: num(p, ["takeProfit2", "tp2", "止盈二", "止盈2"]) ?? (tpArray.count > 1 ? tpArray[1] : nil),
             takeProfit3: num(p, ["takeProfit3", "tp3", "止盈三", "止盈3"]) ?? (tpArray.count > 2 ? tpArray[2] : nil),
@@ -656,31 +664,38 @@ final class TradeStore: ObservableObject {
     }
 }
 
-// MARK: - 界面
+// MARK: - 界面（蓝色模板：深蓝顶栏白卡分区，li批准效果图）
+let bgBlack = Color(red: 0.93, green: 0.96, blue: 1.0)
+let cardBlack = Color.white
+let gold = Color(red: 0.05, green: 0.35, blue: 0.85)
+let goldLight = Color(red: 0.02, green: 0.25, blue: 0.65)
+let dimText = Color(red: 0.42, green: 0.48, blue: 0.58)
 
 struct Card<Content: View>: View {
     let title: String
     @ViewBuilder let content: Content
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(title).font(.headline)
+            Text(title).font(.headline).foregroundColor(goldLight)
             content
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(14)
-        .background(Color(.secondarySystemBackground))
-        .clipShape(RoundedRectangle(cornerRadius: 14))
+        .background(cardBlack)
+        .clipShape(RoundedRectangle(cornerRadius: 16))
+        .overlay(RoundedRectangle(cornerRadius: 16).stroke(gold.opacity(0.18), lineWidth: 1))
+        .shadow(color: gold.opacity(0.10), radius: 8, x: 0, y: 3)
     }
 }
 
 struct RowItem: View {
     let label: String
     let value: String
-    var color: Color = .primary
+    var color: Color = Color(red: 0.08, green: 0.12, blue: 0.22)
     var bold: Bool = false
     var body: some View {
         HStack {
-            Text(label).foregroundColor(.secondary)
+            Text(label).foregroundColor(dimText)
             Spacer()
             Text(value)
                 .foregroundColor(color)
@@ -722,7 +737,7 @@ struct ContentView: View {
                     } else if !store.isLoading {
                         Card(title: "暂无数据") {
                             Text("还没有拉到中转数据，也没有本地缓存。联网后会自动重试，也可以下拉刷新。")
-                                .font(.subheadline).foregroundColor(.secondary)
+                                .font(.subheadline).foregroundColor(dimText)
                         }
                     } else {
                         Card(title: "加载中") {
@@ -733,6 +748,8 @@ struct ContentView: View {
                 }
                 .padding(16)
             }
+            .background(bgBlack.ignoresSafeArea())
+            .preferredColorScheme(.light)
             .navigationTitle("淑楠现货金银交易")
             .refreshable { _ = await store.refresh(); await store.refreshLiveQuotes() }
             .task { await store.autoRefreshLoop() }
@@ -756,14 +773,29 @@ struct ContentView: View {
 
 
     private var brandHeader: some View {
-        HStack(alignment: .center, spacing: 10) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("淑楠现货金银交易").font(.title2).fontWeight(.bold)
-                Text("发财金币 · 手动选源四档 · 自动实时更新").font(.caption).foregroundColor(.secondary)
+        VStack(alignment: .leading, spacing: 6) {
+            Text("淑楠现货金银交易").font(.title).fontWeight(.bold).foregroundColor(.white)
+            Text("SHUNAN SPOT GOLD & SILVER").font(.caption2).foregroundColor(.white.opacity(0.75))
+            Text("账户持仓日志一目了然 · 模拟纸面交易").font(.caption).foregroundColor(.white.opacity(0.9))
+            if let s = store.snapshot {
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("账户余额（美元）").font(.caption).foregroundColor(.white.opacity(0.8))
+                        Text(fmtMoney(s.balance)).font(.title2).fontWeight(.bold).foregroundColor(.white)
+                    }
+                    Spacer()
+                    VStack(alignment: .trailing, spacing: 2) {
+                        Text("今日盈利").font(.caption).foregroundColor(.white.opacity(0.8))
+                        Text(fmtSignedMoney(s.dailyProfit)).font(.title3).fontWeight(.bold)
+                            .foregroundColor((s.dailyProfit ?? 0) >= 0 ? Color(red: 0.45, green: 1, blue: 0.65) : Color(red: 1, green: 0.55, blue: 0.55))
+                    }
+                }
             }
-            Spacer()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(18)
+        .background(LinearGradient(colors: [Color(red: 0.02, green: 0.28, blue: 0.78), Color(red: 0.05, green: 0.45, blue: 0.95)], startPoint: .topLeading, endPoint: .bottomTrailing))
+        .clipShape(RoundedRectangle(cornerRadius: 20))
     }
 
     private var sourceModeBar: some View {
@@ -780,7 +812,7 @@ struct ContentView: View {
                 Spacer()
             }
             Text("选自动才金十主、法布备、东财备轮切；手动选哪家只看哪家K线报价，断了标未连接/已过期不偷切。")
-                .font(.caption2).foregroundColor(.secondary)
+                .font(.caption2).foregroundColor(dimText)
         }
     }
 
@@ -807,9 +839,9 @@ struct ContentView: View {
                     .clipShape(Capsule())
                 if store.isLoading {
                     ProgressView().scaleEffect(0.85)
-                    Text("刷新中…").font(.caption).foregroundColor(.secondary)
+                    Text("刷新中…").font(.caption).foregroundColor(dimText)
                 } else {
-                    Text("每15秒自动刷新 · 可下拉").font(.caption).foregroundColor(.secondary)
+                    Text("每15秒自动刷新 · 可下拉").font(.caption).foregroundColor(dimText)
                 }
                 Spacer()
             }
@@ -819,7 +851,7 @@ struct ContentView: View {
             RowItem(label: "白银价格", value: tradableText("XAGUSD"),
                     color: (store.liveQuotes["XAGUSD"]?.isFresh ?? false) ? .red : .orange, bold: true)
             if let note = store.snapshot?.marketNote, !note.isEmpty {
-                Text(note).font(.caption).foregroundColor(.secondary)
+                Text(note).font(.caption).foregroundColor(dimText)
             }
             if let next = store.snapshot?.nextOpen, !next.isEmpty {
                 RowItem(label: "下次开市", value: prettyTime(next))
@@ -841,7 +873,7 @@ struct ContentView: View {
             Text(!store.hasRealData
                  ? "暂无缓存可显示，数字不会编造。检查网络后下拉刷新，或等自动重试。"
                  : "下面显示的是上次成功拉到的缓存数据，可能已过期，请勿按缓存下单。")
-                .font(.caption).foregroundColor(.secondary)
+                .font(.caption).foregroundColor(dimText)
         }
     }
 
@@ -871,9 +903,9 @@ struct ContentView: View {
             Text(profit == nil
                  ? "今日盈利暂无数据（--），进度不编造"
                  : String(format: "已完成 %.1f%%%@", ratio * 100, (profit ?? 0) >= target ? " · 今日目标已达成，停手锁定" : ""))
-                .font(.caption).foregroundColor(.secondary)
+                .font(.caption).foregroundColor(dimText)
             Text("目标为努力方向，不保证每天必达；盈亏以真实回测/模拟记账为准。")
-                .font(.caption2).foregroundColor(.secondary)
+                .font(.caption2).foregroundColor(dimText)
         }
     }
 
@@ -946,36 +978,36 @@ struct ContentView: View {
                                 .foregroundColor(pnlColor(pct))
                         }
                         if showPrice == nil {
-                            Text("暂无报价（--）").foregroundColor(.secondary)
+                            Text("暂无报价（--）").foregroundColor(dimText)
                         }
                     }
-                    .font(.caption).foregroundColor(.secondary)
+                    .font(.caption).foregroundColor(dimText)
                     // 价格新鲜才可交易，过期明示不可开单
                     Text(tradableText(q.symbol))
                         .font(.caption).fontWeight(.bold)
                         .foregroundColor((live?.isFresh ?? false) ? .red : .orange)
                     if let live, !live.candles.isEmpty {
                         Text("1分钟K \(live.candles.count) 根 · 对齐补缺\(live.missingMinutes == 0 ? "已补齐" : "后仍缺 \(live.missingMinutes) 根") · 尾根 \(prettyLocalTime(Date(timeIntervalSince1970: TimeInterval(live.candles.last?.t ?? 0))))")
-                            .font(.caption2).foregroundColor(.secondary)
+                            .font(.caption2).foregroundColor(dimText)
                         if showLiveChart {
                             sparkline(live.candles, symbol: q.symbol)
                         }
                     } else {
                         Text("1分钟K加载中（对齐补缺）…")
-                            .font(.caption2).foregroundColor(.secondary)
+                            .font(.caption2).foregroundColor(dimText)
                     }
                 }
                 if q.id != s.quotes.last?.id { Divider() }
             }
             Text("选自动：金十主源 → 法布备用（K线有延迟）→ 东财备用（无买卖价），哪个出问题自动切下一个；手动选哪家只看哪家，断了标未连接/已过期不偷切；账户/持仓/日志走中转 trade.json。")
-                .font(.caption2).foregroundColor(.secondary)
+                .font(.caption2).foregroundColor(dimText)
         }
     }
 
     private func positionSection(_ s: TradeSnapshot) -> some View {
         Card(title: "持仓（\(s.positions.count) 笔）") {
             if s.positions.isEmpty {
-                Text(store.hasRealData ? "当前无持仓" : "正在拉取，持仓暂未确认").font(.subheadline).foregroundColor(.secondary)
+                Text(store.hasRealData ? "当前无持仓" : "正在拉取，持仓暂未确认").font(.subheadline).foregroundColor(dimText)
             } else {
                 ForEach(s.positions) { p in
                     VStack(alignment: .leading, spacing: 5) {
@@ -992,7 +1024,11 @@ struct ContentView: View {
                         .font(.subheadline)
                         RowItem(label: "入场价", value: fmtPrice(p.entry, symbol: p.symbol))
                         RowItem(label: "现价", value: fmtPrice(p.currentPrice, symbol: p.symbol))
-                        RowItem(label: "止损", value: fmtPrice(p.stopLoss, symbol: p.symbol), color: .green)
+                        RowItem(label: "原止损", value: fmtPrice(p.initialStopLoss ?? p.stopLoss, symbol: p.symbol), color: .green)
+                        RowItem(label: "当前止损", value: fmtPrice(p.stopLoss, symbol: p.symbol), color: .green)
+                        if p.breakeven == true || p.trailingStop != nil {
+                            RowItem(label: "止损状态", value: p.trailingStop != nil ? "移动止盈跟随中" : "已保本")
+                        }
                         RowItem(label: "止盈一", value: fmtPrice(p.takeProfit1, symbol: p.symbol), color: .red)
                         RowItem(label: "止盈二", value: fmtPrice(p.takeProfit2, symbol: p.symbol), color: .red)
                         RowItem(label: "止盈三", value: fmtPrice(p.takeProfit3, symbol: p.symbol), color: .red)
@@ -1004,10 +1040,13 @@ struct ContentView: View {
                             RowItem(label: "开仓时间", value: prettyTime(t))
                         }
                         if let st = p.status, !st.isEmpty {
-                            RowItem(label: "状态", value: st)
+                            let stText: String = ["open": "持仓中", "closed": "已了结", "tp": "已止盈", "sl": "已止损", "invalid": "已失效"][st.lowercased()] ?? st
+                            RowItem(label: "状态", value: stText)
                         }
                         if let note = p.note, !note.isEmpty {
-                            Text(note).font(.caption).foregroundColor(.secondary)
+                            DisclosureGroup("策略说明（展开详情）") {
+                                Text(note).font(.caption).foregroundColor(dimText)
+                            }.font(.caption).foregroundColor(gold)
                         }
                     }
                     if p.id != s.positions.last?.id { Divider() }
@@ -1023,7 +1062,7 @@ struct ContentView: View {
                     Text(d.date).font(.subheadline)
                     Spacer()
                     if d.balance != nil {
-                        Text("余额 \(fmtMoney(d.balance))").font(.caption).foregroundColor(.secondary)
+                        Text("余额 \(fmtMoney(d.balance))").font(.caption).foregroundColor(dimText)
                     }
                     Text(fmtSignedMoney(d.profit))
                         .font(.subheadline).fontWeight(.semibold)
@@ -1037,7 +1076,7 @@ struct ContentView: View {
     private func logSection(_ s: TradeSnapshot) -> some View {
         Card(title: "交易日志（\(s.logs.count) 条）") {
             if s.logs.isEmpty {
-                Text(store.hasRealData ? "暂无日志" : "正在拉取，日志暂未确认").font(.subheadline).foregroundColor(.secondary)
+                Text(store.hasRealData ? "暂无日志" : "正在拉取，日志暂未确认").font(.subheadline).foregroundColor(dimText)
             } else {
                 ForEach(s.logs) { log in
                     VStack(alignment: .leading, spacing: 3) {
@@ -1051,10 +1090,10 @@ struct ContentView: View {
                             }
                         }
                         if let detail = log.detail, !detail.isEmpty {
-                            Text(detail).font(.caption).foregroundColor(.secondary)
+                            Text(detail).font(.caption).foregroundColor(dimText)
                         }
                         if let t = log.time {
-                            Text(prettyTime(t)).font(.caption2).foregroundColor(.secondary)
+                            Text(prettyTime(t)).font(.caption2).foregroundColor(dimText)
                         }
                     }
                     if log.id != s.logs.last?.id { Divider() }
@@ -1072,7 +1111,7 @@ struct ContentView: View {
             Text("模拟纸面交易，不接真实券商、不下真单；红涨绿跌。")
             Text("行情三源：金十主/法布备/东财备 · 账户中转 trade.json · 包名 com.li.spottrading · 构建5")
         }
-        .font(.caption2).foregroundColor(.secondary)
+        .font(.caption2).foregroundColor(dimText)
         .frame(maxWidth: .infinity)
         .padding(.top, 4)
     }
