@@ -2,7 +2,7 @@ import SwiftUI
 import Foundation
 import UIKit
 
-// 淑楠点位（1.14构建16）：黄金/白银每日点位分析切换 + 三源现货K线
+// 淑楠点位（1.15构建17）：黄金/白银每日点位分析切换 + 三源现货K线
 // （金十主/法布备/东财备自动切、K线北京时间桶对齐缺根自动补）+
 // 每日点位画线，点「更新点位」联网拉最新点位。桌面与标题左上角
 // 均显示「淑楠点位」。设置（品种/周期/历史线/可见根数）存本地，
@@ -1221,21 +1221,28 @@ struct ContentView: View {
         .cornerRadius(28)
     }
 
-    // 1.12构建14 颜色进度条标尺：支撑二 支撑一 分界 阻力一 阻力二
-    // 绿到黄到红渐变条，现价位置白点标记加现价字，走到哪一段一眼看清
+    // 1.15构建17 颜色进度条标尺按价位排序：五档从低到高排在条上
+    // 本地版分界可能高于阻力一（如分界3568、阻力一3534），不能写死
+    // 支撑二/支撑一/分界/阻力一/阻力二顺序，否则价位看着倒挂。排序后
+    // 标签、颜色、圆点、现价白点都跟着真实价位走，左低右高。
     var scaleView: some View {
-        let names = ["支撑二", "支撑一", "多空分界", "阻力一", "阻力二"]
-        let labels = ["支撑二", "支撑一", "分界", "阻力一", "阻力二"]
-        let colors: [Color] = [levelColor("support"), levelColor("support"),
-                               Color(red: 1.0, green: 0.82, blue: 0.10),
-                               levelColor("resistance"), levelColor("resistance")]
         let issue = store.selectedIssue
-        // 每档取中点价：支撑取下沿、阻力取上沿、分界取原值
-        let prices: [Double] = names.map { name in
-            guard let lv = issue?.levels.first(where: { $0.name == name }) else { return 0 }
-            if name == "阻力一" || name == "阻力二" { return lv.high }
-            return lv.low
+        // 每档取显示价：支撑取下沿、阻力取上沿、分界取原值，再按价位排序
+        let rawEntries: [(name: String, label: String, color: Color, price: Double)] = [
+            ("支撑二", "支撑二", levelColor("support")),
+            ("支撑一", "支撑一", levelColor("support")),
+            ("多空分界", "分界", Color(red: 1.0, green: 0.82, blue: 0.10)),
+            ("阻力一", "阻力一", levelColor("resistance")),
+            ("阻力二", "阻力二", levelColor("resistance")),
+        ].map { item in
+            let lv = issue?.levels.first(where: { $0.name == item.0 })
+            let price = lv.map { (item.0 == "阻力一" || item.0 == "阻力二") ? $0.high : $0.low } ?? 0
+            return (name: item.0, label: item.1, color: item.2, price: price)
         }
+        let entries = rawEntries.sorted { $0.price < $1.price }
+        let labels = entries.map { $0.label }
+        let colors = entries.map { $0.color }
+        let prices = entries.map { $0.price }
         let mid = store.midPrice
         let hasScale = prices.allSatisfy { $0 > 0 } && prices[4] > prices[0]
         // 现价在标尺上的位置0到1：档位等距，档内按价格比例插值
@@ -1244,10 +1251,10 @@ struct ContentView: View {
         if hasScale && mid > 0 {
             if mid <= prices[0] {
                 fraction = 0
-                zoneText = "现价在支撑二下方"
+                zoneText = "现价在\(labels[0])下方"
             } else if mid >= prices[4] {
                 fraction = 1
-                zoneText = "现价在阻力二上方"
+                zoneText = "现价在\(labels[4])上方"
             } else {
                 for i in 0..<4 where mid >= prices[i] && mid <= prices[i + 1] {
                     let span = prices[i + 1] - prices[i]
@@ -1258,16 +1265,13 @@ struct ContentView: View {
                 }
             }
         }
+        // 渐变跟着排序后的五档颜色走，分界黄点在哪一档黄就落在哪
         let gradient = LinearGradient(
-            stops: [.init(color: levelColor("support"), location: 0),
-                    .init(color: levelColor("support"), location: 0.25),
-                    .init(color: Color(red: 1.0, green: 0.82, blue: 0.10), location: 0.5),
-                    .init(color: levelColor("resistance"), location: 0.75),
-                    .init(color: levelColor("resistance"), location: 1)],
+            stops: (0..<5).map { .init(color: colors[$0], location: CGFloat($0) / 4.0) },
             startPoint: .leading, endPoint: .trailing)
-        // 1.14构建16 进度条方向大字：左边支撑绿右边阻力红中间分界黄
+        // 进度条方向大字：左边低价支撑绿、右边高价阻力红，分界黄按价位落位
         // 白点在分界左边偏空转弱，右边偏多，一眼看清方向
-        let boundaryPrice = prices[2]
+        let boundaryPrice = entries.first(where: { $0.name == "多空分界" })?.price ?? 0
         let directionBig = (hasScale && mid > 0 && boundaryPrice > 0)
             ? (mid >= boundaryPrice ? "偏多" : "偏空") : "方向"
         let directionColor: Color = directionBig == "偏多" ? levelColor("resistance")
@@ -1292,8 +1296,7 @@ struct ContentView: View {
             HStack(spacing: 0) {
                 Text("低 ← 支撑").font(.caption).bold().foregroundColor(levelColor("support"))
                 Spacer()
-                Text("分界").font(.caption).bold()
-                    .foregroundColor(Color(red: 1.0, green: 0.82, blue: 0.10))
+                Text("按价位从低到高").font(.caption2).foregroundColor(.white.opacity(0.55))
                 Spacer()
                 Text("阻力 → 高").font(.caption).bold().foregroundColor(levelColor("resistance"))
             }
