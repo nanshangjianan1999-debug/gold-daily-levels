@@ -2,7 +2,7 @@ import SwiftUI
 import Foundation
 import UIKit
 
-// 淑楠点位（1.8构建10）：黄金/白银每日点位分析切换 + 三源现货K线
+// 淑楠点位（1.9构建11）：黄金/白银每日点位分析切换 + 三源现货K线
 // （金十主/法布备/东财备自动切、K线北京时间桶对齐缺根自动补）+
 // 每日点位画线，点「更新点位」联网拉最新点位。桌面与标题左上角
 // 均显示「淑楠点位」。设置（品种/周期/历史线/可见根数）存本地，
@@ -648,13 +648,16 @@ final class LevelsStore: ObservableObject {
 
 let goldAccent = Color(red: 0.96, green: 0.80, blue: 0.42)
 let goldDeep = Color(red: 0.85, green: 0.62, blue: 0.20)
-let cardBg = Color(red: 0.09, green: 0.08, blue: 0.07)
+let cardBg = Color(red: 0.10, green: 0.07, blue: 0.20)
+let purpleAccent = Color(red: 0.65, green: 0.38, blue: 1.0)
+let purpleDeep = Color(red: 0.23, green: 0.10, blue: 0.48)
+let purpleCard = Color(red: 0.11, green: 0.08, blue: 0.22)
 
 func levelColor(_ kind: String) -> Color {
     switch kind {
     case "resistance": return Color(red: 0.95, green: 0.32, blue: 0.30)
     case "support": return Color(red: 0.20, green: 0.85, blue: 0.55)
-    default: return goldAccent
+    default: return purpleAccent
     }
 }
 
@@ -737,9 +740,10 @@ struct ContentView: View {
     @State var dragStartYScale: Double = 1
     @State var pinchStartBars: Double = 120
     @State var calendarMonth: Date = Date()
-    // 1.8构建10：日历/全部历史点位折叠，默认折叠，点标题展开/收起并记住
+    // 1.9构建11：日历/全部历史点位折叠，默认折叠，点标题展开/收起并记住
     @AppStorage("goldLevelsCalendarExpandedV1") var calendarExpanded: Bool = false
     @AppStorage("goldLevelsHistoryExpandedV1") var historyExpanded: Bool = false
+    @AppStorage("goldLevelsSessionsExpandedV1") var sessionsExpanded: Bool = false
     // app内更新（打开自动查、自动弹，只推最新）
     @State var updateInfo: GoldLevelsUpdateInfo? = nil
     @State var updateChecking: Bool = false
@@ -755,20 +759,21 @@ struct ContentView: View {
                 headerView.id("goldLevelsTop7")
                 metalBar
                 directionCard
+                scaleView
                 keyLevelsView
+                calendarSection
+                issueList
+                sessionSection
                 VStack(spacing: 8) {
                     periodBar
                     chartView
                 }
                 .padding(10)
-                .background(Color(red: 0.05, green: 0.07, blue: 0.12))
+                .background(purpleCard)
                 .cornerRadius(16)
                 .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.white.opacity(0.10), lineWidth: 1))
                 sourceModeBar
                 updateButton
-                sessionSection
-                calendarSection
-                issueList
                 Button(updateChecking ? "检查更新中…" : "检查更新（当前版本 \(GoldLevelsUpdateChecker.currentVersion) 构建\(GoldLevelsUpdateChecker.currentBuild)）") {
                     checkForAppUpdate(manual: true)
                 }
@@ -815,7 +820,7 @@ struct ContentView: View {
             }
         }
         }
-        .background(Color.black)
+        .background(Color(red: 0.04, green: 0.02, blue: 0.09))
         .foregroundColor(.white)
         .onAppear {
             store.start()
@@ -852,7 +857,7 @@ struct ContentView: View {
         return (diff, diff / base * 100)
     }
 
-    // 1.8构建10：黄金/白银切换栏，点哪个看哪个点位分析与三源K线
+    // 1.9构建11：5号大方向仪表盘，黄金/白银切换记住
     var metalBar: some View {
         HStack(spacing: 4) {
             ForEach(Metal.allCases, id: \.rawValue) { m in
@@ -860,118 +865,119 @@ struct ContentView: View {
                     store.switchMetal(m)
                     offsetBars = 0; crosshair = nil; yScale = 1
                 } label: {
-                    Text("\(m.label) \(m.symbol)")
-                        .font(.subheadline).bold()
-                        .lineLimit(1).fixedSize(horizontal: true, vertical: false)
+                    Text(m.label)
+                        .font(.headline).bold()
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, 9)
-                        .background(store.metal == m
-                            ? (m == .silver ? Color(red: 0.82, green: 0.85, blue: 0.90) : goldAccent)
-                            : Color.clear)
-                        .foregroundColor(store.metal == m ? Color.black : Color.white.opacity(0.85))
-                        .cornerRadius(14)
+                        .padding(.vertical, 10)
+                        .background(store.metal == m ? purpleAccent : Color.clear)
+                        .foregroundColor(store.metal == m ? Color.white : Color.white.opacity(0.55))
+                        .cornerRadius(22)
                 }
             }
         }
         .padding(4)
-        .background(Color.white.opacity(0.08))
-        .cornerRadius(18)
+        .background(purpleDeep.opacity(0.55))
+        .cornerRadius(26)
     }
 
     var headerView: some View {
-        HStack(alignment: .top, spacing: 8) {
-            VStack(alignment: .leading, spacing: 5) {
-                Text("淑楠点位")
-                    .font(.system(size: 25, weight: .bold, design: .serif))
-                    .foregroundColor(Color(red: 0.98, green: 0.93, blue: 0.82))
-                    .lineLimit(1).minimumScaleFactor(0.75)
-                Rectangle().fill(goldAccent).frame(width: 44, height: 2)
-                Text("◆ \(store.metal.symbol) · \(store.metal.label)每日交易计划")
-                    .font(.caption).foregroundColor(Color.gray)
-                Text("更新：08:10亚盘 · 14:30欧盘 · 20:00美盘 · 次日05:20复盘")
-                    .font(.caption2).foregroundColor(goldAccent.opacity(0.85))
-                    .lineLimit(1).minimumScaleFactor(0.7)
-            }
-            Spacer(minLength: 4)
-            VStack(alignment: .trailing, spacing: 3) {
-                Text(store.midPrice > 0 ? store.fmt(store.midPrice) : "--.--")
-                    .font(.system(size: 34, weight: .heavy))
-                    .foregroundColor(goldAccent)
-                    .lineLimit(1).minimumScaleFactor(0.7)
-                if let ch = dayChange {
-                    Text("\(ch.diff >= 0 ? "▲" : "▼") \(store.fmtSigned(ch.diff))  \(String(format: "%+.2f%%", ch.pct))")
-                        .font(.caption).bold()
-                        .padding(.horizontal, 8).padding(.vertical, 3)
-                        .background((ch.diff >= 0 ? Color.red : Color.green).opacity(0.22))
-                        .foregroundColor(ch.diff >= 0 ? Color.red : Color(red: 0.35, green: 0.95, blue: 0.55))
-                        .cornerRadius(6)
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .center) {
+                Text("淑楠点位").font(.system(size: 28, weight: .heavy)).foregroundColor(.white)
+                Spacer()
+                Button(store.updating ? "更新中…" : "更新点位") {
+                    Task { await store.updateLevels(); await store.loadCandles() }
                 }
-                Text(store.bid > 0 && store.ask > 0 ? "买 \(store.fmt(store.bid))  卖 \(store.fmt(store.ask))" : "现货实时价加载中")
-                    .font(.caption2).foregroundColor(.gray)
-                HStack(spacing: 4) {
-                    Circle().fill(store.quoteUpdatedAt == nil ? Color.orange : Color.green).frame(width: 6, height: 6)
-                    Text(store.quoteUpdatedAt.map { "更新 \(quoteTimeText($0)) · 每2-3秒" } ?? "等待实时价")
+                .font(.headline).bold().foregroundColor(purpleAccent)
+                .disabled(store.updating)
+            }
+            HStack(spacing: 6) {
+                Circle().fill(store.quoteUpdatedAt == nil ? Color.orange : Color.green).frame(width: 6, height: 6)
+                Text("\(store.metal.symbol) · \(store.sourceLabel)\(store.quoteUpdatedAt.map { " · 更新 " + quoteTimeText($0) } ?? " · 等待实时价")")
+                    .font(.caption2).foregroundColor(.gray).lineLimit(1).minimumScaleFactor(0.7)
+                Spacer()
+                if store.bid > 0 && store.ask > 0 {
+                    Text("买 \(store.fmt(store.bid)) 卖 \(store.fmt(store.ask))")
                         .font(.caption2).foregroundColor(.gray)
                 }
-                Text(store.sourceLabel)
-                    .font(.caption2).foregroundColor(goldAccent.opacity(0.9))
-                    .lineLimit(1).minimumScaleFactor(0.7)
             }
         }
     }
 
     var directionCard: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(spacing: 8) {
             if let issue = store.selectedIssue {
                 let parts = issue.direction.split(separator: "，", maxSplits: 1).map(String.init)
                 let head = parts.first ?? issue.direction
-                let tail = parts.count > 1 ? parts[1] : (issue.title ?? "")
-                let bearish = head.contains("空") || head.contains("跌")
-                let dirColor = bearish ? Color(red: 1.0, green: 0.38, blue: 0.38) : Color(red: 0.35, green: 0.95, blue: 0.55)
-                Text("\(issue.date) · \(store.metal.label)今日方向\(isWeekendDate(issue.date) || issue.reportType == "weekend" ? " · 复盘报告" : "")\(store.silverIsComputed ? " · 本机计算" : "")")
-                    .font(.caption).foregroundColor(goldAccent.opacity(0.85))
-                HStack(alignment: .center, spacing: 10) {
-                    Text(head)
-                        .font(.system(size: 34, weight: .heavy))
-                        .foregroundColor(dirColor)
-                    Image(systemName: bearish ? "arrow.down.circle.fill" : "arrow.up.circle.fill")
-                        .font(.system(size: 26)).foregroundColor(dirColor)
-                    Spacer()
-                    Image(systemName: "chart.bar.fill")
-                        .font(.system(size: 30)).foregroundColor(goldAccent.opacity(0.75))
+                let tail = parts.count > 1 ? parts[1] : ""
+                let boundary = issue.levels.first(where: { $0.name == "多空分界" })
+                Text("\(store.metal.label)\(store.silverIsComputed ? " · 本机计算" : "")")
+                    .font(.headline).foregroundColor(Color.white.opacity(0.85))
+                Text(head)
+                    .font(.system(size: 46, weight: .heavy)).foregroundColor(.white)
+                    .lineLimit(1).minimumScaleFactor(0.55)
+                Text(store.midPrice > 0 ? store.fmt(store.midPrice) : "--.--")
+                    .font(.system(size: 44, weight: .heavy))
+                    .foregroundColor(Color(red: 1.0, green: 0.82, blue: 0.10))
+                    .lineLimit(1).minimumScaleFactor(0.7)
+                if let b = boundary {
+                    Text("分界 \(store.fmt(b.low)) · 上方偏多 · 下方转弱")
+                        .font(.subheadline).foregroundColor(Color.white.opacity(0.9))
                 }
                 if !tail.isEmpty {
-                    Text(tail)
-                        .font(.system(size: 27, weight: .heavy))
-                        .foregroundColor(.white)
-                    Rectangle().fill(goldAccent).frame(width: 52, height: 2)
+                    Text(tail).font(.footnote).foregroundColor(Color.white.opacity(0.85))
+                        .multilineTextAlignment(.center)
                 }
-                Text(issue.scenario)
-                    .font(.footnote).lineSpacing(4)
-                    .foregroundColor(Color.white.opacity(0.92))
-                if !issue.event.isEmpty {
-                    HStack(alignment: .top, spacing: 6) {
-                        Image(systemName: "clock.fill").foregroundColor(goldAccent)
-                        Text(issue.event).font(.caption).foregroundColor(goldAccent.opacity(0.95)).lineSpacing(3)
+                Divider().background(Color.white.opacity(0.25))
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("\(issue.date) · \(issue.scenario)")
+                        .font(.footnote).lineSpacing(4).foregroundColor(Color.white.opacity(0.92))
+                    if !issue.event.isEmpty {
+                        Text(issue.event).font(.caption)
+                            .foregroundColor(Color(red: 1.0, green: 0.75, blue: 0.35)).lineSpacing(3)
                     }
+                    Text("点位更新于 \(chineseTimeText(issue.updatedAt)) · \(store.levelsStatus)")
+                        .font(.caption2).foregroundColor(Color.white.opacity(0.65))
                 }
-                Divider().background(Color.white.opacity(0.15))
-                Text("点位更新于 \(chineseTimeText(issue.updatedAt)) · \(store.levelsStatus)")
-                    .font(.caption2).foregroundColor(.gray)
+                .frame(maxWidth: .infinity, alignment: .leading)
             } else {
-                Text("点位加载中…").font(.headline).foregroundColor(goldAccent)
+                Text(store.metal.label).font(.headline).foregroundColor(.white.opacity(0.85))
+                Text("点位加载中…").font(.system(size: 34, weight: .heavy)).foregroundColor(.white)
+                Text(store.midPrice > 0 ? store.fmt(store.midPrice) : "--.--")
+                    .font(.system(size: 40, weight: .heavy))
+                    .foregroundColor(Color(red: 1.0, green: 0.82, blue: 0.10))
             }
-            Text(store.status).font(.caption2).foregroundColor(.gray)
             if !store.breakoutText.isEmpty {
                 Text(store.breakoutText).font(.caption).bold().foregroundColor(.orange)
             }
+            Text(store.status).font(.caption2).foregroundColor(Color.white.opacity(0.6))
         }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(LinearGradient(colors: [Color(red: 0.16, green: 0.09, blue: 0.06), Color(red: 0.07, green: 0.06, blue: 0.05)],
-                                   startPoint: .topLeading, endPoint: .bottomTrailing))
-        .cornerRadius(18)
-        .overlay(RoundedRectangle(cornerRadius: 18).stroke(goldAccent.opacity(0.45), lineWidth: 1))
+        .padding(20)
+        .frame(maxWidth: .infinity)
+        .background(LinearGradient(colors: [Color(red: 0.38, green: 0.16, blue: 0.78), Color(red: 0.25, green: 0.10, blue: 0.55)],
+                                   startPoint: .top, endPoint: .bottom))
+        .cornerRadius(28)
+    }
+
+    // 5号标尺：支撑二 支撑一 分界 阻力一 阻力二
+    var scaleView: some View {
+        let items: [(String, Color)] = [("支撑二", levelColor("support")), ("支撑一", levelColor("support")),
+                                        ("分界", Color(red: 1.0, green: 0.82, blue: 0.10)),
+                                        ("阻力一", levelColor("resistance")), ("阻力二", levelColor("resistance"))]
+        return ZStack(alignment: .top) {
+            Rectangle().fill(Color.white.opacity(0.35)).frame(height: 3)
+                .padding(.horizontal, 34).padding(.top, 8)
+            HStack(spacing: 0) {
+                ForEach(items, id: \.0) { item in
+                    VStack(spacing: 6) {
+                        Circle().fill(item.1).frame(width: 18, height: 18)
+                        Text(item.0).font(.subheadline).bold().foregroundColor(item.1)
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+            }
+        }
+        .padding(.vertical, 4)
     }
 
     func sparkline(color: Color) -> some View {
@@ -990,66 +996,32 @@ struct ContentView: View {
     }
 
     var keyLevelsView: some View {
-        VStack(alignment: .leading, spacing: 7) {
-            HStack {
-                Rectangle().fill(goldAccent).frame(width: 4, height: 18)
-                Text("关键点位 · \(store.metal.label)").font(.title3).bold()
-                Spacer()
-                Text("现价 \(store.midPrice > 0 ? store.fmt(store.midPrice) : "--.--")")
-                    .font(.subheadline).bold().foregroundColor(goldAccent)
-            }
+        VStack(spacing: 8) {
             if let issue = store.selectedIssue {
-                let order = ["阻力二", "阻力一", "多空分界", "支撑一", "支撑二"]
+                let order = ["多空分界", "阻力一", "阻力二", "支撑一", "支撑二"]
                 let sorted = issue.levels.sorted {
                     (order.firstIndex(of: $0.name) ?? 99) < (order.firstIndex(of: $1.name) ?? 99)
                 }
                 ForEach(sorted) { lv in
-                    if lv.name == "支撑一" {
-                        keyLevelRow(name: "现价", value: store.midPrice > 0 ? store.fmt(store.midPrice) : "--.--",
-                                    tag: "● 当前", color: goldAccent, highlight: true)
+                    HStack(spacing: 10) {
+                        Circle().fill(levelColor(lv.kind)).frame(width: 12, height: 12)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(lv.name).font(.headline).foregroundColor(.white)
+                            Text(lv.high != lv.low ? "\(store.fmt(lv.low)) - \(store.fmt(lv.high))" : store.fmt(lv.low))
+                                .font(.headline).bold().foregroundColor(levelColor(lv.kind))
+                                .lineLimit(1).minimumScaleFactor(0.7)
+                        }
+                        Spacer(minLength: 4)
+                        Text(lv.name == "多空分界" ? "站稳偏多，跌破转弱" : lv.name == "阻力一" ? "反抽承压" :
+                             lv.name == "阻力二" ? "突破打开上行" : lv.name == "支撑一" ? "回踩看承接" : "失守防加速下行")
+                            .font(.footnote).foregroundColor(Color.white.opacity(0.55))
+                            .multilineTextAlignment(.trailing)
                     }
-                    keyLevelRow(name: lv.name,
-                                value: lv.high != lv.low ? "\(store.fmt(lv.low)) - \(store.fmt(lv.high))" : store.fmt(lv.low),
-                                tag: lv.name == "阻力二" ? "压力区" : lv.name == "阻力一" ? "反抽承压" :
-                                     lv.name == "多空分界" ? "分水岭" : lv.name == "支撑一" ? "首要支撑" : "强支撑",
-                                color: levelColor(lv.kind), highlight: false)
-                }
-                if !sorted.contains(where: { $0.name == "支撑一" }) {
-                    keyLevelRow(name: "现价", value: store.midPrice > 0 ? store.fmt(store.midPrice) : "--.--",
-                                tag: "● 当前", color: goldAccent, highlight: true)
+                    .padding(.horizontal, 14).padding(.vertical, 10)
+                    .background(purpleCard).cornerRadius(16)
                 }
             }
         }
-    }
-
-    func keyLevelRow(name: String, value: String, tag: String, color: Color, highlight: Bool) -> some View {
-        // 1.6构建8：去掉不限宽迷你线（它把区间挤成省略号），
-        // 名称/区间/标签全部 fixedSize 不截断，区间完整显示。
-        HStack(spacing: 8) {
-            Rectangle().fill(color).frame(width: 4, height: 34).cornerRadius(2)
-            Text(name)
-                .font(.subheadline).bold().foregroundColor(color)
-                .frame(width: 60, alignment: .leading)
-                .lineLimit(1).fixedSize(horizontal: true, vertical: false)
-            Spacer(minLength: 4)
-            Text(value)
-                .font(.system(size: highlight ? 20 : 17, weight: .bold))
-                .foregroundColor(highlight ? goldAccent : .white)
-                .lineLimit(1).minimumScaleFactor(0.7)
-                .fixedSize(horizontal: true, vertical: false)
-                .layoutPriority(1)
-            Text(tag)
-                .font(.caption2).bold()
-                .padding(.horizontal, 6).padding(.vertical, 4)
-                .background(color.opacity(0.20))
-                .foregroundColor(color)
-                .cornerRadius(6)
-                .lineLimit(1).fixedSize(horizontal: true, vertical: false)
-        }
-        .padding(.horizontal, 10).padding(.vertical, 7)
-        .background(color.opacity(highlight ? 0.16 : 0.10))
-        .cornerRadius(10)
-        .overlay(RoundedRectangle(cornerRadius: 10).stroke(color.opacity(highlight ? 0.85 : 0.35), lineWidth: highlight ? 1.4 : 1))
     }
 
     var sourceModeBar: some View {
@@ -1088,9 +1060,8 @@ struct ContentView: View {
             .font(.headline).bold()
             .frame(maxWidth: .infinity)
             .padding(.vertical, 15)
-            .background(LinearGradient(colors: [Color(red: 1.0, green: 0.88, blue: 0.55), goldDeep],
-                                       startPoint: .leading, endPoint: .trailing))
-            .foregroundColor(.black)
+            .background(purpleAccent)
+            .foregroundColor(.white)
             .cornerRadius(14)
             .shadow(color: goldAccent.opacity(0.35), radius: 10, y: 4)
         }
@@ -1402,13 +1373,20 @@ struct ContentView: View {
 
     var sessionSection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Rectangle().fill(goldAccent).frame(width: 4, height: 20)
-                Text(isWeekendDate(store.selectedDate) ? "复盘报告 · 周一分析" : "亚盘 / 欧盘 / 美盘分析").font(.title3).bold()
-                Spacer()
-                Text("查看复盘 >").font(.caption).foregroundColor(goldAccent)
+            Button {
+                withAnimation(.easeInOut(duration: 0.2)) { sessionsExpanded.toggle() }
+            } label: {
+                HStack {
+                    Text("三盘分析与复盘").font(.headline).foregroundColor(.white)
+                    Spacer()
+                    Text(sessionsExpanded ? "折叠 ⌄" : "展开 >").font(.footnote).foregroundColor(Color.white.opacity(0.6))
+                }
+                .padding(.horizontal, 14).padding(.vertical, 14)
+                .background(purpleCard).cornerRadius(16)
+                .contentShape(Rectangle())
             }
-            if let issue = store.selectedIssue {
+            .buttonStyle(.plain)
+            if sessionsExpanded, let issue = store.selectedIssue {
                 if isWeekendDate(issue.date) || issue.reportType == "weekend" {
                     Text(issue.reviewText ?? issue.scenario).font(.footnote)
                     Text("周一分析").font(.subheadline).bold().foregroundColor(.yellow)
@@ -1475,12 +1453,14 @@ struct ContentView: View {
                 withAnimation(.easeInOut(duration: 0.2)) { calendarExpanded.toggle() }
             } label: {
                 HStack {
-                    Text("日历（点日期看当日分析）").font(.headline)
+                    Text("日历  点日期看当日分析").font(.headline).foregroundColor(.white)
                     Spacer()
-                    Text(calendarExpanded ? "折叠" : "展开").font(.footnote).foregroundColor(goldAccent)
+                    Text(calendarExpanded ? "折叠" : "展开").font(.footnote).foregroundColor(Color.white.opacity(0.6))
                     Image(systemName: calendarExpanded ? "chevron.up" : "chevron.down")
-                        .font(.footnote).foregroundColor(goldAccent)
+                        .font(.footnote).foregroundColor(Color.white.opacity(0.6))
                 }
+                .padding(.horizontal, 14).padding(.vertical, 14)
+                .background(purpleCard).cornerRadius(16)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -1547,12 +1527,14 @@ struct ContentView: View {
                 withAnimation(.easeInOut(duration: 0.2)) { historyExpanded.toggle() }
             } label: {
                 HStack {
-                    Text("全部历史点位 · \(store.metal.label)（点日期高亮）").font(.headline)
+                    Text("全部历史点位 · \(store.metal.label)").font(.headline).foregroundColor(.white)
                     Spacer()
-                    Text(historyExpanded ? "折叠" : "展开").font(.footnote).foregroundColor(goldAccent)
+                    Text(historyExpanded ? "折叠" : "展开").font(.footnote).foregroundColor(Color.white.opacity(0.6))
                     Image(systemName: historyExpanded ? "chevron.up" : "chevron.down")
-                        .font(.footnote).foregroundColor(goldAccent)
+                        .font(.footnote).foregroundColor(Color.white.opacity(0.6))
                 }
+                .padding(.horizontal, 14).padding(.vertical, 14)
+                .background(purpleCard).cornerRadius(16)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
