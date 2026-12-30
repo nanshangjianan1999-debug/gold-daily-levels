@@ -33,10 +33,10 @@ enum GoldLevelsUpdateChecker {
     // 当前构建号读包内 CFBundleVersion（project.yml CURRENT_PROJECT_VERSION）
     static var currentBuild: Int {
         let raw = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""
-        return Int(raw.trimmingCharacters(in: .whitespaces)) ?? 9
+        return Int(raw.trimmingCharacters(in: .whitespaces)) ?? 13
     }
     static var currentVersion: String {
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.9"
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.11"
     }
 
     private static func intValue(_ v: Any?) -> Int? {

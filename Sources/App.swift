@@ -2,16 +2,17 @@ import SwiftUI
 import Foundation
 import UIKit
 
-// 淑楠点位（1.10构建12）：黄金/白银每日点位分析切换 + 三源现货K线
+// 淑楠点位（1.11构建13）：黄金/白银每日点位分析切换 + 三源现货K线
 // （金十主/法布备/东财备自动切、K线北京时间桶对齐缺根自动补）+
 // 每日点位画线，点「更新点位」联网拉最新点位。桌面与标题左上角
 // 均显示「淑楠点位」。设置（品种/周期/历史线/可见根数）存本地，
 // 覆盖装更新保留不重置。点位源顺序：中转主源 > GitHub Pages 兜底
 // > GitHub raw 兜底（无登录可拉，不含账号信息）。一天更新4次：
 // 08:10亚盘/14:30欧盘/20:00美盘/次日05:20复盘（北京时间）。
-// 白银点位：优先服务端 levels-silver.json（或黄金包内嵌
-// silverIssues/silver.issues）；服务端未上线时本机按三源白银
-// 日线昨日高低收枢轴自动计算并在页面明示，不冒充服务端分析。
+// 点位两种算法，切换栏下面两个按钮切换并记住，黄金白银都一样：
+// 网络版=楠宝算（联网拉中转最新期；白银拉 levels-silver.json 或
+// 黄金包内嵌 silverIssues，未上线就明示未上线，不拿本地数冒充）；
+// 本地版=自动算（本机按三源日线昨日高低收枢轴自动计算并明示）。
 
 let levelsURLString = "https://gold-levels.shunan.workers.dev/levels.json"
 let levelsCacheKey = "gold_levels_cache_v3"
@@ -33,6 +34,19 @@ enum Metal: String, CaseIterable {
     }
     static func save(_ m: Metal) {
         UserDefaults.standard.set(m.rawValue, forKey: "goldLevelsMetalV1")
+    }
+}
+
+// 点位算法：网络版楠宝算 / 本地版自动算，切换记住，黄金白银共用
+enum CalcMode: String, CaseIterable {
+    case network, local
+    var label: String { self == .local ? "本地版" : "网络版" }
+    var subtitle: String { self == .local ? "自动算" : "楠宝算" }
+    static var current: CalcMode {
+        CalcMode(rawValue: UserDefaults.standard.string(forKey: "goldLevelsCalcModeV1") ?? "") ?? .network
+    }
+    static func save(_ m: CalcMode) {
+        UserDefaults.standard.set(m.rawValue, forKey: "goldLevelsCalcModeV1")
     }
 }
 
@@ -240,6 +254,7 @@ let seedIssues: [LevelIssue] = [
 @MainActor
 final class LevelsStore: ObservableObject {
     @Published var metal: Metal = Metal.current // 黄金/白银切换记住
+    @Published var calcMode: CalcMode = CalcMode.current // 网络版/本地版切换记住
     @Published var candles: [Candle] = []
     @Published var bid: Double = 0
     @Published var ask: Double = 0
@@ -248,15 +263,16 @@ final class LevelsStore: ObservableObject {
         chartPeriods.first(where: { $0.name == UserDefaults.standard.string(forKey: "goldLevelsPeriodV1") })
         ?? chartPeriods[0]
     @Published var goldIssues: [LevelIssue] = seedIssues
-    @Published var silverIssues: [LevelIssue] = [] // 服务端白银点位
-    @Published var computedSilverIssue: LevelIssue? = nil // 本机枢轴计算
-    // 当前品种点位列表：白银有服务端用服务端，没有用本机计算
+    @Published var silverIssues: [LevelIssue] = [] // 网络版白银点位（服务端）
+    @Published var computedIssues: [Metal: LevelIssue] = [:] // 本地版自动算（按品种存）
+    var computedIssue: LevelIssue? { computedIssues[metal] }
+    // 当前点位列表：本地版只看本机自动算；网络版黄金看中转、
+    // 白银看服务端（未上线为空并明示，不拿本地数冒充网络版）
     var issues: [LevelIssue] {
-        if metal == .gold { return goldIssues }
-        if !silverIssues.isEmpty { return silverIssues }
-        return computedSilverIssue.map { [$0] } ?? []
+        if calcMode == .local { return computedIssue.map { [$0] } ?? [] }
+        return metal == .gold ? goldIssues : silverIssues
     }
-    var silverIsComputed: Bool { metal == .silver && silverIssues.isEmpty }
+    var isLocalComputed: Bool { calcMode == .local }
     private var selectedDates: [Metal: String] = [:]
     // 只有用户亲手点日历/历史才算选了历史期；没点过一律跟最新期，
     // 不能把内置种子日期当选中日期钉死在旧期（12月23旧数据BUG根源）
@@ -269,9 +285,10 @@ final class LevelsStore: ObservableObject {
     @Published var sourceLabel: String = "选择自动·实际金十主源"
     @Published var sourceMode: SourceMode = SourceMode.current // 手动选源四档记住
     @Published var status: String = "加载中…"
-    private var levelsStatusByMetal: [Metal: String] = [:]
+    private var levelsStatusByKey: [String: String] = [:]
+    private var statusKey: String { "\(metal.rawValue)|\(calcMode.rawValue)" }
     @Published var levelsStatus: String = "内置点位，点更新拉最新" {
-        didSet { levelsStatusByMetal[metal] = levelsStatus }
+        didSet { levelsStatusByKey[statusKey] = levelsStatus }
     }
     @Published var updating: Bool = false
     @Published var quoteUpdatedAt: Date? = nil
@@ -280,7 +297,7 @@ final class LevelsStore: ObservableObject {
     @Published var breakoutText: String = ""
     private var breakoutRecalcKey: String = ""
     private var breakoutRecalcAt: Date? = nil
-    private var lastSilverComputeAt: Date? = nil
+    private var lastComputeAtByMetal: [Metal: Date] = [:]
 
     var midPrice: Double {
         if bid > 0 && ask > 0 { return (bid + ask) / 2 }
@@ -315,9 +332,11 @@ final class LevelsStore: ObservableObject {
 
     func start() {
         loadCachedLevels()
-        if metal == .silver {
+        if calcMode == .local {
+            levelsStatus = "本地版自动算加载中…"
+        } else if metal == .silver {
             selectedDate = selectedDates[.silver] ?? selectedDate
-            levelsStatus = levelsStatusByMetal[.silver] ?? "白银点位加载中…"
+            levelsStatus = levelsStatusByKey[statusKey] ?? "网络版白银点位加载中…"
         }
         quoteTask?.cancel()
         quoteTask = Task { [weak self] in
@@ -341,13 +360,37 @@ final class LevelsStore: ObservableObject {
         selectedDate = userPickedDates.contains(m)
             ? (selectedDates[m] ?? issues.sorted { $0.updatedAt > $1.updatedAt }.first?.date ?? selectedDate)
             : (issues.sorted { $0.updatedAt > $1.updatedAt }.first?.date ?? selectedDate)
-        levelsStatus = levelsStatusByMetal[m]
-            ?? (m == .silver ? "白银点位加载中…" : "内置点位，点更新拉最新")
+        levelsStatus = levelsStatusByKey["\(m.rawValue)|\(calcMode.rawValue)"]
+            ?? (calcMode == .local ? "本地版自动算加载中…"
+                : m == .silver ? "网络版白银点位加载中…" : "内置点位，点更新拉最新")
         status = "\(m.label)\(m.symbol)加载中…"
         Task {
             await updateLevels()
             await loadCandles()
         }
+    }
+
+    // 网络版/本地版切换：记住选择，黄金白银共用同一选择；
+    // 切过去立刻按新算法出点位，不串旧算法的数
+    func switchCalcMode(_ mode: CalcMode) {
+        guard mode != calcMode else { return }
+        CalcMode.save(mode)
+        calcMode = mode
+        breakoutText = ""
+        if mode == .local {
+            if let c = computedIssue { selectedDate = c.date }
+            levelsStatus = computedIssue == nil
+                ? "本地版自动算加载中…"
+                : "本地版自动算：三源日线昨日高低收枢轴"
+        } else {
+            if !userPickedDates.contains(metal),
+               let first = issues.sorted(by: { $0.updatedAt > $1.updatedAt }).first {
+                selectedDate = first.date
+            }
+            levelsStatus = levelsStatusByKey[statusKey]
+                ?? (metal == .silver ? "网络版白银点位加载中…" : "网络版点位加载中…")
+        }
+        Task { await updateLevels() }
     }
 
     func switchPeriod(_ p: ChartPeriod) {
@@ -437,24 +480,33 @@ final class LevelsStore: ObservableObject {
     func updateLevels() async {
         updating = true
         defer { updating = false }
+        if calcMode == .local {
+            // 本地版自动算：黄金白银都本机三源日线枢轴，不联网拉点位
+            let m = metal
+            await recomputeLocal(force: true, for: m)
+            if calcMode == .local && metal == m {
+                levelsStatus = computedIssue == nil
+                    ? "本地版自动算等K线加载"
+                    : "本地版自动算：三源日线昨日高低收枢轴"
+            }
+            return
+        }
         if metal == .silver {
-            // 白银：服务端 levels-silver.json 三地址；拉不到用本机枢轴计算
+            // 网络版白银：服务端 levels-silver.json 三地址；
+            // 拉不到明示未上线，不拿本地自动算冒充网络版
             if let (data, payload) = await fetchLevelsPayload(
                 urlStrings: [silverLevelsURLString, silverLevelsFallbackURLString, silverLevelsRawFallbackURLString]),
                payload.symbol == nil || payload.symbol == "XAGUSD" {
                 UserDefaults.standard.set(data, forKey: silverLevelsCacheKey)
                 applyIssues(payload.issues, for: .silver)
                 let latest = payload.issues.sorted { $0.updatedAt > $1.updatedAt }.first
-                if metal == .silver {
-                    levelsStatus = "白银点位已更新，最新 \(latest?.date ?? "")"
+                if metal == .silver && calcMode == .network {
+                    levelsStatus = "网络版白银点位已更新，最新 \(latest?.date ?? "")"
                 }
                 return
             }
-            await recomputeSilver(force: true)
-            if metal == .silver {
-                levelsStatus = computedSilverIssue == nil
-                    ? "白银服务端点位未上线，本机计算等K线加载"
-                    : "白银服务端点位未上线，本机按三源K线枢轴计算"
+            if metal == .silver && calcMode == .network {
+                levelsStatus = "网络版白银点位未上线（楠宝还没算），可切本地版自动算"
             }
             return
         }
@@ -466,30 +518,29 @@ final class LevelsStore: ObservableObject {
                 applyIssues(payload.embeddedSilverIssues, for: .silver)
             }
             let latest = payload.issues.sorted { $0.updatedAt > $1.updatedAt }.first
-            if metal == .gold {
-                levelsStatus = "点位已更新，最新 \(latest?.date ?? "")"
+            if metal == .gold && calcMode == .network {
+                levelsStatus = "网络版点位已更新，最新 \(latest?.date ?? "")"
             }
             return
         }
-        if metal == .gold {
-            levelsStatus = "点位更新失败，显示缓存"
+        if metal == .gold && calcMode == .network {
+            levelsStatus = "网络版点位更新失败，显示缓存"
         }
     }
 
-    // MARK: 白银本机枢轴点位（服务端未上线时，真实三源日线计算）
+    // MARK: 本地版自动算（黄金白银都一样，真实三源日线枢轴计算）
 
-    func recomputeSilver(force: Bool) async {
-        guard silverIssues.isEmpty else { return }
-        if !force, computedSilverIssue != nil,
-           let at = lastSilverComputeAt, Date().timeIntervalSince(at) < 300 { return }
+    func recomputeLocal(force: Bool, for m: Metal) async {
+        if !force, computedIssues[m] != nil,
+           let at = lastComputeAtByMetal[m], Date().timeIntervalSince(at) < 300 { return }
         let jin = Jin10Client.shared
-        var daily = await jin.candles(symbol: "XAGUSD", fetchSeconds: 86400,
+        var daily = await jin.candles(symbol: m.symbol, fetchSeconds: 86400,
                                       lmt: 60, subscribe: false, waitForDisk: true) ?? []
         if daily.count < 2, sourceMode == .auto,
-           let r = await AltSources.fetch(symbol: "XAGUSD", fetchSeconds: 86400, size: 60) {
+           let r = await AltSources.fetch(symbol: m.symbol, fetchSeconds: 86400, size: 60) {
             daily = r.candles
         }
-        let clean = daily.filter { AltSources.sane(symbol: "XAGUSD", price: $0.c) && $0.h > $0.l }
+        let clean = daily.filter { AltSources.sane(symbol: m.symbol, price: $0.c) && $0.h > $0.l }
             .sorted { $0.t < $1.t }
         guard clean.count >= 2 else { return }
         // 最后一根是今日未收日线时，枢轴用昨日完整日线高低收
@@ -505,9 +556,9 @@ final class LevelsStore: ObservableObject {
         let s1 = 2 * pivot - prev.h
         let r2 = pivot + range
         let s2 = pivot - range
-        let band = max(0.02, range * 0.04)
-        let f3: (Double) -> String = { String(format: "%.3f", $0) }
-        let ref = midPrice > 0 && metal == .silver ? midPrice : (todayBar?.c ?? prev.c)
+        let band = max(m == .silver ? 0.02 : 0.5, range * 0.04)
+        let f3: (Double) -> String = { String(format: "%." + String(m.decimals) + "f", $0) }
+        let ref = midPrice > 0 && metal == m ? midPrice : (todayBar?.c ?? prev.c)
         let nearPivot = abs(ref - pivot) <= range * 0.08
         let direction: String
         let scenario: String
@@ -545,15 +596,14 @@ final class LevelsStore: ObservableObject {
         ]
         let iso = ISO8601DateFormatter()
         iso.formatOptions = [.withInternetDateTime]
-        computedSilverIssue = LevelIssue(
+        computedIssues[m] = LevelIssue(
             date: dateText(Date()), direction: direction, scenario: scenario,
-            event: "白银服务端每日分析未上线，本机按三源K线昨日高低收枢轴自动计算，仅供参考",
+            event: "本地版自动算：本机按三源K线昨日高低收枢轴自动计算，仅供参考",
             updatedAt: iso.string(from: Date()), levels: levels,
-            title: "白银每日点位（本机计算）", sessions: sessions,
+            title: "\(m.label)每日点位（本地版自动算）", sessions: sessions,
             slot: "computed", kind: "computed")
-        lastSilverComputeAt = Date()
-        if metal == .silver, silverIssues.isEmpty,
-           !issues.contains(where: { $0.date == selectedDate }) {
+        lastComputeAtByMetal[m] = Date()
+        if metal == m && calcMode == .local {
             selectedDate = dateText(Date())
         }
     }
@@ -583,7 +633,7 @@ final class LevelsStore: ObservableObject {
                 quoteUpdatedAt = q.at
             }
             extendWithLivePrice()
-            if m == .silver { await recomputeSilver(force: false) }
+            if calcMode == .local { await recomputeLocal(force: false, for: m) }
             return
         }
         guard metal == m, period == p else { return }
@@ -606,7 +656,7 @@ final class LevelsStore: ObservableObject {
                 quoteUpdatedAt = q.at
             }
             extendWithLivePrice()
-            if m == .silver { await recomputeSilver(force: false) }
+            if calcMode == .local { await recomputeLocal(force: false, for: m) }
         } else {
             guard metal == m, period == p else { return }
             status = "三源K线都没拉到（未连接），下拉或点更新重试"
@@ -633,7 +683,7 @@ final class LevelsStore: ObservableObject {
 
     // 现价跌破支撑一/突破阻力一：本期点位标过期，自动重拉三源
     // 中转最新点位（服务端按现价重算）；没破位清提示不打扰。
-    // 白银本机枢轴点位破位只提示看下一档，不反复拉服务端。
+    // 本地版自动算点位破位只提示看下一档，不联网拉网络版。
     func checkBreakoutRecalc() {
         let mid = midPrice
         guard mid > 0, let issue = issues.first else { return }
@@ -644,8 +694,8 @@ final class LevelsStore: ObservableObject {
             side = "突破阻力一\(fmt(res.high))"
         }
         guard !side.isEmpty else { breakoutText = ""; return }
-        if silverIsComputed {
-            breakoutText = "现价已\(side)，本机枢轴点位看下一档，仅供参考"
+        if isLocalComputed {
+            breakoutText = "现价已\(side)，本地版自动算点位看下一档，仅供参考"
             return
         }
         breakoutText = "现价已\(side)，本期点位已过期，自动重算中…"
@@ -784,6 +834,7 @@ struct ContentView: View {
             VStack(alignment: .leading, spacing: 14) {
                 headerView.id("goldLevelsTop7")
                 metalBar
+                calcModeBar
                 directionCard
                 scaleView
                 keyLevelsView
@@ -805,7 +856,7 @@ struct ContentView: View {
                 }
                 .font(.footnote)
                 .foregroundColor(goldAccent)
-                Text("黄金/白银切换记住选择，两品种点位、K线、报价独立不串；白银3位小数，服务端白银点位未上线时本机按三源日线昨日高低收枢轴计算并明示。手动选源四档记住选择：选自动才金十主、法布备（K线延迟约10-20分钟）、东财备（当日1分钟聚合、无买卖价）轮切；手动选哪家只看哪家，断了标未连接/已过期不偷切，选择与实际源在顶部标明。K线按北京时间周期桶对齐、缺根自动补齐，现价跌破支撑一或突破阻力一自动标过期并重算点位，现价实时买卖中间价每2-3秒刷新、最后一根K线实时续接。一天更新4次（北京时间）：08:10亚盘、14:30欧盘、20:00美盘、次日05:20复盘。周六周日为复盘报告+周一分析。打开App点「更新点位」即可，设置和历史点位覆盖装保留。")
+                Text("黄金/白银切换记住选择，两品种点位、K线、报价独立不串；白银3位小数。切换栏下面两个按钮选算法并记住，黄金白银都一样：网络版是楠宝算（联网拉最新期，白银网络版未上线时明示未上线），本地版是自动算（本机按三源日线昨日高低收枢轴自动计算）。手动选源四档记住选择：选自动才金十主、法布备（K线延迟约10-20分钟）、东财备（当日1分钟聚合、无买卖价）轮切；手动选哪家只看哪家，断了标未连接/已过期不偷切，选择与实际源在顶部标明。K线按北京时间周期桶对齐、缺根自动补齐，现价跌破支撑一或突破阻力一自动标过期并重算点位，现价实时买卖中间价每2-3秒刷新、最后一根K线实时续接。一天更新4次（北京时间）：08:10亚盘、14:30欧盘、20:00美盘、次日05:20复盘。周六周日为复盘报告+周一分析。打开App点「更新点位」即可，设置和历史点位覆盖装保留。")
                     .font(.footnote)
                     .foregroundColor(.gray)
                 Text("淑楠点位 v\(GoldLevelsUpdateChecker.currentVersion) 构建\(GoldLevelsUpdateChecker.currentBuild)")
@@ -906,6 +957,32 @@ struct ContentView: View {
         .cornerRadius(26)
     }
 
+    // 1.11构建13：黄金/白银切换栏正下方，网络版/本地版两个按钮，
+    // 网络版楠宝算、本地版自动算，切换记住，黄金白银共用
+    var calcModeBar: some View {
+        HStack(spacing: 4) {
+            ForEach(CalcMode.allCases, id: \.rawValue) { mode in
+                Button {
+                    store.switchCalcMode(mode)
+                } label: {
+                    VStack(spacing: 1) {
+                        Text(mode.label).font(.headline).bold()
+                        Text(mode.subtitle).font(.caption2)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 7)
+                    .background(store.calcMode == mode ? purpleAccent : Color.clear)
+                    .foregroundColor(store.calcMode == mode ? Color.white : Color.white.opacity(0.55))
+                    .cornerRadius(20)
+                }
+                .accessibilityLabel("\(mode.label)\(mode.subtitle)")
+            }
+        }
+        .padding(4)
+        .background(purpleDeep.opacity(0.55))
+        .cornerRadius(24)
+    }
+
     var headerView: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .center) {
@@ -937,7 +1014,7 @@ struct ContentView: View {
                 let head = parts.first ?? issue.direction
                 let tail = parts.count > 1 ? parts[1] : ""
                 let boundary = issue.levels.first(where: { $0.name == "多空分界" })
-                Text("\(store.metal.label)\(store.silverIsComputed ? " · 本机计算" : "")")
+                Text("\(store.metal.label) · \(store.calcMode.label)（\(store.calcMode.subtitle)）")
                     .font(.headline).foregroundColor(Color.white.opacity(0.85))
                 Text(head)
                     .font(.system(size: 46, weight: .heavy)).foregroundColor(.white)
@@ -967,8 +1044,15 @@ struct ContentView: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             } else {
-                Text(store.metal.label).font(.headline).foregroundColor(.white.opacity(0.85))
-                Text("点位加载中…").font(.system(size: 34, weight: .heavy)).foregroundColor(.white)
+                Text("\(store.metal.label) · \(store.calcMode.label)（\(store.calcMode.subtitle)）")
+                    .font(.headline).foregroundColor(.white.opacity(0.85))
+                Text(store.calcMode == .network && store.metal == .silver
+                     ? "网络版白银未上线" : "点位加载中…")
+                    .font(.system(size: 34, weight: .heavy)).foregroundColor(.white)
+                    .lineLimit(1).minimumScaleFactor(0.6)
+                Text(store.levelsStatus).font(.caption)
+                    .foregroundColor(Color.white.opacity(0.75))
+                    .multilineTextAlignment(.center)
                 Text(store.midPrice > 0 ? store.fmt(store.midPrice) : "--.--")
                     .font(.system(size: 40, weight: .heavy))
                     .foregroundColor(Color(red: 1.0, green: 0.82, blue: 0.10))
