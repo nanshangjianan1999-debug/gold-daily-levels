@@ -1,4 +1,4 @@
-# 淑楠点位1.11构建13（黄金白银切换+网络版本地版两按钮三源） + 淑楠交易1.8构建8 iOS 未签名 IPA（CircleCI 免费额度，m4pro.medium）
+# 淑楠点位1.12构建14（黄金白银切换+网络版本地版两按钮+颜色进度条标尺） + 淑楠交易1.8构建8 iOS 未签名 IPA（CircleCI 免费额度，m4pro.medium）
 # 两 job 各自硬校验手动选源四档、同时跑互不覆盖；spot 子目录构建。
 # 主源中转 > Pages 兜底 > raw 兜底；构建号硬校验，升构建号必须同步改 project.yml 与本文件。
 version: 2.1
@@ -13,21 +13,21 @@ jobs:
           name: Verify build number and levels sources
           command: |
             set -e
-            grep -q 'CURRENT_PROJECT_VERSION: "13"' project.yml
+            grep -q 'CURRENT_PROJECT_VERSION: "14"' project.yml
             grep -q 'enum SourceMode' Sources/AltSources.swift && grep -q 'setSourceMode' Sources/Jin10.swift && grep -q 'sourceModeBar' Sources/App.swift
             grep -q 'PRODUCT_BUNDLE_IDENTIFIER: com.li.goldlevels' project.yml
             grep -q 'let levelsURLString = "https://gold-levels.shunan.workers.dev/levels.json"' Sources/App.swift
             grep -q 'let levelsFallbackURLString = "https://nanshangjianan1999-debug.github.io/gold-daily-levels/levels.json"' Sources/App.swift
             grep -q 'let levelsRawFallbackURLString = "https://raw.githubusercontent.com/nanshangjianan1999-debug/gold-daily-levels/main/levels.json"' Sources/App.swift
             grep -q '\[levelsURLString, levelsFallbackURLString, levelsRawFallbackURLString\]' Sources/App.swift
-            grep -q 'MARKETING_VERSION: "1.11"' project.yml
+            grep -q 'MARKETING_VERSION: "1.12"' project.yml
             test -f Sources/Jin10.swift && test -f Sources/AltSources.swift && test -f Sources/AppUpdate.swift
             grep -q 'gold-levels-update.json' Sources/AppUpdate.swift
             grep -q '金十主源' Sources/App.swift
             grep -q 'checkBreakoutRecalc' Sources/App.swift
             grep -q '跌破支撑一' Sources/App.swift
             grep -q 'Text("淑楠点位")' Sources/App.swift && grep -q 'INFOPLIST_KEY_CFBundleDisplayName: "淑楠点位"' project.yml
-            grep -q '1.11构建13' Sources/App.swift && grep -q 'goldLevelsCalendarExpandedV1' Sources/App.swift && grep -q 'goldLevelsHistoryExpandedV1' Sources/App.swift && grep -q 'goldLevelsSessionsExpandedV1' Sources/App.swift && grep -q 'scaleView' Sources/App.swift && grep -q 'purpleAccent' Sources/App.swift
+            grep -q '1.12构建14' Sources/App.swift && grep -q 'goldLevelsCalendarExpandedV1' Sources/App.swift && grep -q 'goldLevelsHistoryExpandedV1' Sources/App.swift && grep -q 'goldLevelsSessionsExpandedV1' Sources/App.swift && grep -q 'scaleView' Sources/App.swift && grep -q '颜色进度条' Sources/App.swift && grep -q '现价在' Sources/App.swift && grep -q 'purpleAccent' Sources/App.swift
             grep -q 'enum Metal' Sources/App.swift && grep -q 'switchMetal' Sources/App.swift && grep -q 'metalBar' Sources/App.swift
             grep -q 'XAGUSD' Sources/App.swift && grep -q 'levels-silver.json' Sources/App.swift && grep -q 'recomputeLocal' Sources/App.swift && grep -q 'calcModeBar' Sources/App.swift && grep -q 'goldLevelsCalcModeV1' Sources/App.swift && grep -q '网络版' Sources/App.swift && grep -q '本地版' Sources/App.swift
             grep -q 'goldLevelsMetalV1' Sources/App.swift
@@ -38,7 +38,7 @@ jobs:
           name: Generate project
           command: xcodegen generate
       - run:
-          name: Archive unsigned IPA (build 13)
+          name: Archive unsigned IPA (build 14)
           command: |
             set -e
             xcodebuild archive \
@@ -55,7 +55,7 @@ jobs:
             cp -R build/GoldDailyLevels.xcarchive/Products/Applications/GoldDailyLevels.app Payload/
             test -f Payload/GoldDailyLevels.app/Info.plist
             /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' Payload/GoldDailyLevels.app/Info.plist | tee ipa-build-number.txt
-            grep -qx '13' ipa-build-number.txt
+            grep -qx '14' ipa-build-number.txt
             /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' Payload/GoldDailyLevels.app/Info.plist | tee ipa-bundle-id.txt
             grep -qx 'com.li.goldlevels' ipa-bundle-id.txt
             zip -qry GoldDailyLevels-unsigned.ipa Payload

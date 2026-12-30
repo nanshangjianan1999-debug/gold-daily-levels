@@ -2,7 +2,7 @@ import SwiftUI
 import Foundation
 import UIKit
 
-// 淑楠点位（1.11构建13）：黄金/白银每日点位分析切换 + 三源现货K线
+// 淑楠点位（1.12构建14）：黄金/白银每日点位分析切换 + 三源现货K线
 // （金十主/法布备/东财备自动切、K线北京时间桶对齐缺根自动补）+
 // 每日点位画线，点「更新点位」联网拉最新点位。桌面与标题左上角
 // 均显示「淑楠点位」。设置（品种/周期/历史线/可见根数）存本地，
@@ -957,7 +957,7 @@ struct ContentView: View {
         .cornerRadius(26)
     }
 
-    // 1.11构建13：黄金/白银切换栏正下方，网络版/本地版两个按钮，
+    // 1.12构建14：黄金/白银切换栏正下方，网络版/本地版两个按钮，
     // 网络版楠宝算、本地版自动算，切换记住，黄金白银共用
     var calcModeBar: some View {
         HStack(spacing: 4) {
@@ -1069,25 +1069,106 @@ struct ContentView: View {
         .cornerRadius(28)
     }
 
-    // 5号标尺：支撑二 支撑一 分界 阻力一 阻力二
+    // 1.12构建14 颜色进度条标尺：支撑二 支撑一 分界 阻力一 阻力二
+    // 绿到黄到红渐变条，现价位置白点标记加现价字，走到哪一段一眼看清
     var scaleView: some View {
-        let items: [(String, Color)] = [("支撑二", levelColor("support")), ("支撑一", levelColor("support")),
-                                        ("分界", Color(red: 1.0, green: 0.82, blue: 0.10)),
-                                        ("阻力一", levelColor("resistance")), ("阻力二", levelColor("resistance"))]
-        return ZStack(alignment: .top) {
-            Rectangle().fill(Color.white.opacity(0.35)).frame(height: 3)
-                .padding(.horizontal, 34).padding(.top, 8)
+        let names = ["支撑二", "支撑一", "多空分界", "阻力一", "阻力二"]
+        let labels = ["支撑二", "支撑一", "分界", "阻力一", "阻力二"]
+        let colors: [Color] = [levelColor("support"), levelColor("support"),
+                               Color(red: 1.0, green: 0.82, blue: 0.10),
+                               levelColor("resistance"), levelColor("resistance")]
+        let issue = store.selectedIssue
+        // 每档取中点价：支撑取下沿、阻力取上沿、分界取原值
+        let prices: [Double] = names.map { name in
+            guard let lv = issue?.levels.first(where: { $0.name == name }) else { return 0 }
+            if name == "阻力一" || name == "阻力二" { return lv.high }
+            return lv.low
+        }
+        let mid = store.midPrice
+        let hasScale = prices.allSatisfy { $0 > 0 } && prices[4] > prices[0]
+        // 现价在标尺上的位置0到1：档位等距，档内按价格比例插值
+        var fraction: Double = 0.5
+        var zoneText = "现价位置"
+        if hasScale && mid > 0 {
+            if mid <= prices[0] {
+                fraction = 0
+                zoneText = "现价在支撑二下方"
+            } else if mid >= prices[4] {
+                fraction = 1
+                zoneText = "现价在阻力二上方"
+            } else {
+                for i in 0..<4 where mid >= prices[i] && mid <= prices[i + 1] {
+                    let span = prices[i + 1] - prices[i]
+                    let inner = span > 0 ? (mid - prices[i]) / span : 0
+                    fraction = (Double(i) + inner) / 4.0
+                    zoneText = "现价在\(labels[i])与\(labels[i + 1])之间"
+                    break
+                }
+            }
+        }
+        let gradient = LinearGradient(
+            stops: [.init(color: levelColor("support"), location: 0),
+                    .init(color: levelColor("support"), location: 0.25),
+                    .init(color: Color(red: 1.0, green: 0.82, blue: 0.10), location: 0.5),
+                    .init(color: levelColor("resistance"), location: 0.75),
+                    .init(color: levelColor("resistance"), location: 1)],
+            startPoint: .leading, endPoint: .trailing)
+        return VStack(spacing: 6) {
+            HStack {
+                Text(zoneText).font(.footnote).bold().foregroundColor(.white.opacity(0.85))
+                Spacer()
+                Text(mid > 0 ? "现价 \(store.fmt(mid))" : "现价 --")
+                    .font(.footnote).bold()
+                    .foregroundColor(Color(red: 1.0, green: 0.82, blue: 0.10))
+            }
+            GeometryReader { geo in
+                let w = geo.size.width
+                let inset: CGFloat = 18
+                let trackW = max(w - inset * 2, 1)
+                let markerX = inset + trackW * CGFloat(fraction)
+                ZStack(alignment: .leading) {
+                    // 底条：整条渐变压暗
+                    Capsule().fill(gradient).opacity(0.28)
+                        .frame(width: trackW, height: 14)
+                        .offset(x: inset)
+                    // 进度：现价走到的部分亮色填满
+                    Capsule().fill(gradient)
+                        .frame(width: max(trackW * CGFloat(fraction), 14), height: 14)
+                        .offset(x: inset)
+                    // 五档圆点
+                    ForEach(0..<5, id: \.self) { i in
+                        Circle().fill(colors[i])
+                            .overlay(Circle().stroke(Color.white.opacity(0.85), lineWidth: 1.5))
+                            .frame(width: 16, height: 16)
+                            .position(x: inset + trackW * CGFloat(i) / 4.0, y: 11)
+                    }
+                    // 现价白点标记
+                    if hasScale && mid > 0 {
+                        Circle().fill(Color.white)
+                            .overlay(Circle().stroke(Color.black.opacity(0.55), lineWidth: 2))
+                            .frame(width: 20, height: 20)
+                            .shadow(color: .black.opacity(0.45), radius: 3, y: 1)
+                            .position(x: markerX, y: 11)
+                    }
+                }
+            }
+            .frame(height: 22)
             HStack(spacing: 0) {
-                ForEach(items, id: \.0) { item in
-                    VStack(spacing: 6) {
-                        Circle().fill(item.1).frame(width: 18, height: 18)
-                        Text(item.0).font(.subheadline).bold().foregroundColor(item.1)
+                ForEach(0..<5, id: \.self) { i in
+                    VStack(spacing: 1) {
+                        Text(labels[i]).font(.subheadline).bold().foregroundColor(colors[i])
+                        Text(prices[i] > 0 ? store.fmt(prices[i]) : "--")
+                            .font(.caption2).foregroundColor(.white.opacity(0.65))
+                            .lineLimit(1).minimumScaleFactor(0.65)
                     }
                     .frame(maxWidth: .infinity)
                 }
             }
         }
-        .padding(.vertical, 4)
+        .padding(.horizontal, 6)
+        .padding(.vertical, 6)
+        .background(purpleCard.opacity(0.65))
+        .cornerRadius(16)
     }
 
     func sparkline(color: Color) -> some View {
