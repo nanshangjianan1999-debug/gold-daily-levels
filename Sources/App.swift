@@ -2,7 +2,7 @@ import SwiftUI
 import Foundation
 import UIKit
 
-// 淑楠点位（1.12构建14）：黄金/白银每日点位分析切换 + 三源现货K线
+// 淑楠点位（1.13构建15）：黄金/白银每日点位分析切换 + 三源现货K线
 // （金十主/法布备/东财备自动切、K线北京时间桶对齐缺根自动补）+
 // 每日点位画线，点「更新点位」联网拉最新点位。桌面与标题左上角
 // 均显示「淑楠点位」。设置（品种/周期/历史线/可见根数）存本地，
@@ -12,7 +12,7 @@ import UIKit
 // 点位两种算法，切换栏下面两个按钮切换并记住，黄金白银都一样：
 // 网络版=楠宝算（联网拉中转最新期；白银拉 levels-silver.json 或
 // 黄金包内嵌 silverIssues，未上线就明示未上线，不拿本地数冒充）；
-// 本地版=自动算（本机按三源日线昨日高低收枢轴自动计算并明示）。
+// 本地版=自动算（07:00交易日切分只用已收日线，金十法布昨日高低收互校，枢轴加结构校准并明示；东财只有当日分钟只校现价）。
 
 let levelsURLString = "https://gold-levels.shunan.workers.dev/levels.json"
 let levelsCacheKey = "gold_levels_cache_v3"
@@ -298,6 +298,7 @@ final class LevelsStore: ObservableObject {
     private var breakoutRecalcKey: String = ""
     private var breakoutRecalcAt: Date? = nil
     private var lastComputeAtByMetal: [Metal: Date] = [:]
+    private var lastComputeDayByMetal: [Metal: Int64] = [:] // 交易日变了强制重算，不吃旧枢轴
 
     var midPrice: Double {
         if bid > 0 && ask > 0 { return (bid + ask) / 2 }
@@ -381,7 +382,7 @@ final class LevelsStore: ObservableObject {
             if let c = computedIssue { selectedDate = c.date }
             levelsStatus = computedIssue == nil
                 ? "本地版自动算加载中…"
-                : "本地版自动算：三源日线昨日高低收枢轴"
+                : "本地版自动算：金十法布互校昨日高低收枢轴"
         } else {
             if !userPickedDates.contains(metal),
                let first = issues.sorted(by: { $0.updatedAt > $1.updatedAt }).first {
@@ -487,7 +488,7 @@ final class LevelsStore: ObservableObject {
             if calcMode == .local && metal == m {
                 levelsStatus = computedIssue == nil
                     ? "本地版自动算等K线加载"
-                    : "本地版自动算：三源日线昨日高低收枢轴"
+                    : "本地版自动算：金十法布互校昨日高低收枢轴"
             }
             return
         }
@@ -528,38 +529,183 @@ final class LevelsStore: ObservableObject {
         }
     }
 
-    // MARK: 本地版自动算（黄金白银都一样，真实三源日线枢轴计算）
+    // MARK: 本地版自动算（1.13构建15校准：交易日07:00切分、只用已收日线、
+    // 金十/法布昨日高低收互校、枢轴+昨日今日高低+整数关口，阻力必在
+    // 现价上方、支撑必在现价下方；东财只有当日1分钟聚合，只校现价，
+    // 不拿当日未收聚合冒充昨日日线）
+
+    private struct DailyCal {
+        let prev: Candle
+        let today: Candle?
+        let prevDay: Int64
+        let complete: [Candle]
+        let source: String
+    }
+
+    // 日线校准：识别源时间戳口径（07:00交易日开始 / 零点日历日），
+    // 只认已收完的日线作昨日。旧版按北京零点切，凌晨会把未收完的
+    // 当日日线当昨日高低收，枢轴整天漂移，这是不准的主因之一。
+    private func calibratedDaily(symbol: String, list: [Candle], source: String) -> DailyCal? {
+        let off: Int64 = 28800
+        let now = Int64(Date().timeIntervalSince1970)
+        var clean: [Candle] = []
+        for c in list where AltSources.sane(symbol: symbol, price: c.c)
+            && AltSources.sane(symbol: symbol, price: c.h)
+            && AltSources.sane(symbol: symbol, price: c.l) && c.h > c.l {
+            clean.append(Candle(t: c.t, o: c.o,
+                                h: max(c.h, max(c.o, c.c)),
+                                l: min(c.l, min(c.o, c.c)), c: c.c, v: c.v))
+        }
+        clean.sort { $0.t < $1.t }
+        guard clean.count >= 3 else { return nil }
+        // 时间戳口径：多数日线落在北京时间07点=交易日开始戳；
+        // 落在零点=日历日戳（该日07:00开盘、次日06:00收盘）
+        let hours = clean.suffix(20).map { Int((($0.t + off) % 86400) / 3600) }
+        let sessionStamp = hours.filter { $0 >= 6 && $0 <= 8 }.count >= max(1, hours.count / 2)
+        func dayIndex(_ t: Int64) -> Int64 {
+            let bj = t + off
+            return bj >= 0 ? bj / 86400 : -((-bj + 86399) / 86400)
+        }
+        func completeAt(_ c: Candle) -> Int64 {
+            // 07点戳：次日06:00收（+23时）；零点戳：当日07开次日06收（+30时）
+            sessionStamp ? c.t + 23 * 3600 : dayIndex(c.t) * 86400 - off + 30 * 3600
+        }
+        // 同一交易日多根只留最后一根（最完整）
+        var byDay: [Int64: Candle] = [:]
+        for c in clean { byDay[dayIndex(c.t)] = c }
+        let days = byDay.keys.sorted()
+        var complete: [(day: Int64, bar: Candle)] = []
+        var incomplete: [(day: Int64, bar: Candle)] = []
+        for d in days {
+            guard let bar = byDay[d] else { continue }
+            if completeAt(bar) <= now { complete.append((d, bar)) }
+            else { incomplete.append((d, bar)) }
+        }
+        // 剔除周末/假日极小波幅残根，避免拿残根当昨日
+        if complete.count >= 8 {
+            let ranges = complete.suffix(15).map { $0.bar.h - $0.bar.l }.sorted()
+            let median = ranges[ranges.count / 2]
+            let stubMax = symbol == "XAGUSD" ? 0.03 : 3.0
+            complete = complete.filter { !($0.bar.h - $0.bar.l < median * 0.12 && $0.bar.h - $0.bar.l < stubMax) }
+        }
+        guard let prev = complete.last else { return nil }
+        // 当前交易日（07:00切分）；昨日太旧说明源已过期，不硬算
+        let curDay = dayIndex(now - 7 * 3600)
+        guard curDay - prev.day <= 5, prev.day <= curDay else { return nil }
+        let today = incomplete.last(where: { $0.day > prev.day })?.bar
+        return DailyCal(prev: prev.bar, today: today, prevDay: prev.day,
+                        complete: complete.map { $0.bar }, source: source)
+    }
 
     func recomputeLocal(force: Bool, for m: Metal) async {
+        let now = Date()
+        let curDayKey = Int64((now.timeIntervalSince1970 + 28800 - 7 * 3600) / 86400)
         if !force, computedIssues[m] != nil,
-           let at = lastComputeAtByMetal[m], Date().timeIntervalSince(at) < 300 { return }
+           let at = lastComputeAtByMetal[m], now.timeIntervalSince(at) < 300,
+           lastComputeDayByMetal[m] == curDayKey { return }
         let jin = Jin10Client.shared
-        var daily = await jin.candles(symbol: m.symbol, fetchSeconds: 86400,
-                                      lmt: 60, subscribe: false, waitForDisk: true) ?? []
-        if daily.count < 2, sourceMode == .auto,
-           let r = await AltSources.fetch(symbol: m.symbol, fetchSeconds: 86400, size: 60) {
-            daily = r.candles
+        var cals: [DailyCal] = []
+        if sourceMode == .eastmoney {
+            // 东财只有当日1分钟聚合，没有昨日完整日线；手动锁东财不偷切
+            if metal == m && calcMode == .local {
+                levelsStatus = "本地版自动算：东财只有当日分钟、没有昨日完整日线，切自动/金十/法布才能算枢轴"
+            }
+            return
         }
-        let clean = daily.filter { AltSources.sane(symbol: m.symbol, price: $0.c) && $0.h > $0.l }
-            .sorted { $0.t < $1.t }
-        guard clean.count >= 2 else { return }
-        // 最后一根是今日未收日线时，枢轴用昨日完整日线高低收
-        var cal = Calendar(identifier: .gregorian)
-        cal.timeZone = TimeZone(identifier: "Asia/Shanghai") ?? TimeZone.current
-        let todayStart = Int64(cal.startOfDay(for: Date()).timeIntervalSince1970)
-        let prev = clean.last(where: { $0.t < todayStart }) ?? clean[clean.count - 2]
-        let todayBar = clean.last(where: { $0.t >= todayStart })
+        if let daily = await jin.candles(symbol: m.symbol, fetchSeconds: 86400,
+                                         lmt: 60, subscribe: false, waitForDisk: true),
+           let cal = calibratedDaily(symbol: m.symbol, list: daily,
+                                     source: sourceMode == .fastbull ? "法布" : "金十") {
+            cals.append(cal)
+        }
+        if sourceMode == .auto,
+           let r = await AltSources.fetch(symbol: m.symbol, fetchSeconds: 86400,
+                                          size: 60, only: .fastbull),
+           let cal = calibratedDaily(symbol: m.symbol, list: r.candles, source: "法布") {
+            cals.append(cal)
+        }
+        guard !cals.isEmpty else {
+            if metal == m && calcMode == .local {
+                levelsStatus = "本地版自动算等已收日线（不拿未收日线硬算）"
+            }
+            return
+        }
+        // 三源校准：金十法布同交易日互校取均值；差太多取金十主源并明示；
+        // 交易日不同取较新的一家。东财只校现价，不参与昨日高低收。
+        let base = cals.max { $0.prevDay < $1.prevDay }!
+        var prev = base.prev
+        var calNote = "\(base.source)昨日高低收"
+        if cals.count >= 2 {
+            let a = cals[0], b = cals[1]
+            if a.prevDay == b.prevDay {
+                let tol = max(m == .silver ? 0.02 : 2.0, (a.prev.h - a.prev.l) * 0.05)
+                let diff = max(abs(a.prev.h - b.prev.h),
+                               max(abs(a.prev.l - b.prev.l), abs(a.prev.c - b.prev.c)))
+                if diff <= tol {
+                    prev = Candle(t: a.prev.t, o: (a.prev.o + b.prev.o) / 2,
+                                  h: (a.prev.h + b.prev.h) / 2,
+                                  l: (a.prev.l + b.prev.l) / 2,
+                                  c: (a.prev.c + b.prev.c) / 2, v: a.prev.v)
+                    calNote = "金十法布互校取均值"
+                } else {
+                    prev = a.prev
+                    calNote = "金十法布昨日高低收差\(String(format: "%.\(m.decimals)f", diff))，取金十主源"
+                }
+            } else {
+                calNote = "\(base.source)日线较新，取\(base.source)昨日高低收"
+            }
+        }
+        let todayBar = base.today ?? cals.compactMap { $0.today }.last
         let range = prev.h - prev.l
         guard range > 0 else { return }
+        // ATR14（已收日线真实波幅）定带宽和最小间隔，不再用单日波幅放大
+        let hist = base.complete
+        var trs: [Double] = []
+        for i in hist.indices where i > 0 {
+            let b = hist[i], pc = hist[i - 1].c
+            trs.append(max(b.h - b.l, max(abs(b.h - pc), abs(b.l - pc))))
+        }
+        let atr = trs.suffix(14).isEmpty ? range
+            : trs.suffix(14).reduce(0, +) / Double(min(14, trs.count))
         let pivot = (prev.h + prev.l + prev.c) / 3
-        let r1 = 2 * pivot - prev.l
-        let s1 = 2 * pivot - prev.h
-        let r2 = pivot + range
-        let s2 = pivot - range
-        let band = max(m == .silver ? 0.02 : 0.5, range * 0.04)
+        let r1c = 2 * pivot - prev.l
+        let s1c = 2 * pivot - prev.h
+        let r2c = pivot + range
+        let s2c = pivot - range
         let f3: (Double) -> String = { String(format: "%." + String(m.decimals) + "f", $0) }
-        let ref = midPrice > 0 && metal == m ? midPrice : (todayBar?.c ?? prev.c)
-        let nearPivot = abs(ref - pivot) <= range * 0.08
+        // 现价参考：实时中间价优先（报价新鲜才用），否则今日日线收/昨收
+        var ref = todayBar?.c ?? prev.c
+        if metal == m, bid > 0, ask > 0,
+           let at = quoteUpdatedAt, Date().timeIntervalSince(at) < 180,
+           AltSources.sane(symbol: m.symbol, price: midPrice),
+           abs(midPrice - prev.c) < prev.c * 0.15 {
+            ref = midPrice
+        }
+        // 结构校准：候选=经典枢轴档/昨日高低/今日高低/近5日高低/整数关口；
+        // 阻力一取现价上方最近候选、支撑一取现价下方最近候选，破位后
+        // 自动顺延下一档，绝不让阻力跑到现价下方、支撑跑到现价上方。
+        let minGap = max(m == .silver ? 0.01 : 1.0, atr * 0.03)
+        let step = m == .silver ? 0.5 : 10.0
+        let last5 = Array(hist.suffix(5))
+        let hi5 = last5.map { $0.h }.max() ?? prev.h
+        let lo5 = last5.map { $0.l }.min() ?? prev.l
+        let hi10 = hist.suffix(10).map { $0.h }.max() ?? hi5
+        let lo10 = hist.suffix(10).map { $0.l }.min() ?? lo5
+        var upCands = [r1c, r2c, prev.h, hi5, hi10, ceil(ref / step) * step,
+                       ceil((ref + minGap) / step) * step]
+        var dnCands = [s1c, s2c, prev.l, lo5, lo10, floor(ref / step) * step,
+                       floor((ref - minGap) / step) * step]
+        if let tb = todayBar { upCands.append(tb.h); dnCands.append(tb.l) }
+        let r1 = upCands.filter { $0 > ref + minGap }.min() ?? (ref + max(atr * 0.5, minGap * 2))
+        let s1 = dnCands.filter { $0 < ref - minGap }.max() ?? (ref - max(atr * 0.5, minGap * 2))
+        let r2 = (upCands + [r2c, r1 + atr * 0.6]).filter { $0 > max(r1, pivot) + minGap }.min()
+            ?? (max(r1, pivot) + max(atr * 0.6, minGap * 2))
+        let s2 = (dnCands + [s2c, s1 - atr * 0.6]).filter { $0 < min(s1, pivot) - minGap }.max()
+            ?? (min(s1, pivot) - max(atr * 0.6, minGap * 2))
+        let band = min(max(atr * 0.07, m == .silver ? 0.008 : 0.8),
+                       m == .silver ? 0.04 : 4.0)
+        let sBand = min(band, max(0.001, (ref - minGap * 0.5) - s1))
+        let nearPivot = abs(ref - pivot) <= atr * 0.06
         let direction: String
         let scenario: String
         if nearPivot {
@@ -572,13 +718,17 @@ final class LevelsStore: ObservableObject {
             direction = "偏空，反弹做空"
             scenario = "现价\(f3(ref))在多空分界\(f3(pivot))下方，反弹阻力一\(f3(r1))承压偏空，下看支撑一\(f3(s1))、支撑二\(f3(s2))；站回分界上方转震荡。"
         }
-        let note = "昨日高\(f3(prev.h))低\(f3(prev.l))收\(f3(prev.c))枢轴计算"
+        let df = DateFormatter()
+        df.dateFormat = "MM-dd"
+        df.timeZone = TimeZone(identifier: "Asia/Shanghai")
+        let prevDateText = df.string(from: Date(timeIntervalSince1970: TimeInterval(base.prevDay * 86400 - 28800 + 12 * 3600)))
+        let note = "\(prevDateText)交易日昨日高\(f3(prev.h))低\(f3(prev.l))收\(f3(prev.c))，\(calNote)，枢轴\(f3(pivot))，ATR\(f3(atr))"
         let levels = [
-            LevelItem(name: "阻力二", kind: "resistance", low: r2 - band, high: r2, note: "枢轴+昨日波幅，\(note)"),
-            LevelItem(name: "阻力一", kind: "resistance", low: r1 - band, high: r1, note: "第一阻力R1，\(note)"),
-            LevelItem(name: "多空分界", kind: "pivot", low: pivot, high: pivot, note: "日枢轴P，\(note)"),
-            LevelItem(name: "支撑一", kind: "support", low: s1, high: s1 + band, note: "第一支撑S1，\(note)"),
-            LevelItem(name: "支撑二", kind: "support", low: s2, high: s2 + band, note: "枢轴-昨日波幅，\(note)"),
+            LevelItem(name: "阻力二", kind: "resistance", low: r2, high: r2 + band, note: "上方下一结构档，\(note)"),
+            LevelItem(name: "阻力一", kind: "resistance", low: r1, high: r1 + band, note: "现价上方最近阻力（枢轴R1\(f3(r1c))/昨日今日高/整数关口校准），\(note)"),
+            LevelItem(name: "多空分界", kind: "pivot", low: pivot, high: pivot, note: "日枢轴P=(昨高+昨低+昨收)/3，\(note)"),
+            LevelItem(name: "支撑一", kind: "support", low: s1, high: s1 + sBand, note: "现价下方最近支撑（枢轴S1\(f3(s1c))/昨日今日低/整数关口校准），\(note)"),
+            LevelItem(name: "支撑二", kind: "support", low: s2, high: s2 + band, note: "下方下一结构档，\(note)"),
         ]
         let sessions = [
             SessionAnalysis(name: "亚盘", time: "08:10", direction: direction,
@@ -591,20 +741,22 @@ final class LevelsStore: ObservableObject {
                             scenario: "美盘波动大，破位顺势、未破位区间内不追，止损放分界\(f3(pivot))另一侧。",
                             keyLevel: "多空分界 \(f3(pivot))"),
             SessionAnalysis(name: "复盘", time: "次日05:20", direction: direction,
-                            scenario: "次日按新日线高低收重算枢轴点位。",
+                            scenario: "次日07:00新交易日按新已收日线高低收重算枢轴点位。",
                             keyLevel: "多空分界 \(f3(pivot))"),
         ]
         let iso = ISO8601DateFormatter()
         iso.formatOptions = [.withInternetDateTime]
         computedIssues[m] = LevelIssue(
             date: dateText(Date()), direction: direction, scenario: scenario,
-            event: "本地版自动算：本机按三源K线昨日高低收枢轴自动计算，仅供参考",
+            event: "本地版自动算：07:00交易日切分只用已收日线，金十法布昨日高低收互校（东财只有当日分钟只校现价），枢轴加昨日今日高低与整数关口校准，仅供参考",
             updatedAt: iso.string(from: Date()), levels: levels,
             title: "\(m.label)每日点位（本地版自动算）", sessions: sessions,
             slot: "computed", kind: "computed")
         lastComputeAtByMetal[m] = Date()
+        lastComputeDayByMetal[m] = curDayKey
         if metal == m && calcMode == .local {
             selectedDate = dateText(Date())
+            levelsStatus = "本地版自动算：\(calNote)，\(prevDateText)昨日高低收枢轴"
         }
     }
 
@@ -856,7 +1008,7 @@ struct ContentView: View {
                 }
                 .font(.footnote)
                 .foregroundColor(goldAccent)
-                Text("黄金/白银切换记住选择，两品种点位、K线、报价独立不串；白银3位小数。切换栏下面两个按钮选算法并记住，黄金白银都一样：网络版是楠宝算（联网拉最新期，白银网络版未上线时明示未上线），本地版是自动算（本机按三源日线昨日高低收枢轴自动计算）。手动选源四档记住选择：选自动才金十主、法布备（K线延迟约10-20分钟）、东财备（当日1分钟聚合、无买卖价）轮切；手动选哪家只看哪家，断了标未连接/已过期不偷切，选择与实际源在顶部标明。K线按北京时间周期桶对齐、缺根自动补齐，现价跌破支撑一或突破阻力一自动标过期并重算点位，现价实时买卖中间价每2-3秒刷新、最后一根K线实时续接。一天更新4次（北京时间）：08:10亚盘、14:30欧盘、20:00美盘、次日05:20复盘。周六周日为复盘报告+周一分析。打开App点「更新点位」即可，设置和历史点位覆盖装保留。")
+                Text("黄金/白银切换记住选择，两品种点位、K线、报价独立不串；白银3位小数。切换栏下面两个按钮选算法并记住，黄金白银都一样：网络版是楠宝算（联网拉最新期，白银网络版未上线时明示未上线），本地版是自动算（07:00交易日切分只用已收日线，金十法布昨日高低收互校，枢轴加昨日今日高低与整数关口校准，阻力在现价上方、支撑在现价下方；东财只有当日分钟只校现价）。手动选源四档记住选择：选自动才金十主、法布备（K线延迟约10-20分钟）、东财备（当日1分钟聚合、无买卖价）轮切；手动选哪家只看哪家，断了标未连接/已过期不偷切，选择与实际源在顶部标明。K线按北京时间周期桶对齐、缺根自动补齐，现价跌破支撑一或突破阻力一自动标过期并重算点位，现价实时买卖中间价每2-3秒刷新、最后一根K线实时续接。一天更新4次（北京时间）：08:10亚盘、14:30欧盘、20:00美盘、次日05:20复盘。周六周日为复盘报告+周一分析。打开App点「更新点位」即可，设置和历史点位覆盖装保留。")
                     .font(.footnote)
                     .foregroundColor(.gray)
                 Text("淑楠点位 v\(GoldLevelsUpdateChecker.currentVersion) 构建\(GoldLevelsUpdateChecker.currentBuild)")

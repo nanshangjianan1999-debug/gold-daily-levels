@@ -14,8 +14,8 @@ targets:
         INFOPLIST_KEY_CFBundleDisplayName: "淑楠点位"
         GENERATE_INFOPLIST_FILE: true
         TARGETED_DEVICE_FAMILY: "1"
-        MARKETING_VERSION: "1.12"
-        CURRENT_PROJECT_VERSION: "14"
+        MARKETING_VERSION: "1.13"
+        CURRENT_PROJECT_VERSION: "15"
     preBuildScripts:
       - name: MakeIcon
         script: |
