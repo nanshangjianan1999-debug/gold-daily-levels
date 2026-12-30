@@ -36,7 +36,7 @@ enum GoldLevelsUpdateChecker {
         return Int(raw.trimmingCharacters(in: .whitespaces)) ?? 13
     }
     static var currentVersion: String {
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.13"
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.14"
     }
 
     private static func intValue(_ v: Any?) -> Int? {

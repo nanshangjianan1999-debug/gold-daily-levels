@@ -2,7 +2,7 @@ import SwiftUI
 import Foundation
 import UIKit
 
-// 淑楠点位（1.13构建15）：黄金/白银每日点位分析切换 + 三源现货K线
+// 淑楠点位（1.14构建16）：黄金/白银每日点位分析切换 + 三源现货K线
 // （金十主/法布备/东财备自动切、K线北京时间桶对齐缺根自动补）+
 // 每日点位画线，点「更新点位」联网拉最新点位。桌面与标题左上角
 // 均显示「淑楠点位」。设置（品种/周期/历史线/可见根数）存本地，
@@ -1265,13 +1265,37 @@ struct ContentView: View {
                     .init(color: levelColor("resistance"), location: 0.75),
                     .init(color: levelColor("resistance"), location: 1)],
             startPoint: .leading, endPoint: .trailing)
+        // 1.14构建16 进度条方向大字：左边支撑绿右边阻力红中间分界黄
+        // 白点在分界左边偏空转弱，右边偏多，一眼看清方向
+        let boundaryPrice = prices[2]
+        let directionBig = (hasScale && mid > 0 && boundaryPrice > 0)
+            ? (mid >= boundaryPrice ? "偏多" : "偏空") : "方向"
+        let directionColor: Color = directionBig == "偏多" ? levelColor("resistance")
+            : directionBig == "偏空" ? levelColor("support") : .white
+        let directionHint = (hasScale && mid > 0 && boundaryPrice > 0)
+            ? (mid >= boundaryPrice ? "白点在分界右边 · 站上分界偏多" : "白点在分界左边 · 分界下方偏空转弱")
+            : "白点是现价 · 左边支撑 · 右边阻力"
         return VStack(spacing: 6) {
-            HStack {
-                Text(zoneText).font(.footnote).bold().foregroundColor(.white.opacity(0.85))
+            HStack(alignment: .center, spacing: 10) {
+                Text(directionBig)
+                    .font(.system(size: 34, weight: .heavy))
+                    .foregroundColor(directionColor)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(zoneText).font(.footnote).bold().foregroundColor(.white.opacity(0.9))
+                    Text(directionHint).font(.caption2).foregroundColor(.white.opacity(0.65))
+                }
                 Spacer()
                 Text(mid > 0 ? "现价 \(store.fmt(mid))" : "现价 --")
                     .font(.footnote).bold()
                     .foregroundColor(Color(red: 1.0, green: 0.82, blue: 0.10))
+            }
+            HStack(spacing: 0) {
+                Text("低 ← 支撑").font(.caption).bold().foregroundColor(levelColor("support"))
+                Spacer()
+                Text("分界").font(.caption).bold()
+                    .foregroundColor(Color(red: 1.0, green: 0.82, blue: 0.10))
+                Spacer()
+                Text("阻力 → 高").font(.caption).bold().foregroundColor(levelColor("resistance"))
             }
             GeometryReader { geo in
                 let w = geo.size.width
