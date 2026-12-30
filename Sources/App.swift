@@ -2,7 +2,7 @@ import SwiftUI
 import Foundation
 import UIKit
 
-// 淑楠点位（1.15构建17）：黄金/白银每日点位分析切换 + 三源现货K线
+// 淑楠点位（1.16构建18）：黄金/白银每日点位分析切换 + 三源现货K线
 // （金十主/法布备/东财备自动切、K线北京时间桶对齐缺根自动补）+
 // 每日点位画线，点「更新点位」联网拉最新点位。桌面与标题左上角
 // 均显示「淑楠点位」。设置（品种/周期/历史线/可见根数）存本地，
@@ -1221,7 +1221,7 @@ struct ContentView: View {
         .cornerRadius(28)
     }
 
-    // 1.15构建17 颜色进度条标尺按价位排序：五档从低到高排在条上
+    // 1.16构建18 颜色进度条标尺按价位排序+方向箭头在进度条上面：五档从低到高排在条上
     // 本地版分界可能高于阻力一（如分界3568、阻力一3534），不能写死
     // 支撑二/支撑一/分界/阻力一/阻力二顺序，否则价位看着倒挂。排序后
     // 标签、颜色、圆点、现价白点都跟着真实价位走，左低右高。
@@ -1300,6 +1300,31 @@ struct ContentView: View {
                 Spacer()
                 Text("阻力 → 高").font(.caption).bold().foregroundColor(levelColor("resistance"))
             }
+            // 方向箭头在进度条上面：偏空大箭头向左（绿），偏多向右（红）
+            HStack(spacing: 8) {
+                if directionBig == "偏空" {
+                    Image(systemName: "arrow.left")
+                        .font(.system(size: 30, weight: .heavy))
+                    Text("方向箭头 偏空向左").font(.headline).bold()
+                    Image(systemName: "arrow.left")
+                        .font(.system(size: 30, weight: .heavy))
+                } else if directionBig == "偏多" {
+                    Image(systemName: "arrow.right")
+                        .font(.system(size: 30, weight: .heavy))
+                    Text("方向箭头 偏多向右").font(.headline).bold()
+                    Image(systemName: "arrow.right")
+                        .font(.system(size: 30, weight: .heavy))
+                } else {
+                    Image(systemName: "arrow.left.and.right")
+                        .font(.system(size: 26, weight: .heavy))
+                    Text("方向箭头 待现价").font(.headline).bold()
+                }
+            }
+            .foregroundColor(directionColor)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 5)
+            .background(directionColor.opacity(0.16))
+            .cornerRadius(12)
             GeometryReader { geo in
                 let w = geo.size.width
                 let inset: CGFloat = 18
