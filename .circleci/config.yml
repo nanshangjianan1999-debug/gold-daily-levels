@@ -1,4 +1,4 @@
-# 淑楠点位1.8构建10（黄金白银切换三源） + 淑楠现货金银交易1.6构建6 iOS 未签名 IPA（CircleCI 免费额度，m4pro.medium）
+# 淑楠点位1.8构建10（黄金白银切换三源） + 淑楠交易1.8构建8 iOS 未签名 IPA（CircleCI 免费额度，m4pro.medium）
 # 两 job 各自硬校验手动选源四档、同时跑互不覆盖；spot 子目录构建。
 # 主源中转 > Pages 兜底 > raw 兜底；构建号硬校验，升构建号必须同步改 project.yml 与本文件。
 version: 2.1
@@ -78,12 +78,12 @@ jobs:
     steps:
       - checkout
       - run:
-          name: Verify spot trade bundle id, build 6 and manual source switch
+          name: Verify spot trade bundle id, build 8 and manual source switch
           command: |
             set -e
             cd spot-gold-silver-trade
-            grep -q 'CURRENT_PROJECT_VERSION: "7"' project.yml
-            grep -q 'MARKETING_VERSION: "1.6"' project.yml
+            grep -q 'CURRENT_PROJECT_VERSION: "8"' project.yml
+            grep -q 'MARKETING_VERSION: "1.8"' project.yml
             grep -q 'PRODUCT_BUNDLE_IDENTIFIER: com.li.spottrading' project.yml
             grep -q 'INFOPLIST_KEY_CFBundleDisplayName: "淑楠现货金银交易"' project.yml
             grep -q 'let tradeURLString = "https://gold-levels.shunan.workers.dev/trade.json"' Sources/App.swift
@@ -106,7 +106,7 @@ jobs:
             cd spot-gold-silver-trade
             xcodegen generate
       - run:
-          name: Archive spot trade unsigned IPA (build 6)
+          name: Archive spot trade unsigned IPA (build 8)
           command: |
             set -e
             cd spot-gold-silver-trade
@@ -124,9 +124,9 @@ jobs:
             cp -R build/SpotGoldSilverTrade.xcarchive/Products/Applications/SpotGoldSilverTrade.app Payload/
             test -f Payload/SpotGoldSilverTrade.app/Info.plist
             /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' Payload/SpotGoldSilverTrade.app/Info.plist | tee spot-ipa-build-number.txt
-            grep -qx '6' spot-ipa-build-number.txt
+            grep -qx '8' spot-ipa-build-number.txt
             /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Payload/SpotGoldSilverTrade.app/Info.plist | tee spot-ipa-version.txt
-            grep -qx '1.6' spot-ipa-version.txt
+            grep -qx '1.8' spot-ipa-version.txt
             /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' Payload/SpotGoldSilverTrade.app/Info.plist | tee spot-ipa-bundle-id.txt
             grep -qx 'com.li.spottrading' spot-ipa-bundle-id.txt
             zip -qry SpotGoldSilverTrade-unsigned.ipa Payload
