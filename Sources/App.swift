@@ -2,15 +2,39 @@ import SwiftUI
 import Foundation
 import UIKit
 
-// 淑楠每日点位：三源现货黄金K线（金十主/法布备/东财备自动切、
-// K线北京时间桶对齐缺根自动补）+ 每日点位画线，点「更新点位」联网拉最新点位。
-// 设置（周期/历史线/可见根数）存本地，覆盖装更新保留不重置。
-// 点位源顺序：中转主源 > GitHub Pages 兜底 > GitHub raw 兜底（无登录可拉，不含账号信息）。一天更新4次：08:10亚盘/14:30欧盘/20:00美盘/次日05:20复盘（北京时间）。
+// 淑楠点位（1.8构建10）：黄金/白银每日点位分析切换 + 三源现货K线
+// （金十主/法布备/东财备自动切、K线北京时间桶对齐缺根自动补）+
+// 每日点位画线，点「更新点位」联网拉最新点位。桌面与标题左上角
+// 均显示「淑楠点位」。设置（品种/周期/历史线/可见根数）存本地，
+// 覆盖装更新保留不重置。点位源顺序：中转主源 > GitHub Pages 兜底
+// > GitHub raw 兜底（无登录可拉，不含账号信息）。一天更新4次：
+// 08:10亚盘/14:30欧盘/20:00美盘/次日05:20复盘（北京时间）。
+// 白银点位：优先服务端 levels-silver.json（或黄金包内嵌
+// silverIssues/silver.issues）；服务端未上线时本机按三源白银
+// 日线昨日高低收枢轴自动计算并在页面明示，不冒充服务端分析。
 
 let levelsURLString = "https://gold-levels.shunan.workers.dev/levels.json"
 let levelsCacheKey = "gold_levels_cache_v2"
 let levelsFallbackURLString = "https://nanshangjianan1999-debug.github.io/gold-daily-levels/levels.json"
 let levelsRawFallbackURLString = "https://raw.githubusercontent.com/nanshangjianan1999-debug/gold-daily-levels/main/levels.json"
+let silverLevelsURLString = "https://gold-levels.shunan.workers.dev/levels-silver.json"
+let silverLevelsCacheKey = "silver_levels_cache_v1"
+let silverLevelsFallbackURLString = "https://nanshangjianan1999-debug.github.io/gold-daily-levels/levels-silver.json"
+let silverLevelsRawFallbackURLString = "https://raw.githubusercontent.com/nanshangjianan1999-debug/gold-daily-levels/main/levels-silver.json"
+
+// 品种：黄金2位小数、白银3位小数独立算，切换记住选择
+enum Metal: String, CaseIterable {
+    case gold, silver
+    var symbol: String { self == .silver ? "XAGUSD" : "XAUUSD" }
+    var label: String { self == .silver ? "白银" : "黄金" }
+    var decimals: Int { self == .silver ? 3 : 2 }
+    static var current: Metal {
+        Metal(rawValue: UserDefaults.standard.string(forKey: "goldLevelsMetalV1") ?? "") ?? .gold
+    }
+    static func save(_ m: Metal) {
+        UserDefaults.standard.set(m.rawValue, forKey: "goldLevelsMetalV1")
+    }
+}
 
 struct Candle: Identifiable {
     var id: Int64 { t }
@@ -146,9 +170,20 @@ struct LevelIssue: Codable, Identifiable {
     }
 }
 
+struct SilverLevelsPayload: Codable {
+    let issues: [LevelIssue]
+}
+
 struct LevelsPayload: Codable {
     let generatedAt: String?
+    let symbol: String?
     let issues: [LevelIssue]
+    let silverIssues: [LevelIssue]?
+    let silver: SilverLevelsPayload?
+    // 黄金包内嵌的白银点位（服务端上线后二选一即可）
+    var embeddedSilverIssues: [LevelIssue] {
+        silverIssues ?? silver?.issues ?? []
+    }
 }
 
 struct ChartPeriod: Identifiable, Equatable {
@@ -204,6 +239,7 @@ let seedIssues: [LevelIssue] = [
 
 @MainActor
 final class LevelsStore: ObservableObject {
+    @Published var metal: Metal = Metal.current // 黄金/白银切换记住
     @Published var candles: [Candle] = []
     @Published var bid: Double = 0
     @Published var ask: Double = 0
@@ -211,14 +247,29 @@ final class LevelsStore: ObservableObject {
     @Published var period: ChartPeriod =
         chartPeriods.first(where: { $0.name == UserDefaults.standard.string(forKey: "goldLevelsPeriodV1") })
         ?? chartPeriods[0]
-    @Published var issues: [LevelIssue] = seedIssues
-    @Published var selectedDate: String = "2026-12-23"
+    @Published var goldIssues: [LevelIssue] = seedIssues
+    @Published var silverIssues: [LevelIssue] = [] // 服务端白银点位
+    @Published var computedSilverIssue: LevelIssue? = nil // 本机枢轴计算
+    // 当前品种点位列表：白银有服务端用服务端，没有用本机计算
+    var issues: [LevelIssue] {
+        if metal == .gold { return goldIssues }
+        if !silverIssues.isEmpty { return silverIssues }
+        return computedSilverIssue.map { [$0] } ?? []
+    }
+    var silverIsComputed: Bool { metal == .silver && silverIssues.isEmpty }
+    private var selectedDates: [Metal: String] = [.gold: "2026-12-23"]
+    @Published var selectedDate: String = "2026-12-23" {
+        didSet { selectedDates[metal] = selectedDate }
+    }
     @Published var showHistory: Bool =
         UserDefaults.standard.object(forKey: "goldLevelsShowHistoryV1") as? Bool ?? true
     @Published var sourceLabel: String = "选择自动·实际金十主源"
     @Published var sourceMode: SourceMode = SourceMode.current // 手动选源四档记住
     @Published var status: String = "加载中…"
-    @Published var levelsStatus: String = "内置点位，点更新拉最新"
+    private var levelsStatusByMetal: [Metal: String] = [:]
+    @Published var levelsStatus: String = "内置点位，点更新拉最新" {
+        didSet { levelsStatusByMetal[metal] = levelsStatus }
+    }
     @Published var updating: Bool = false
     @Published var quoteUpdatedAt: Date? = nil
     // 破支撑一/阻力一自动重算：现价破位即标过期并自动重拉中转
@@ -226,6 +277,7 @@ final class LevelsStore: ObservableObject {
     @Published var breakoutText: String = ""
     private var breakoutRecalcKey: String = ""
     private var breakoutRecalcAt: Date? = nil
+    private var lastSilverComputeAt: Date? = nil
 
     var midPrice: Double {
         if bid > 0 && ask > 0 { return (bid + ask) / 2 }
@@ -236,10 +288,22 @@ final class LevelsStore: ObservableObject {
         issues.filter { $0.date == selectedDate }.sorted { $0.updatedAt > $1.updatedAt }.first ?? issues.first
     }
 
+    // 当前品种价格格式：黄金2位、白银3位
+    func fmt(_ v: Double) -> String {
+        String(format: "%.\(metal.decimals)f", v)
+    }
+    func fmtSigned(_ v: Double) -> String {
+        String(format: "%+.\(metal.decimals)f", v)
+    }
+
     private var quoteTask: Task<Void, Never>?
 
     func start() {
         loadCachedLevels()
+        if metal == .silver {
+            selectedDate = selectedDates[.silver] ?? selectedDate
+            levelsStatus = levelsStatusByMetal[.silver] ?? "白银点位加载中…"
+        }
         quoteTask?.cancel()
         quoteTask = Task { [weak self] in
             guard let self else { return }
@@ -249,6 +313,23 @@ final class LevelsStore: ObservableObject {
                 try? await Task.sleep(nanoseconds: 2_500_000_000)
                 await self.refreshQuote()
             }
+        }
+    }
+
+    // 黄金/白银切换：清旧品种K线报价防串品种，各自日期/点位状态保留
+    func switchMetal(_ m: Metal) {
+        guard m != metal else { return }
+        Metal.save(m)
+        metal = m
+        candles = []; bid = 0; ask = 0; quoteUpdatedAt = nil
+        breakoutText = ""; tickCount = 0
+        selectedDate = selectedDates[m] ?? issues.first?.date ?? selectedDate
+        levelsStatus = levelsStatusByMetal[m]
+            ?? (m == .silver ? "白银点位加载中…" : "内置点位，点更新拉最新")
+        status = "\(m.label)\(m.symbol)加载中…"
+        Task {
+            await updateLevels()
+            await loadCandles()
         }
     }
 
@@ -273,29 +354,44 @@ final class LevelsStore: ObservableObject {
         UserDefaults.standard.set(showHistory, forKey: "goldLevelsShowHistoryV1")
     }
 
-    // MARK: 点位联网更新
+    // MARK: 点位联网更新（按当前品种拉，黄金包可内嵌白银）
 
     func loadCachedLevels() {
-        guard let data = UserDefaults.standard.data(forKey: levelsCacheKey),
-              let payload = try? JSONDecoder().decode(LevelsPayload.self, from: data),
-              !payload.issues.isEmpty else { return }
-        applyIssues(payload.issues)
-        levelsStatus = "已载入本地缓存点位"
-    }
-
-    func applyIssues(_ list: [LevelIssue]) {
-        let sorted = list.sorted { $0.updatedAt > $1.updatedAt }
-        issues = sorted
-        if let first = sorted.first {
-            selectedDate = first.date
+        if let data = UserDefaults.standard.data(forKey: levelsCacheKey),
+           let payload = try? JSONDecoder().decode(LevelsPayload.self, from: data),
+           !payload.issues.isEmpty {
+            applyIssues(payload.issues, for: .gold)
+            if !payload.embeddedSilverIssues.isEmpty {
+                applyIssues(payload.embeddedSilverIssues, for: .silver)
+            }
+            if metal == .gold { levelsStatus = "已载入本地缓存点位" }
+        }
+        if let data = UserDefaults.standard.data(forKey: silverLevelsCacheKey),
+           let payload = try? JSONDecoder().decode(LevelsPayload.self, from: data),
+           !payload.issues.isEmpty {
+            applyIssues(payload.issues, for: .silver)
+            if metal == .silver { levelsStatus = "已载入本地缓存白银点位" }
         }
     }
 
-    func updateLevels() async {
-        updating = true
-        defer { updating = false }
-        var lastError = ""
-        for baseString in [levelsURLString, levelsFallbackURLString, levelsRawFallbackURLString] {
+    func applyIssues(_ list: [LevelIssue], for m: Metal) {
+        let sorted = list.sorted { $0.updatedAt > $1.updatedAt }
+        if m == .gold { goldIssues = sorted } else { silverIssues = sorted }
+        guard let first = sorted.first else { return }
+        // 只在当前品种且选中日期已不在列表时跳最新，
+        // 看历史时自动更新不把人拽回最新一期
+        if m == metal {
+            if !sorted.contains(where: { $0.date == selectedDate }) {
+                selectedDate = first.date
+            }
+        } else if selectedDates[m] == nil
+                    || !sorted.contains(where: { $0.date == selectedDates[m] }) {
+            selectedDates[m] = first.date
+        }
+    }
+
+    private func fetchLevelsPayload(urlStrings: [String]) async -> (Data, LevelsPayload)? {
+        for baseString in urlStrings {
             guard let base = URL(string: baseString) else { continue }
             var comps = URLComponents(url: base, resolvingAgainstBaseURL: false)
             comps?.queryItems = [URLQueryItem(name: "t", value: String(Int(Date().timeIntervalSince1970)))]
@@ -303,23 +399,137 @@ final class LevelsStore: ObservableObject {
             var req = URLRequest(url: url, timeoutInterval: 15)
             req.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
             req.setValue("no-cache", forHTTPHeaderField: "Cache-Control")
-            do {
-                let (data, resp) = try await URLSession.shared.data(for: req)
-                let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
-                guard code == 200 else { lastError = "HTTP\(code)"; continue }
-                let payload = try JSONDecoder().decode(LevelsPayload.self, from: data)
-                guard !payload.issues.isEmpty else { lastError = "点位为空"; continue }
-                UserDefaults.standard.set(data, forKey: levelsCacheKey)
-                applyIssues(payload.issues)
-                let latest = payload.issues.sorted { $0.updatedAt > $1.updatedAt }.first
-                levelsStatus = "点位已更新，最新 \(latest?.date ?? "")"
-                return
-            } catch {
-                lastError = String(describing: error)
-                continue
-            }
+            guard let (data, resp) = try? await URLSession.shared.data(for: req),
+                  (resp as? HTTPURLResponse)?.statusCode == 200,
+                  let payload = try? JSONDecoder().decode(LevelsPayload.self, from: data),
+                  !payload.issues.isEmpty else { continue }
+            return (data, payload)
         }
-        levelsStatus = "点位更新失败（\(lastError.prefix(80))），显示缓存"
+        return nil
+    }
+
+    func updateLevels() async {
+        updating = true
+        defer { updating = false }
+        if metal == .silver {
+            // 白银：服务端 levels-silver.json 三地址；拉不到用本机枢轴计算
+            if let (data, payload) = await fetchLevelsPayload(
+                urlStrings: [silverLevelsURLString, silverLevelsFallbackURLString, silverLevelsRawFallbackURLString]),
+               payload.symbol == nil || payload.symbol == "XAGUSD" {
+                UserDefaults.standard.set(data, forKey: silverLevelsCacheKey)
+                applyIssues(payload.issues, for: .silver)
+                let latest = payload.issues.sorted { $0.updatedAt > $1.updatedAt }.first
+                if metal == .silver {
+                    levelsStatus = "白银点位已更新，最新 \(latest?.date ?? "")"
+                }
+                return
+            }
+            await recomputeSilver(force: true)
+            if metal == .silver {
+                levelsStatus = computedSilverIssue == nil
+                    ? "白银服务端点位未上线，本机计算等K线加载"
+                    : "白银服务端点位未上线，本机按三源K线枢轴计算"
+            }
+            return
+        }
+        if let (data, payload) = await fetchLevelsPayload(
+            urlStrings: [levelsURLString, levelsFallbackURLString, levelsRawFallbackURLString]) {
+            UserDefaults.standard.set(data, forKey: levelsCacheKey)
+            applyIssues(payload.issues, for: .gold)
+            if !payload.embeddedSilverIssues.isEmpty {
+                applyIssues(payload.embeddedSilverIssues, for: .silver)
+            }
+            let latest = payload.issues.sorted { $0.updatedAt > $1.updatedAt }.first
+            if metal == .gold {
+                levelsStatus = "点位已更新，最新 \(latest?.date ?? "")"
+            }
+            return
+        }
+        if metal == .gold {
+            levelsStatus = "点位更新失败，显示缓存"
+        }
+    }
+
+    // MARK: 白银本机枢轴点位（服务端未上线时，真实三源日线计算）
+
+    func recomputeSilver(force: Bool) async {
+        guard silverIssues.isEmpty else { return }
+        if !force, computedSilverIssue != nil,
+           let at = lastSilverComputeAt, Date().timeIntervalSince(at) < 300 { return }
+        let jin = Jin10Client.shared
+        var daily = await jin.candles(symbol: "XAGUSD", fetchSeconds: 86400,
+                                      lmt: 60, subscribe: false, waitForDisk: true) ?? []
+        if daily.count < 2, sourceMode == .auto,
+           let r = await AltSources.fetch(symbol: "XAGUSD", fetchSeconds: 86400, size: 60) {
+            daily = r.candles
+        }
+        let clean = daily.filter { AltSources.sane(symbol: "XAGUSD", price: $0.c) && $0.h > $0.l }
+            .sorted { $0.t < $1.t }
+        guard clean.count >= 2 else { return }
+        // 最后一根是今日未收日线时，枢轴用昨日完整日线高低收
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: "Asia/Shanghai") ?? TimeZone.current
+        let todayStart = Int64(cal.startOfDay(for: Date()).timeIntervalSince1970)
+        let prev = clean.last(where: { $0.t < todayStart }) ?? clean[clean.count - 2]
+        let todayBar = clean.last(where: { $0.t >= todayStart })
+        let range = prev.h - prev.l
+        guard range > 0 else { return }
+        let pivot = (prev.h + prev.l + prev.c) / 3
+        let r1 = 2 * pivot - prev.l
+        let s1 = 2 * pivot - prev.h
+        let r2 = pivot + range
+        let s2 = pivot - range
+        let band = max(0.02, range * 0.04)
+        let f3: (Double) -> String = { String(format: "%.3f", $0) }
+        let ref = midPrice > 0 && metal == .silver ? midPrice : (todayBar?.c ?? prev.c)
+        let nearPivot = abs(ref - pivot) <= range * 0.08
+        let direction: String
+        let scenario: String
+        if nearPivot {
+            direction = "震荡，区间高抛低吸"
+            scenario = "现价\(f3(ref))在多空分界\(f3(pivot))附近，站稳阻力一\(f3(r1))上方转强看\(f3(r2))；跌破支撑一\(f3(s1))转弱看\(f3(s2))，区间内不追单。"
+        } else if ref > pivot {
+            direction = "偏多，回调做多"
+            scenario = "现价\(f3(ref))站上多空分界\(f3(pivot))，回调支撑一\(f3(s1))不破偏多，上看阻力一\(f3(r1))、阻力二\(f3(r2))；跌回分界下方转震荡。"
+        } else {
+            direction = "偏空，反弹做空"
+            scenario = "现价\(f3(ref))在多空分界\(f3(pivot))下方，反弹阻力一\(f3(r1))承压偏空，下看支撑一\(f3(s1))、支撑二\(f3(s2))；站回分界上方转震荡。"
+        }
+        let note = "昨日高\(f3(prev.h))低\(f3(prev.l))收\(f3(prev.c))枢轴计算"
+        let levels = [
+            LevelItem(name: "阻力二", kind: "resistance", low: r2 - band, high: r2, note: "枢轴+昨日波幅，\(note)"),
+            LevelItem(name: "阻力一", kind: "resistance", low: r1 - band, high: r1, note: "第一阻力R1，\(note)"),
+            LevelItem(name: "多空分界", kind: "pivot", low: pivot, high: pivot, note: "日枢轴P，\(note)"),
+            LevelItem(name: "支撑一", kind: "support", low: s1, high: s1 + band, note: "第一支撑S1，\(note)"),
+            LevelItem(name: "支撑二", kind: "support", low: s2, high: s2 + band, note: "枢轴-昨日波幅，\(note)"),
+        ]
+        let sessions = [
+            SessionAnalysis(name: "亚盘", time: "08:10", direction: direction,
+                            scenario: "守多空分界\(f3(pivot))看阻力一\(f3(r1))，破支撑一\(f3(s1))转弱。",
+                            keyLevel: "多空分界 \(f3(pivot))"),
+            SessionAnalysis(name: "欧盘", time: "14:30", direction: direction,
+                            scenario: "站稳阻力一\(f3(r1))看阻力二\(f3(r2))，跌破支撑一\(f3(s1))看支撑二\(f3(s2))。",
+                            keyLevel: "阻力一 \(f3(r1)) / 支撑一 \(f3(s1))"),
+            SessionAnalysis(name: "美盘", time: "20:00", direction: direction,
+                            scenario: "美盘波动大，破位顺势、未破位区间内不追，止损放分界\(f3(pivot))另一侧。",
+                            keyLevel: "多空分界 \(f3(pivot))"),
+            SessionAnalysis(name: "复盘", time: "次日05:20", direction: direction,
+                            scenario: "次日按新日线高低收重算枢轴点位。",
+                            keyLevel: "多空分界 \(f3(pivot))"),
+        ]
+        let iso = ISO8601DateFormatter()
+        iso.formatOptions = [.withInternetDateTime]
+        computedSilverIssue = LevelIssue(
+            date: dateText(Date()), direction: direction, scenario: scenario,
+            event: "白银服务端每日分析未上线，本机按三源K线昨日高低收枢轴自动计算，仅供参考",
+            updatedAt: iso.string(from: Date()), levels: levels,
+            title: "白银每日点位（本机计算）", sessions: sessions,
+            slot: "computed", kind: "computed")
+        lastSilverComputeAt = Date()
+        if metal == .silver, silverIssues.isEmpty,
+           !issues.contains(where: { $0.date == selectedDate }) {
+            selectedDate = dateText(Date())
+        }
     }
 
     // MARK: 三源K线（金十主/法布备/东财备自动切，缺根自动补）
@@ -327,34 +537,41 @@ final class LevelsStore: ObservableObject {
     private var tickCount = 0
 
     func loadCandles() async {
+        let m = metal
+        let p = period
         let want = 2000
         let jin = Jin10Client.shared
-        if let base = await jin.candles(symbol: "XAUUSD",
-                                        fetchSeconds: period.baseSeconds,
-                                        lmt: want * period.factor,
+        if let base = await jin.candles(symbol: m.symbol,
+                                        fetchSeconds: p.baseSeconds,
+                                        lmt: want * p.factor,
                                         subscribe: true,
                                         waitForDisk: true),
            !base.isEmpty {
-            candles = Array(aggregateCandles(base, periodSec: period.seconds).suffix(want))
+            guard metal == m, period == p else { return } // 切换后旧结果不串品种/周期
+            candles = Array(aggregateCandles(base, periodSec: p.seconds).suffix(want))
             sourceLabel = jin.sourceStateText()
             status = "\(jin.statusText) · K线 \(candles.count) 根"
-            if let q = await jin.quote(symbol: "XAUUSD") {
+            if let q = await jin.quote(symbol: m.symbol) {
+                guard metal == m else { return }
                 bid = min(q.bid, q.ask); ask = max(q.bid, q.ask)
                 quoteUpdatedAt = q.at
             }
             extendWithLivePrice()
+            if m == .silver { await recomputeSilver(force: false) }
             return
         }
+        guard metal == m, period == p else { return }
         // 手动选源没数据如实标未连接，不偷切；只有自动才法布→东财直拉兜底
         if sourceMode != .auto {
             sourceLabel = jin.sourceStateText()
             status = "\(jin.statusText) · K线暂无（手动不自动切源）"
             return
         }
-        if let r = await AltSources.fetch(symbol: "XAUUSD",
-                                          fetchSeconds: period.seconds,
+        if let r = await AltSources.fetch(symbol: m.symbol,
+                                          fetchSeconds: p.seconds,
                                           size: want),
            !r.candles.isEmpty {
+            guard metal == m, period == p else { return }
             candles = Array(r.candles.suffix(want))
             sourceLabel = "选择自动·实际\(r.source)备用"
             status = "\(r.source)备用 · K线 \(candles.count) 根（金十恢复自动切回）"
@@ -363,14 +580,18 @@ final class LevelsStore: ObservableObject {
                 quoteUpdatedAt = q.at
             }
             extendWithLivePrice()
+            if m == .silver { await recomputeSilver(force: false) }
         } else {
+            guard metal == m, period == p else { return }
             status = "三源K线都没拉到（未连接），下拉或点更新重试"
         }
     }
 
     func refreshQuote() async {
+        let m = metal
         let jin = Jin10Client.shared
-        if let q = await jin.quote(symbol: "XAUUSD"), q.bid > 0, q.ask > 0 {
+        if let q = await jin.quote(symbol: m.symbol), q.bid > 0, q.ask > 0 {
+            guard metal == m else { return }
             bid = min(q.bid, q.ask); ask = max(q.bid, q.ask)
             quoteUpdatedAt = q.at
             sourceLabel = jin.sourceStateText()
@@ -385,19 +606,24 @@ final class LevelsStore: ObservableObject {
     }
 
     // 现价跌破支撑一/突破阻力一：本期点位标过期，自动重拉三源
-    // 中转最新点位（服务端按现价重算）；没破位清提示不打扰
+    // 中转最新点位（服务端按现价重算）；没破位清提示不打扰。
+    // 白银本机枢轴点位破位只提示看下一档，不反复拉服务端。
     func checkBreakoutRecalc() {
         let mid = midPrice
         guard mid > 0, let issue = issues.first else { return }
         var side = ""
         if let sup = issue.levels.first(where: { $0.name == "支撑一" }), mid < sup.low {
-            side = "跌破支撑一\(fmtPrice(sup.low))"
+            side = "跌破支撑一\(fmt(sup.low))"
         } else if let res = issue.levels.first(where: { $0.name == "阻力一" }), mid > res.high {
-            side = "突破阻力一\(fmtPrice(res.high))"
+            side = "突破阻力一\(fmt(res.high))"
         }
         guard !side.isEmpty else { breakoutText = ""; return }
+        if silverIsComputed {
+            breakoutText = "现价已\(side)，本机枢轴点位看下一档，仅供参考"
+            return
+        }
         breakoutText = "现价已\(side)，本期点位已过期，自动重算中…"
-        let key = "\(issue.updatedAt)|\(side)"
+        let key = "\(metal.rawValue)|\(issue.updatedAt)|\(side)"
         if key == breakoutRecalcKey, let at = breakoutRecalcAt,
            Date().timeIntervalSince(at) < 600 { return }
         breakoutRecalcKey = key
@@ -447,8 +673,8 @@ func chineseTimeText(_ iso: String) -> String {
     return out.string(from: date)
 }
 
-func fmtPrice(_ v: Double) -> String {
-    String(format: "%.2f", v)
+func fmtPrice(_ v: Double, decimals: Int = 2) -> String {
+    String(format: "%." + String(decimals) + "f", v)
 }
 
 func quoteTimeText(_ date: Date) -> String {
@@ -458,12 +684,12 @@ func quoteTimeText(_ date: Date) -> String {
     return f.string(from: date)
 }
 
-func distanceText(level: LevelItem, mid: Double) -> String {
+func distanceText(level: LevelItem, mid: Double, decimals: Int = 2) -> String {
     guard mid > 0 else { return "" }
     if mid >= level.low && mid <= level.high { return "现价在此区" }
     let target = mid < level.low ? level.low : level.high
     let diff = target - mid
-    return "离现价\(diff > 0 ? "+" : "")\(String(format: "%.2f", diff))点"
+    return "离现价\(diff > 0 ? "+" : "")\(fmtPrice(diff, decimals: decimals))点"
 }
 
 func fmtTime(_ sec: Int64) -> String {
@@ -511,6 +737,9 @@ struct ContentView: View {
     @State var dragStartYScale: Double = 1
     @State var pinchStartBars: Double = 120
     @State var calendarMonth: Date = Date()
+    // 1.8构建10：日历/全部历史点位折叠，默认折叠，点标题展开/收起并记住
+    @AppStorage("goldLevelsCalendarExpandedV1") var calendarExpanded: Bool = false
+    @AppStorage("goldLevelsHistoryExpandedV1") var historyExpanded: Bool = false
     // app内更新（打开自动查、自动弹，只推最新）
     @State var updateInfo: GoldLevelsUpdateInfo? = nil
     @State var updateChecking: Bool = false
@@ -524,6 +753,7 @@ struct ContentView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 headerView.id("goldLevelsTop7")
+                metalBar
                 directionCard
                 keyLevelsView
                 VStack(spacing: 8) {
@@ -544,10 +774,10 @@ struct ContentView: View {
                 }
                 .font(.footnote)
                 .foregroundColor(goldAccent)
-                Text("手动选源四档记住选择：选自动才金十主、法布备（K线延迟约10-20分钟）、东财备（当日1分钟聚合、无买卖价）轮切；手动选哪家只看哪家，断了标未连接/已过期不偷切，选择与实际源在顶部标明。K线按北京时间周期桶对齐、缺根自动补齐，现价跌破支撑一或突破阻力一自动标过期并重算点位，现价实时买卖中间价每2-3秒刷新、最后一根K线实时续接。一天更新4次（北京时间）：08:10亚盘、14:30欧盘、20:00美盘、次日05:20复盘。周六周日为复盘报告+周一分析。打开App点「更新点位」即可，设置和历史点位覆盖装保留。")
+                Text("黄金/白银切换记住选择，两品种点位、K线、报价独立不串；白银3位小数，服务端白银点位未上线时本机按三源日线昨日高低收枢轴计算并明示。手动选源四档记住选择：选自动才金十主、法布备（K线延迟约10-20分钟）、东财备（当日1分钟聚合、无买卖价）轮切；手动选哪家只看哪家，断了标未连接/已过期不偷切，选择与实际源在顶部标明。K线按北京时间周期桶对齐、缺根自动补齐，现价跌破支撑一或突破阻力一自动标过期并重算点位，现价实时买卖中间价每2-3秒刷新、最后一根K线实时续接。一天更新4次（北京时间）：08:10亚盘、14:30欧盘、20:00美盘、次日05:20复盘。周六周日为复盘报告+周一分析。打开App点「更新点位」即可，设置和历史点位覆盖装保留。")
                     .font(.footnote)
                     .foregroundColor(.gray)
-                Text("淑楠每日点位 v\(GoldLevelsUpdateChecker.currentVersion) 构建\(GoldLevelsUpdateChecker.currentBuild)")
+                Text("淑楠点位 v\(GoldLevelsUpdateChecker.currentVersion) 构建\(GoldLevelsUpdateChecker.currentBuild)")
                     .font(.caption2).foregroundColor(.gray)
                     .frame(maxWidth: .infinity, alignment: .center)
             }
@@ -622,15 +852,41 @@ struct ContentView: View {
         return (diff, diff / base * 100)
     }
 
+    // 1.8构建10：黄金/白银切换栏，点哪个看哪个点位分析与三源K线
+    var metalBar: some View {
+        HStack(spacing: 4) {
+            ForEach(Metal.allCases, id: \.rawValue) { m in
+                Button {
+                    store.switchMetal(m)
+                    offsetBars = 0; crosshair = nil; yScale = 1
+                } label: {
+                    Text("\(m.label) \(m.symbol)")
+                        .font(.subheadline).bold()
+                        .lineLimit(1).fixedSize(horizontal: true, vertical: false)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 9)
+                        .background(store.metal == m
+                            ? (m == .silver ? Color(red: 0.82, green: 0.85, blue: 0.90) : goldAccent)
+                            : Color.clear)
+                        .foregroundColor(store.metal == m ? Color.black : Color.white.opacity(0.85))
+                        .cornerRadius(14)
+                }
+            }
+        }
+        .padding(4)
+        .background(Color.white.opacity(0.08))
+        .cornerRadius(18)
+    }
+
     var headerView: some View {
         HStack(alignment: .top, spacing: 8) {
             VStack(alignment: .leading, spacing: 5) {
-                Text("淑楠每日点位")
+                Text("淑楠点位")
                     .font(.system(size: 25, weight: .bold, design: .serif))
                     .foregroundColor(Color(red: 0.98, green: 0.93, blue: 0.82))
                     .lineLimit(1).minimumScaleFactor(0.75)
                 Rectangle().fill(goldAccent).frame(width: 44, height: 2)
-                Text("◆ XAUUSD · 每日交易计划")
+                Text("◆ \(store.metal.symbol) · \(store.metal.label)每日交易计划")
                     .font(.caption).foregroundColor(Color.gray)
                 Text("更新：08:10亚盘 · 14:30欧盘 · 20:00美盘 · 次日05:20复盘")
                     .font(.caption2).foregroundColor(goldAccent.opacity(0.85))
@@ -638,19 +894,19 @@ struct ContentView: View {
             }
             Spacer(minLength: 4)
             VStack(alignment: .trailing, spacing: 3) {
-                Text(store.midPrice > 0 ? fmtPrice(store.midPrice) : "--.--")
+                Text(store.midPrice > 0 ? store.fmt(store.midPrice) : "--.--")
                     .font(.system(size: 34, weight: .heavy))
                     .foregroundColor(goldAccent)
                     .lineLimit(1).minimumScaleFactor(0.7)
                 if let ch = dayChange {
-                    Text("\(ch.diff >= 0 ? "▲" : "▼") \(String(format: "%+.2f", ch.diff))  \(String(format: "%+.2f%%", ch.pct))")
+                    Text("\(ch.diff >= 0 ? "▲" : "▼") \(store.fmtSigned(ch.diff))  \(String(format: "%+.2f%%", ch.pct))")
                         .font(.caption).bold()
                         .padding(.horizontal, 8).padding(.vertical, 3)
                         .background((ch.diff >= 0 ? Color.red : Color.green).opacity(0.22))
                         .foregroundColor(ch.diff >= 0 ? Color.red : Color(red: 0.35, green: 0.95, blue: 0.55))
                         .cornerRadius(6)
                 }
-                Text(store.bid > 0 && store.ask > 0 ? "买 \(fmtPrice(store.bid))  卖 \(fmtPrice(store.ask))" : "现货实时价加载中")
+                Text(store.bid > 0 && store.ask > 0 ? "买 \(store.fmt(store.bid))  卖 \(store.fmt(store.ask))" : "现货实时价加载中")
                     .font(.caption2).foregroundColor(.gray)
                 HStack(spacing: 4) {
                     Circle().fill(store.quoteUpdatedAt == nil ? Color.orange : Color.green).frame(width: 6, height: 6)
@@ -672,7 +928,7 @@ struct ContentView: View {
                 let tail = parts.count > 1 ? parts[1] : (issue.title ?? "")
                 let bearish = head.contains("空") || head.contains("跌")
                 let dirColor = bearish ? Color(red: 1.0, green: 0.38, blue: 0.38) : Color(red: 0.35, green: 0.95, blue: 0.55)
-                Text("\(issue.date) · 今日方向\(isWeekendDate(issue.date) || issue.reportType == "weekend" ? " · 复盘报告" : "")")
+                Text("\(issue.date) · \(store.metal.label)今日方向\(isWeekendDate(issue.date) || issue.reportType == "weekend" ? " · 复盘报告" : "")\(store.silverIsComputed ? " · 本机计算" : "")")
                     .font(.caption).foregroundColor(goldAccent.opacity(0.85))
                 HStack(alignment: .center, spacing: 10) {
                     Text(head)
@@ -737,9 +993,9 @@ struct ContentView: View {
         VStack(alignment: .leading, spacing: 7) {
             HStack {
                 Rectangle().fill(goldAccent).frame(width: 4, height: 18)
-                Text("关键点位").font(.title3).bold()
+                Text("关键点位 · \(store.metal.label)").font(.title3).bold()
                 Spacer()
-                Text("现价 \(store.midPrice > 0 ? fmtPrice(store.midPrice) : "--.--")")
+                Text("现价 \(store.midPrice > 0 ? store.fmt(store.midPrice) : "--.--")")
                     .font(.subheadline).bold().foregroundColor(goldAccent)
             }
             if let issue = store.selectedIssue {
@@ -749,17 +1005,17 @@ struct ContentView: View {
                 }
                 ForEach(sorted) { lv in
                     if lv.name == "支撑一" {
-                        keyLevelRow(name: "现价", value: store.midPrice > 0 ? fmtPrice(store.midPrice) : "--.--",
+                        keyLevelRow(name: "现价", value: store.midPrice > 0 ? store.fmt(store.midPrice) : "--.--",
                                     tag: "● 当前", color: goldAccent, highlight: true)
                     }
                     keyLevelRow(name: lv.name,
-                                value: lv.high != lv.low ? "\(fmtPrice(lv.low)) - \(fmtPrice(lv.high))" : fmtPrice(lv.low),
+                                value: lv.high != lv.low ? "\(store.fmt(lv.low)) - \(store.fmt(lv.high))" : store.fmt(lv.low),
                                 tag: lv.name == "阻力二" ? "压力区" : lv.name == "阻力一" ? "反抽承压" :
                                      lv.name == "多空分界" ? "分水岭" : lv.name == "支撑一" ? "首要支撑" : "强支撑",
                                 color: levelColor(lv.kind), highlight: false)
                 }
                 if !sorted.contains(where: { $0.name == "支撑一" }) {
-                    keyLevelRow(name: "现价", value: store.midPrice > 0 ? fmtPrice(store.midPrice) : "--.--",
+                    keyLevelRow(name: "现价", value: store.midPrice > 0 ? store.fmt(store.midPrice) : "--.--",
                                 tag: "● 当前", color: goldAccent, highlight: true)
                 }
             }
@@ -779,7 +1035,8 @@ struct ContentView: View {
             Text(value)
                 .font(.system(size: highlight ? 20 : 17, weight: .bold))
                 .foregroundColor(highlight ? goldAccent : .white)
-                .lineLimit(1).fixedSize(horizontal: true, vertical: false)
+                .lineLimit(1).minimumScaleFactor(0.7)
+                .fixedSize(horizontal: true, vertical: false)
                 .layoutPriority(1)
             Text(tag)
                 .font(.caption2).bold()
@@ -923,12 +1180,12 @@ struct ContentView: View {
 
     func makeChartLabels(issue: LevelIssue, height: CGFloat, yFor: (Double) -> CGFloat) -> [ChartLabel] {
         var items: [ChartLabel] = issue.levels.map { lv in
-            ChartLabel(text: "\(lv.name)  \(fmtPrice(lv.low))\(lv.high != lv.low ? "-\(fmtPrice(lv.high))" : "")",
+            ChartLabel(text: "\(lv.name)  \(store.fmt(lv.low))\(lv.high != lv.low ? "-\(store.fmt(lv.high))" : "")",
                        kind: lv.kind,
                        y: max(12, min(height - 40, yFor((lv.low + lv.high) / 2))))
         }
         if store.midPrice > 0 {
-            items.append(ChartLabel(text: "现价  \(fmtPrice(store.midPrice))", kind: "pivot",
+            items.append(ChartLabel(text: "现价  \(store.fmt(store.midPrice))", kind: "pivot",
                                     y: max(12, min(height - 40, yFor(store.midPrice)))))
         }
         items.sort { $0.y < $1.y }
@@ -948,7 +1205,7 @@ struct ContentView: View {
         GeometryReader { geo in
             let width = geo.size.width
             let height: CGFloat = 360
-            let axisW: CGFloat = 46
+            let axisW: CGFloat = store.metal == .silver ? 58 : 46
             let plotW = max(50, width - axisW)
             let bars = windowCandles()
             let count = max(15, min(800, Int(visibleBars)))
@@ -1040,12 +1297,12 @@ struct ContentView: View {
                             .background(levelColor(item.kind).opacity(0.88))
                             .foregroundColor(.white)
                             .cornerRadius(7)
-                            .frame(width: 172, alignment: .trailing)
-                            .position(x: plotW - 90, y: item.y)
+                            .frame(width: store.metal == .silver ? 196 : 172, alignment: .trailing)
+                            .position(x: plotW - (store.metal == .silver ? 102 : 90), y: item.y)
                     }
                     ForEach(0..<5, id: \.self) { i in
                         let price = pHi - (pHi - pLo) * Double(i) / 4
-                        Text(fmtPrice(price))
+                        Text(store.fmt(price))
                             .font(.system(size: 9)).foregroundColor(.gray)
                             .position(x: plotW + axisW / 2, y: 12 + (height - 52) * CGFloat(i) / 4)
                     }
@@ -1054,7 +1311,7 @@ struct ContentView: View {
                     let price = pHi - Double(cp.y / height) * (pHi - pLo)
                     let idx = Int(cp.x / slotW)
                     let timeText = (idx >= 0 && idx < bars.count) ? fmtTime(bars[idx].t) : ""
-                    Text("\(timeText)  \(fmtPrice(price))")
+                    Text("\(timeText)  \(store.fmt(price))")
                         .font(.caption).bold()
                         .padding(6)
                         .background(Color.white)
@@ -1214,8 +1471,21 @@ struct ContentView: View {
             return f.string(from: firstDay)
         }()
         return VStack(alignment: .leading, spacing: 8) {
+            Button {
+                withAnimation(.easeInOut(duration: 0.2)) { calendarExpanded.toggle() }
+            } label: {
+                HStack {
+                    Text("日历（点日期看当日分析）").font(.headline)
+                    Spacer()
+                    Text(calendarExpanded ? "折叠" : "展开").font(.footnote).foregroundColor(goldAccent)
+                    Image(systemName: calendarExpanded ? "chevron.up" : "chevron.down")
+                        .font(.footnote).foregroundColor(goldAccent)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            if calendarExpanded {
             HStack {
-                Text("日历（点日期看当日分析）").font(.headline)
                 Spacer()
                 Button("上月") {
                     calendarMonth = cal.date(byAdding: .month, value: -1, to: firstDay) ?? firstDay
@@ -1267,12 +1537,26 @@ struct ContentView: View {
                 }
             }
             Text("黄点=有分析，点日期直接跳转当日点位/三盘分析/复盘。").font(.caption).foregroundColor(.gray)
+            }
         }
     }
 
     var issueList: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("全部历史点位（点日期高亮）").font(.headline)
+            Button {
+                withAnimation(.easeInOut(duration: 0.2)) { historyExpanded.toggle() }
+            } label: {
+                HStack {
+                    Text("全部历史点位 · \(store.metal.label)（点日期高亮）").font(.headline)
+                    Spacer()
+                    Text(historyExpanded ? "折叠" : "展开").font(.footnote).foregroundColor(goldAccent)
+                    Image(systemName: historyExpanded ? "chevron.up" : "chevron.down")
+                        .font(.footnote).foregroundColor(goldAccent)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            if historyExpanded {
             ForEach(store.issues) { issue in
                 VStack(alignment: .leading, spacing: 4) {
                     HStack {
@@ -1288,10 +1572,10 @@ struct ContentView: View {
                     ForEach(issue.levels) { lv in
                         HStack(spacing: 6) {
                             Circle().fill(levelColor(lv.kind)).frame(width: 8, height: 8)
-                            Text("\(lv.name) \(fmtPrice(lv.low))\(lv.high != lv.low ? "-\(fmtPrice(lv.high))" : "")")
+                            Text("\(lv.name) \(store.fmt(lv.low))\(lv.high != lv.low ? "-\(store.fmt(lv.high))" : "")")
                                 .font(.footnote)
                             if issue.date == store.selectedDate && store.midPrice > 0 {
-                                Text(distanceText(level: lv, mid: store.midPrice))
+                                Text(distanceText(level: lv, mid: store.midPrice, decimals: store.metal.decimals))
                                     .font(.caption).bold().foregroundColor(.yellow)
                             }
                             if let note = lv.note {
@@ -1306,6 +1590,7 @@ struct ContentView: View {
                 .background(issue.date == store.selectedDate ? Color.yellow.opacity(0.15) : Color.gray.opacity(0.15))
                 .cornerRadius(10)
                 .onTapGesture { store.selectedDate = issue.date }
+            }
             }
         }
     }

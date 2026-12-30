@@ -11,11 +11,11 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.li.goldlevels
         PRODUCT_NAME: GoldDailyLevels
-        INFOPLIST_KEY_CFBundleDisplayName: "淑楠每日点位"
+        INFOPLIST_KEY_CFBundleDisplayName: "淑楠点位"
         GENERATE_INFOPLIST_FILE: true
         TARGETED_DEVICE_FAMILY: "1"
-        MARKETING_VERSION: "1.6"
-        CURRENT_PROJECT_VERSION: "8"
+        MARKETING_VERSION: "1.8"
+        CURRENT_PROJECT_VERSION: "10"
     preBuildScripts:
       - name: MakeIcon
         script: |
