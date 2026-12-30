@@ -2,7 +2,7 @@ import SwiftUI
 import Foundation
 import UIKit
 
-// 淑楠点位（1.9构建11）：黄金/白银每日点位分析切换 + 三源现货K线
+// 淑楠点位（1.10构建12）：黄金/白银每日点位分析切换 + 三源现货K线
 // （金十主/法布备/东财备自动切、K线北京时间桶对齐缺根自动补）+
 // 每日点位画线，点「更新点位」联网拉最新点位。桌面与标题左上角
 // 均显示「淑楠点位」。设置（品种/周期/历史线/可见根数）存本地，
@@ -14,11 +14,11 @@ import UIKit
 // 日线昨日高低收枢轴自动计算并在页面明示，不冒充服务端分析。
 
 let levelsURLString = "https://gold-levels.shunan.workers.dev/levels.json"
-let levelsCacheKey = "gold_levels_cache_v2"
+let levelsCacheKey = "gold_levels_cache_v3"
 let levelsFallbackURLString = "https://nanshangjianan1999-debug.github.io/gold-daily-levels/levels.json"
 let levelsRawFallbackURLString = "https://raw.githubusercontent.com/nanshangjianan1999-debug/gold-daily-levels/main/levels.json"
 let silverLevelsURLString = "https://gold-levels.shunan.workers.dev/levels-silver.json"
-let silverLevelsCacheKey = "silver_levels_cache_v1"
+let silverLevelsCacheKey = "silver_levels_cache_v2"
 let silverLevelsFallbackURLString = "https://nanshangjianan1999-debug.github.io/gold-daily-levels/levels-silver.json"
 let silverLevelsRawFallbackURLString = "https://raw.githubusercontent.com/nanshangjianan1999-debug/gold-daily-levels/main/levels-silver.json"
 
@@ -257,8 +257,11 @@ final class LevelsStore: ObservableObject {
         return computedSilverIssue.map { [$0] } ?? []
     }
     var silverIsComputed: Bool { metal == .silver && silverIssues.isEmpty }
-    private var selectedDates: [Metal: String] = [.gold: "2026-12-23"]
-    @Published var selectedDate: String = "2026-12-23" {
+    private var selectedDates: [Metal: String] = [:]
+    // 只有用户亲手点日历/历史才算选了历史期；没点过一律跟最新期，
+    // 不能把内置种子日期当选中日期钉死在旧期（12月23旧数据BUG根源）
+    private var userPickedDates: Set<Metal> = []
+    @Published var selectedDate: String = "" {
         didSet { selectedDates[metal] = selectedDate }
     }
     @Published var showHistory: Bool =
@@ -285,7 +288,19 @@ final class LevelsStore: ObservableObject {
     }
 
     var selectedIssue: LevelIssue? {
-        issues.filter { $0.date == selectedDate }.sorted { $0.updatedAt > $1.updatedAt }.first ?? issues.first
+        let sorted = issues.sorted { $0.updatedAt > $1.updatedAt }
+        if userPickedDates.contains(metal),
+           let picked = sorted.first(where: { $0.date == selectedDate }) {
+            return picked
+        }
+        return sorted.first
+    }
+
+    // 用户亲手点日历/历史卡片才锁定该期；自动更新不拽走，
+    // 下次打开App重新跟最新期
+    func pickDate(_ date: String) {
+        userPickedDates.insert(metal)
+        selectedDate = date
     }
 
     // 当前品种价格格式：黄金2位、白银3位
@@ -323,7 +338,9 @@ final class LevelsStore: ObservableObject {
         metal = m
         candles = []; bid = 0; ask = 0; quoteUpdatedAt = nil
         breakoutText = ""; tickCount = 0
-        selectedDate = selectedDates[m] ?? issues.first?.date ?? selectedDate
+        selectedDate = userPickedDates.contains(m)
+            ? (selectedDates[m] ?? issues.sorted { $0.updatedAt > $1.updatedAt }.first?.date ?? selectedDate)
+            : (issues.sorted { $0.updatedAt > $1.updatedAt }.first?.date ?? selectedDate)
         levelsStatus = levelsStatusByMetal[m]
             ?? (m == .silver ? "白银点位加载中…" : "内置点位，点更新拉最新")
         status = "\(m.label)\(m.symbol)加载中…"
@@ -378,19 +395,23 @@ final class LevelsStore: ObservableObject {
         let sorted = list.sorted { $0.updatedAt > $1.updatedAt }
         if m == .gold { goldIssues = sorted } else { silverIssues = sorted }
         guard let first = sorted.first else { return }
-        // 只在当前品种且选中日期已不在列表时跳最新，
-        // 看历史时自动更新不把人拽回最新一期
-        if m == metal {
-            if !sorted.contains(where: { $0.date == selectedDate }) {
-                selectedDate = first.date
-            }
-        } else if selectedDates[m] == nil
-                    || !sorted.contains(where: { $0.date == selectedDates[m] }) {
+        // 没亲手选过历史期就永远跟最新期（拉到12月30美盘就显示美盘，
+        // 不停在缓存/种子里的12月23旧期）；亲手选过且该期还在才保留
+        let pickedDate = (m == metal) ? selectedDate : (selectedDates[m] ?? "")
+        if userPickedDates.contains(m),
+           sorted.contains(where: { $0.date == pickedDate }) {
+            selectedDates[m] = pickedDate
+            if m == metal { selectedDate = pickedDate }
+        } else {
+            userPickedDates.remove(m)
             selectedDates[m] = first.date
+            if m == metal { selectedDate = first.date }
         }
     }
 
     private func fetchLevelsPayload(urlStrings: [String]) async -> (Data, LevelsPayload)? {
+        var best: (Data, LevelsPayload)? = nil
+        var bestKey = ""
         for baseString in urlStrings {
             guard let base = URL(string: baseString) else { continue }
             var comps = URLComponents(url: base, resolvingAgainstBaseURL: false)
@@ -403,9 +424,14 @@ final class LevelsStore: ObservableObject {
                   (resp as? HTTPURLResponse)?.statusCode == 200,
                   let payload = try? JSONDecoder().decode(LevelsPayload.self, from: data),
                   !payload.issues.isEmpty else { continue }
-            return (data, payload)
+            // 三源全查取最新一期，旧兜底源不许盖过中转新期
+            let key = payload.generatedAt
+                ?? payload.issues.map(\.updatedAt).max() ?? ""
+            if best == nil || key > bestKey {
+                best = (data, payload); bestKey = key
+            }
         }
-        return nil
+        return best
     }
 
     func updateLevels() async {
@@ -1495,7 +1521,7 @@ struct ContentView: View {
                             let hasIssue = issueDates.contains(cellText)
                             Button(action: {
                                 if hasIssue {
-                                    store.selectedDate = cellText
+                                    store.pickDate(cellText)
                                 }
                             }) {
                                 VStack(spacing: 1) {
@@ -1571,7 +1597,7 @@ struct ContentView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(issue.date == store.selectedDate ? Color.yellow.opacity(0.15) : Color.gray.opacity(0.15))
                 .cornerRadius(10)
-                .onTapGesture { store.selectedDate = issue.date }
+                .onTapGesture { store.pickDate(issue.date) }
             }
             }
         }
