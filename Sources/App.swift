@@ -2,16 +2,15 @@ import SwiftUI
 import Foundation
 import UIKit
 
-// 淑楠点位（1.16构建18）：黄金/白银每日点位分析切换 + 三源现货K线
+// 淑楠点位（1.17构建19）：黄金/白银每日点位分析切换 + 三源现货K线
 // （金十主/法布备/东财备自动切、K线北京时间桶对齐缺根自动补）+
 // 每日点位画线，点「更新点位」联网拉最新点位。桌面与标题左上角
 // 均显示「淑楠点位」。设置（品种/周期/历史线/可见根数）存本地，
 // 覆盖装更新保留不重置。点位源顺序：中转主源 > GitHub Pages 兜底
 // > GitHub raw 兜底（无登录可拉，不含账号信息）。一天更新4次：
 // 08:10亚盘/14:30欧盘/20:00美盘/次日05:20复盘（北京时间）。
-// 点位两种算法，切换栏下面两个按钮切换并记住，黄金白银都一样：
-// 网络版=楠宝算（联网拉中转最新期；白银拉 levels-silver.json 或
-// 黄金包内嵌 silverIssues，未上线就明示未上线，不拿本地数冒充）；
+// 点位三种算法，切换栏下面三个按钮一排切换并记住，黄金白银都一样：
+// 云端版=公式算（拉 levels-cloud 云端公式最新期，黄金白银同包）；
 // 本地版=自动算（07:00交易日切分只用已收日线，金十法布昨日高低收互校，枢轴加结构校准并明示；东财只有当日分钟只校现价）。
 
 let levelsURLString = "https://gold-levels.shunan.workers.dev/levels.json"
@@ -22,6 +21,7 @@ let silverLevelsURLString = "https://gold-levels.shunan.workers.dev/levels-silve
 let silverLevelsCacheKey = "silver_levels_cache_v2"
 let silverLevelsFallbackURLString = "https://nanshangjianan1999-debug.github.io/gold-daily-levels/levels-silver.json"
 let silverLevelsRawFallbackURLString = "https://raw.githubusercontent.com/nanshangjianan1999-debug/gold-daily-levels/main/levels-silver.json"
+let cloudLevelsURLString = "https://levels-cloud.shunan.workers.dev/cloud-levels.json"
 
 // 品种：黄金2位小数、白银3位小数独立算，切换记住选择
 enum Metal: String, CaseIterable {
@@ -37,11 +37,11 @@ enum Metal: String, CaseIterable {
     }
 }
 
-// 点位算法：网络版楠宝算 / 本地版自动算，切换记住，黄金白银共用
+// 点位算法：云端版公式算 / 本地版自动算 / 网络版楠宝算，三按钮一排切换记住，黄金白银共用；旧值network/local兼容
 enum CalcMode: String, CaseIterable {
-    case network, local
-    var label: String { self == .local ? "本地版" : "网络版" }
-    var subtitle: String { self == .local ? "自动算" : "楠宝算" }
+    case cloud, local, network
+    var label: String { self == .cloud ? "云端版" : self == .local ? "本地版" : "网络版" }
+    var subtitle: String { self == .cloud ? "公式算" : self == .local ? "自动算" : "楠宝算" }
     static var current: CalcMode {
         CalcMode(rawValue: UserDefaults.standard.string(forKey: "goldLevelsCalcModeV1") ?? "") ?? .network
     }
@@ -265,11 +265,13 @@ final class LevelsStore: ObservableObject {
     @Published var goldIssues: [LevelIssue] = seedIssues
     @Published var silverIssues: [LevelIssue] = [] // 网络版白银点位（服务端）
     @Published var computedIssues: [Metal: LevelIssue] = [:] // 本地版自动算（按品种存）
+    @Published var cloudIssuesByMetal: [Metal: [LevelIssue]] = [:] // 云端版公式算（与网络版分开存不串）
     var computedIssue: LevelIssue? { computedIssues[metal] }
     // 当前点位列表：本地版只看本机自动算；网络版黄金看中转、
     // 白银看服务端（未上线为空并明示，不拿本地数冒充网络版）
     var issues: [LevelIssue] {
         if calcMode == .local { return computedIssue.map { [$0] } ?? [] }
+        if calcMode == .cloud { return cloudIssuesByMetal[metal] ?? [] }
         return metal == .gold ? goldIssues : silverIssues
     }
     var isLocalComputed: Bool { calcMode == .local }
@@ -335,6 +337,8 @@ final class LevelsStore: ObservableObject {
         loadCachedLevels()
         if calcMode == .local {
             levelsStatus = "本地版自动算加载中…"
+        } else if calcMode == .cloud {
+            levelsStatus = "云端版公式算加载中…"
         } else if metal == .silver {
             selectedDate = selectedDates[.silver] ?? selectedDate
             levelsStatus = levelsStatusByKey[statusKey] ?? "网络版白银点位加载中…"
@@ -363,6 +367,7 @@ final class LevelsStore: ObservableObject {
             : (issues.sorted { $0.updatedAt > $1.updatedAt }.first?.date ?? selectedDate)
         levelsStatus = levelsStatusByKey["\(m.rawValue)|\(calcMode.rawValue)"]
             ?? (calcMode == .local ? "本地版自动算加载中…"
+                : calcMode == .cloud ? "云端版公式算加载中…"
                 : m == .silver ? "网络版白银点位加载中…" : "内置点位，点更新拉最新")
         status = "\(m.label)\(m.symbol)加载中…"
         Task {
@@ -389,7 +394,8 @@ final class LevelsStore: ObservableObject {
                 selectedDate = first.date
             }
             levelsStatus = levelsStatusByKey[statusKey]
-                ?? (metal == .silver ? "网络版白银点位加载中…" : "网络版点位加载中…")
+                ?? (mode == .cloud ? "云端版公式算加载中…"
+                    : metal == .silver ? "网络版白银点位加载中…" : "网络版点位加载中…")
         }
         Task { await updateLevels() }
     }
@@ -489,6 +495,30 @@ final class LevelsStore: ObservableObject {
                 levelsStatus = computedIssue == nil
                     ? "本地版自动算等K线加载"
                     : "本地版自动算：金十法布互校昨日高低收枢轴"
+            }
+            return
+        }
+        if calcMode == .cloud {
+            // 云端版公式算：只拉云端最新包，不读旧缓存冒充；黄金issues、白银silverIssues分开存
+            let m = metal
+            if let (_, payload) = await fetchLevelsPayload(urlStrings: [cloudLevelsURLString]) {
+                let list = m == .gold ? payload.issues : payload.embeddedSilverIssues
+                if !list.isEmpty {
+                    cloudIssuesByMetal[.gold] = payload.issues.sorted { $0.updatedAt > $1.updatedAt }
+                    if !payload.embeddedSilverIssues.isEmpty {
+                        cloudIssuesByMetal[.silver] = payload.embeddedSilverIssues.sorted { $0.updatedAt > $1.updatedAt }
+                    }
+                    if metal == m && calcMode == .cloud {
+                        if !userPickedDates.contains(m), let first = list.sorted(by: { $0.updatedAt > $1.updatedAt }).first {
+                            selectedDate = first.date
+                        }
+                        levelsStatus = "云端版公式算已更新，最新 \(list.sorted { $0.updatedAt > $1.updatedAt }.first?.date ?? "")"
+                    }
+                    return
+                }
+            }
+            if metal == m && calcMode == .cloud {
+                levelsStatus = "云端版公式算拉取失败，点更新重试，不拿旧缓存冒充"
             }
             return
         }
@@ -1008,7 +1038,7 @@ struct ContentView: View {
                 }
                 .font(.footnote)
                 .foregroundColor(goldAccent)
-                Text("黄金/白银切换记住选择，两品种点位、K线、报价独立不串；白银3位小数。切换栏下面两个按钮选算法并记住，黄金白银都一样：网络版是楠宝算（联网拉最新期，白银网络版未上线时明示未上线），本地版是自动算（07:00交易日切分只用已收日线，金十法布昨日高低收互校，枢轴加昨日今日高低与整数关口校准，阻力在现价上方、支撑在现价下方；东财只有当日分钟只校现价）。手动选源四档记住选择：选自动才金十主、法布备（K线延迟约10-20分钟）、东财备（当日1分钟聚合、无买卖价）轮切；手动选哪家只看哪家，断了标未连接/已过期不偷切，选择与实际源在顶部标明。K线按北京时间周期桶对齐、缺根自动补齐，现价跌破支撑一或突破阻力一自动标过期并重算点位，现价实时买卖中间价每2-3秒刷新、最后一根K线实时续接。一天更新4次（北京时间）：08:10亚盘、14:30欧盘、20:00美盘、次日05:20复盘。周六周日为复盘报告+周一分析。打开App点「更新点位」即可，设置和历史点位覆盖装保留。")
+                Text("黄金/白银切换记住选择，两品种点位、K线、报价独立不串；白银3位小数。切换栏下面三个按钮选算法并记住，黄金白银都一样：云端版是公式算（拉云端最新期），网络版是楠宝算（联网拉最新期，白银网络版未上线时明示未上线），本地版是自动算（07:00交易日切分只用已收日线，金十法布昨日高低收互校，枢轴加昨日今日高低与整数关口校准，阻力在现价上方、支撑在现价下方；东财只有当日分钟只校现价）。手动选源四档记住选择：选自动才金十主、法布备（K线延迟约10-20分钟）、东财备（当日1分钟聚合、无买卖价）轮切；手动选哪家只看哪家，断了标未连接/已过期不偷切，选择与实际源在顶部标明。K线按北京时间周期桶对齐、缺根自动补齐，现价跌破支撑一或突破阻力一自动标过期并重算点位，现价实时买卖中间价每2-3秒刷新、最后一根K线实时续接。一天更新4次（北京时间）：08:10亚盘、14:30欧盘、20:00美盘、次日05:20复盘。周六周日为复盘报告+周一分析。打开App点「更新点位」即可，设置和历史点位覆盖装保留。")
                     .font(.footnote)
                     .foregroundColor(.gray)
                 Text("淑楠点位 v\(GoldLevelsUpdateChecker.currentVersion) 构建\(GoldLevelsUpdateChecker.currentBuild)")
@@ -1109,8 +1139,8 @@ struct ContentView: View {
         .cornerRadius(26)
     }
 
-    // 1.12构建14：黄金/白银切换栏正下方，网络版/本地版两个按钮，
-    // 网络版楠宝算、本地版自动算，切换记住，黄金白银共用
+    // 1.17构建19：黄金/白银切换栏正下方，云端版/本地版/网络版三个按钮一排，
+    // 云端版公式算、本地版自动算、网络版楠宝算，切换记住，黄金白银共用
     var calcModeBar: some View {
         HStack(spacing: 4) {
             ForEach(CalcMode.allCases, id: \.rawValue) { mode in
