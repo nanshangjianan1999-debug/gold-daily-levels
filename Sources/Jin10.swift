@@ -383,6 +383,10 @@ final class Jin10Client: @unchecked Sendable {
         lock.lock()
         let paused = pausedFlag
         let jinFresh = gatewayReady && (lastJinQuoteAt[code].map { Date().timeIntervalSince($0) < 20 } ?? false)
+        // 构建20防跳价：金十最近价（30分钟内真报价）作基准，
+        // 备源价偏差过大不切不用（黄金>2、白银>0.05），防东财3584跳金十3577
+        let jinRef: Double? = (lastJinQuoteAt[code].map { Date().timeIntervalSince($0) < 1800 } ?? false)
+            ? quotes[code]?.latest : nil
         let lastT = barsSorted[key]?.last?.t ?? 0
         let now = Int64(Date().timeIntervalSince1970)
         let tailStale = sec <= 3600 && (lastT == 0 || now - lastT > max(3 * sec, 240))
@@ -402,6 +406,16 @@ final class Jin10Client: @unchecked Sendable {
                 self.lock.lock()
                 if !self.gatewayReady { self.statusText = "金十/法布/东财均未连接，自动重试…" }
                 self.lock.unlock(); return
+            }
+            // 偏差校验：备源最新价与金十最近价差太多整包不用，不合并K线不切源
+            if let ref = jinRef, ref > 0 {
+                let altPrice = r.quote?.latest ?? r.candles.last?.c ?? 0
+                let limit = symbol == "XAGUSD" ? 0.05 : 2.0
+                if altPrice > 0 && abs(altPrice - ref) > limit {
+                    self.lock.lock()
+                    self.statusText = "\(r.source)价偏差过大已拦截，继续等金十主源"
+                    self.lock.unlock(); return
+                }
             }
             self.mergeAlt(code: code, type: type, list: r.candles, jinStale: !jinFresh || tailStale)
             self.lock.lock()
